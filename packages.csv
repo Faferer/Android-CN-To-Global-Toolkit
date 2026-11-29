@@ -1,0 +1,73 @@
+﻿package,tier,recommend,note
+com.heytap.browser,1,1,Браузер HeyTap
+com.heytap.music,1,1,Музыка HeyTap
+com.heytap.video,1,1,Видео HeyTap
+com.heytap.themestore,1,1,Магазин тем
+com.heytap.news,1,1,Новости HeyTap
+com.heytap.book,1,1,HeyTap Books
+com.heytap.pictorial,1,0,Журнал обоев экрана блокировки
+com.coloros.assistantscreen,1,1,Экран «-1» / Quick Glance
+com.nearme.gamecenter,1,1,Игровой центр
+com.oppo.community,1,1,Сообщество OPPO
+com.oplus.community,1,1,Сообщество OnePlus
+com.oppo.store,1,1,Магазин OPPO
+com.oplus.play,1,1,Быстрые игры ColorOS
+com.baidu.searchbox,1,1,Baidu
+com.baidu.BaiduMap,1,1,Baidu Maps
+com.baidu.netdisk,1,1,Baidu Netdisk
+com.autonavi.minimap,1,1,Amap
+com.taobao.taobao,1,1,Taobao
+com.jingdong.app.mall,1,1,JD
+com.xingin.xhs,1,1,Rednote
+com.ss.android.ugc.aweme,1,1,Douyin
+com.sina.weibo,1,1,Weibo
+com.zhihu.android,1,1,Zhihu
+com.qiyi.video,1,1,iQIYI
+com.tencent.qqlive,1,1,Tencent Video
+com.youku.phone,1,1,Youku
+com.smile.gifmaker,1,1,Kuaishou
+com.ss.android.article.news,1,1,Toutiao
+com.xs.fm,1,1,Fanqie аудиокниги
+com.dragon.read,1,1,Fanqie книги
+com.phoenix.read,1,1,Hongguo сериалы
+com.sankuai.meituan,1,1,Meituan
+com.xunmeng.pinduoduo,1,1,Pinduoduo
+com.taobao.idlefish,1,1,Xianyu
+com.sdu.didi.psnger,1,1,DiDi
+com.tongcheng.android,1,1,Tongcheng
+com.larus.nova,1,1,Doubao AI
+com.aliyun.tongyi,1,1,Qianwen AI
+com.quark.browser,1,1,Quark браузер
+com.tencent.mtt,1,1,QQ Browser
+com.eg.android.AlipayGphone,1,0,Alipay — платежи
+com.tencent.mm,1,0,WeChat — только если не нужен
+com.unionpay,1,0,UnionPay — платежи
+com.iflytek.inputmethod,1,0,Клавиатура iFlytek — только при наличии другой
+com.oppo.quicksearchbox,1,0,Глобальный поиск — нужен для поиска по точкам
+com.heytap.market,1,0,App Market — может открывать ссылки
+com.coloros.breeno,2,0,Breeno Touch
+com.heytap.breeno,2,0,Breeno assistant
+com.oplus.aiunit,2,0,AI Unit
+com.coloros.gamespace,2,0,Game Space
+com.oplus.games,2,0,Игровые сервисы
+com.oplus.omoji,2,0,Omoji
+com.coloros.weather2,2,0,Погода — если есть замена
+com.coloros.calculator,2,0,Калькулятор — если есть замена
+com.coloros.alarmclock,2,0,Будильник — не удалять без замены
+com.heytap.cloud,2,0,Облако OPPO
+com.heytap.usercenter,2,0,Центр пользователя
+com.heytap.htms,2,0,HeyTap Mobile Services
+com.heytap.vip,2,0,Служба аккаунтов
+com.oplus.account,2,0,Аккаунт производителя
+com.coloros.karaoke,2,1,Караоке-эффекты
+com.oplus.ocar,2,1,Car Connect
+com.heytap.opluscarlink,2,1,CarLink
+com.oplus.cardigitalkey,2,1,Цифровой автомобильный ключ
+com.oplus.ovoicemanager.wakeup,2,0,Голосовое пробуждение Breeno
+com.unionpay.tsmservice,2,0,Платёжный компонент
+com.finshell.wallet,2,0,Кошелёк
+com.coloros.familyguard,2,0,Семейные функции
+com.oplus.phonemanagerlite,2,0,Управление устройством
+com.oplus.consumerIRApp,2,0,ИК-пульт
+com.baidu.input_oppo,2,0,Клавиатура Baidu
+com.sohu.inputmethod.sogouoem,2,0,Клавиатура Sogou

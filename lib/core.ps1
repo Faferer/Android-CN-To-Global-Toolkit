@@ -1,0 +1,444 @@
+﻿# core.ps1 - общие функции: пути, adb, журнал, блокировки.
+# Требуется PowerShell 5.1. Файл сохранён в UTF-8 с BOM.
+
+$ErrorActionPreference = 'Stop'
+
+function Initialize-Paths {
+    $script:LogsDir    = Join-Path $script:Root 'logs'
+    $script:DataDir    = Join-Path $script:Root 'data'
+    $script:ReportsDir = Join-Path $script:Root 'reports'
+    $script:ApkDir     = Join-Path $script:Root 'apks'
+    $script:ToolsDir   = Join-Path $script:Root 'tools'
+    foreach ($d in @($script:LogsDir, $script:DataDir, $script:ReportsDir, $script:ApkDir)) {
+        if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d | Out-Null }
+    }
+    $script:SessionLog = Join-Path $script:LogsDir ('session-' + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss') + '.log')
+    $script:JournalFile = Join-Path $script:LogsDir 'history.jsonl'
+}
+
+function Write-SessionLog {
+    param([string]$Line)
+    if (-not $script:SessionLog) { return }
+    try {
+        $stamp = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
+        [IO.File]::AppendAllText($script:SessionLog, "[$stamp] $Line`r`n", (New-Object Text.UTF8Encoding($false)))
+    } catch { }
+}
+
+function Write-Ui {
+    param([string]$Message, [string]$Kind = 'info')
+    $prefix = switch ($Kind) {
+        'ok'   { '  [ok]   ' }
+        'warn' { '  [!]    ' }
+        'bad'  { '  [x]    ' }
+        'head' { '' }
+        default { '  ' }
+    }
+    $line = $prefix + $Message
+    if ($script:GuiActive -and $script:Gui -and $script:Gui.LogBox) {
+        try {
+            $script:Gui.LogBox.AppendText($line + "`r`n")
+            $script:Gui.LogBox.SelectionStart = $script:Gui.LogBox.TextLength
+            $script:Gui.LogBox.ScrollToCaret()
+            [Windows.Forms.Application]::DoEvents()
+        } catch { }
+    } else {
+        $color = switch ($Kind) {
+            'ok'   { 'Green' }
+            'warn' { 'Yellow' }
+            'bad'  { 'Red' }
+            'head' { 'Cyan' }
+            default { 'Gray' }
+        }
+        Write-Host $line -ForegroundColor $color
+    }
+    Write-SessionLog $line
+}
+
+function Say  { param([string]$m) Write-Ui $m 'info' }
+function Ok   { param([string]$m) Write-Ui $m 'ok' }
+function Warn { param([string]$m) Write-Ui $m 'warn' }
+function Bad  { param([string]$m) Write-Ui $m 'bad' }
+function Head { param([string]$m) Write-Ui '' 'info'; Write-Ui "== $m" 'head' }
+
+function Get-ShortHash {
+    param([string]$Text)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Text))
+    } finally {
+        $sha.Dispose()
+    }
+    return ([BitConverter]::ToString($bytes)).Replace('-', '').ToLowerInvariant().Substring(0, 12)
+}
+
+function ConvertTo-WinArg {
+    param([string]$Value)
+    if ($null -eq $Value) { return '""' }
+    if ($Value -eq '') { return '""' }
+    if ($Value -notmatch '[\s"]') { return $Value }
+    $escaped = $Value -replace '(\\+)$', '$1$1'
+    $escaped = $escaped -replace '"', '\"'
+    return '"' + $escaped + '"'
+}
+
+function Find-Adb {
+    $candidates = New-Object System.Collections.Generic.List[string]
+    if ($env:OP16_ADB) { $candidates.Add($env:OP16_ADB) }
+    $candidates.Add((Join-Path $script:Root 'platform-tools\adb.exe'))
+    $candidates.Add((Join-Path (Split-Path $script:Root -Parent) 'platform-tools\adb.exe'))
+    $candidates.Add((Join-Path $script:ToolsDir 'adb.exe'))
+    if ($env:LOCALAPPDATA) { $candidates.Add((Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe')) }
+    $candidates.Add('C:\platform-tools\adb.exe')
+    foreach ($c in $candidates) {
+        if ($c -and (Test-Path -LiteralPath $c)) { return (Resolve-Path -LiteralPath $c).Path }
+    }
+    $cmd = Get-Command adb.exe -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    $cmd = Get-Command adb -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    throw 'adb.exe не найден. Положите platform-tools рядом с папкой программы, в tools\ или добавьте adb в PATH.'
+}
+
+function Initialize-Adb {
+    if ($script:AdbPath -and (Test-Path -LiteralPath $script:AdbPath)) { return }
+    $script:AdbPath = Find-Adb
+}
+
+function Invoke-Adb {
+    param(
+        [string[]]$Arguments,
+        [int]$Timeout = 65,
+        [switch]$AllowFail
+    )
+    if (-not $script:AdbPath) { Initialize-Adb }
+    $argString = (($Arguments | ForEach-Object { ConvertTo-WinArg ([string]$_) }) -join ' ')
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
+    $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+    if ($script:AdbPath -match '\.(cmd|bat)$') {
+        $psi.FileName = $env:ComSpec
+        $psi.Arguments = '/d /s /c ""' + $script:AdbPath + '" ' + $argString + '"'
+    } else {
+        $psi.FileName = $script:AdbPath
+        $psi.Arguments = $argString
+    }
+    $p = New-Object System.Diagnostics.Process
+    $p.StartInfo = $psi
+    [void]$p.Start()
+    $outTask = $p.StandardOutput.ReadToEndAsync()
+    $errTask = $p.StandardError.ReadToEndAsync()
+    if (-not $p.WaitForExit($Timeout * 1000)) {
+        try { $p.Kill() } catch { }
+        throw ("adb не ответил за $Timeout с: " + ($Arguments -join ' '))
+    }
+    $out = $outTask.Result
+    $err = $errTask.Result
+    $code = $p.ExitCode
+    $p.Dispose()
+    if ($code -ne 0 -and -not $AllowFail) {
+        $msg = @($err.Trim(), $out.Trim()) | Where-Object { $_ }
+        if (-not $msg) { $msg = @("код $code") }
+        throw ('adb: ' + ($msg -join ' '))
+    }
+    return $out.TrimEnd("`r", "`n")
+}
+
+function Invoke-Sh {
+    param(
+        [string]$Command,
+        [switch]$AllowFail,
+        [int]$Timeout = 65
+    )
+    if (-not $script:Serial) { throw 'Телефон не выбран.' }
+    return Invoke-Adb -Arguments @('-s', $script:Serial, 'shell', $Command) -Timeout $Timeout -AllowFail:$AllowFail
+}
+
+function Get-Devices {
+    $out = Invoke-Adb -Arguments @('devices', '-l')
+    $list = New-Object System.Collections.Generic.List[object]
+    foreach ($line in ($out -split "`r?`n")) {
+        if ($line -match '^(\S+)\s+device\s*(.*)$') {
+            $serial = $Matches[1]
+            $rest = $Matches[2]
+            $model = ''
+            if ($rest -match 'model:(\S+)') { $model = $Matches[1] }
+            $list.Add([pscustomobject]@{
+                Serial = $serial
+                Model  = $model
+                Label  = (($model + ' · ' + $serial).Trim(' ', '·'))
+            })
+        }
+    }
+    return $list.ToArray()
+}
+
+function Select-Device {
+    param([string]$Serial)
+    $devices = @(Get-Devices)
+    if (-not $devices -or $devices.Count -eq 0) {
+        throw 'Телефон не найден. Включите отладку по USB и подтвердите запрос на экране.'
+    }
+    $device = $null
+    if ($Serial) {
+        $device = $devices | Where-Object { $_.Serial -eq $Serial } | Select-Object -First 1
+        if (-not $device) { throw ("Устройство '$Serial' не найдено. Подключены: " + (($devices | ForEach-Object { $_.Serial }) -join ', ')) }
+    } elseif ($devices.Count -eq 1) {
+        $device = $devices[0]
+    } else {
+        throw ("Подключено несколько устройств: " + (($devices | ForEach-Object { $_.Label }) -join '; ') + ". Укажите -Serial.")
+    }
+    $script:Serial = $device.Serial
+    $script:DeviceModel = $device.Model
+    $script:DeviceHash = Get-ShortHash $device.Serial
+    return $device
+}
+
+function Ensure-Device {
+    if (-not $script:Serial) { Select-Device -Serial $script:OptSerial | Out-Null }
+}
+
+function Assert-OwnerProfile {
+    $user = (Invoke-Sh 'am get-current-user').Trim()
+    if ($user -ne '0') {
+        throw "Сейчас активен профиль $user. Переключитесь на профиль владельца (0) и повторите."
+    }
+}
+
+function Get-PropMap {
+    $out = Invoke-Sh 'getprop'
+    $map = @{}
+    foreach ($line in ($out -split "`r?`n")) {
+        if ($line -match '^\[(.+?)\]: \[(.*)\]$') { $map[$Matches[1]] = $Matches[2] }
+    }
+    return $map
+}
+
+function Get-Prop {
+    param([string]$Name)
+    return (Invoke-Sh ("getprop " + $Name)).Trim()
+}
+
+function Get-PackageSet {
+    param([string[]]$Flags = @())
+    $cmd = 'pm list packages'
+    if ($Flags.Count -gt 0) { $cmd += ' ' + ($Flags -join ' ') }
+    $cmd += ' --user 0'
+    $out = Invoke-Sh $cmd
+    $set = @{}
+    foreach ($line in ($out -split "`r?`n")) {
+        $t = $line.Trim()
+        if ($t -match '^package:(.+)$') {
+            $p = $Matches[1]
+            if ($p -match '^(.+?)=([^=]+)$') { $p = $Matches[2] }
+            $set[$p] = $true
+        }
+    }
+    return $set
+}
+
+function Get-PackagePaths {
+    $out = Invoke-Sh 'pm list packages -f -u --user 0'
+    $map = @{}
+    foreach ($line in ($out -split "`r?`n")) {
+        $t = $line.Trim()
+        if ($t -match '^package:(.+?)=([^=]+)$') { $map[$Matches[2]] = $Matches[1] }
+    }
+    return $map
+}
+
+function Get-Launchable {
+    $out = Invoke-Sh 'cmd package query-activities --components --user 0 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER' -AllowFail
+    $set = @{}
+    foreach ($line in ($out -split "`r?`n")) {
+        $t = $line.Trim()
+        if ($t -match '^([A-Za-z0-9_.]+)/[A-Za-z0-9_.$]+$') { $set[$Matches[1]] = $true }
+    }
+    return $set
+}
+
+function Get-NotificationPermissions {
+    $text = Invoke-Sh 'dumpsys package packages'
+    $result = @{}
+    $pkg = $null
+    $owner = $false
+    foreach ($line in ($text -split "`r?`n")) {
+        if ($line.Trim() -eq 'Hidden system packages:') { break }
+        if ($line -match '^\s*Package \[([^\]]+)\]') {
+            $pkg = $Matches[1]
+            $owner = $false
+            continue
+        }
+        if ($line -match '^\s*User (\d+):') {
+            $owner = ($Matches[1] -eq '0')
+            continue
+        }
+        if ($owner -and $pkg -and $line -match '^\s*android\.permission\.POST_NOTIFICATIONS: granted=(true|false)') {
+            if (-not $result.ContainsKey($pkg)) { $result[$pkg] = ($Matches[1] -eq 'true') }
+        }
+    }
+    return $result
+}
+
+function Get-NotificationChannels {
+    $text = Invoke-Sh 'dumpsys notification'
+    $result = @{}
+    $pkg = $null
+    foreach ($line in ($text -split "`r?`n")) {
+        if ($line -match 'AppSettings:\s+(\S+)\s+\((\d+)\)') {
+            $uid = 0
+            [void][int]::TryParse($Matches[2], [ref]$uid)
+            $pkg = if ($uid -lt 100000) { $Matches[1] } else { $null }
+        }
+        if ($pkg -and $line -notmatch 'mDeleted=true' -and $line -match "NotificationChannel\{mId='(.*?)', mName=") {
+            $id = $Matches[1]
+            $working = ($line -match 'mImportance=[45]\b' -and $line -match 'mVibrationEnabled=true' -and $line -match 'mSound=(?!null)[^,]+')
+            if (-not $result.ContainsKey($pkg)) { $result[$pkg] = @{} }
+            $result[$pkg][$id] = $working
+        }
+    }
+    return $result
+}
+
+function Get-AppNames {
+    param(
+        [string[]]$Packages,
+        $Props = $null
+    )
+    if (-not $script:Names) {
+        $script:Names = @{}
+        $namesFile = Join-Path $script:Root 'names.json'
+        if (Test-Path -LiteralPath $namesFile) {
+            try {
+                $json = Get-Content -LiteralPath $namesFile -Raw -Encoding UTF8 | ConvertFrom-Json
+                foreach ($p in $json.PSObject.Properties) { $script:Names[$p.Name] = [string]$p.Value }
+            } catch { }
+        }
+    }
+    $names = @{}
+    foreach ($kv in $script:Names.GetEnumerator()) { $names[$kv.Key] = $kv.Value }
+    if (-not $Props) { $Props = Get-PropMap }
+    $unknown = @($Packages | Where-Object { $_ -and -not $names.ContainsKey($_) } | Sort-Object -Unique)
+    if ($unknown.Count -eq 0) { return $names }
+
+    $revision = Get-ShortHash (($Props['ro.build.fingerprint'] + '|' + $Props['ro.build.display.id'] + '|' + (($unknown) -join ',')))
+    $cacheFile = Join-Path $script:DataDir ('labels-' + $script:DeviceHash + '.json')
+    if (Test-Path -LiteralPath $cacheFile) {
+        try {
+            $saved = Get-Content -LiteralPath $cacheFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($saved.revision -eq $revision -and $saved.names) {
+                foreach ($p in $saved.names.PSObject.Properties) { $names[$p.Name] = [string]$p.Value }
+                return $names
+            }
+        } catch { }
+    }
+
+    for ($start = 0; $start -lt $unknown.Count; $start += 20) {
+        $batch = @($unknown[$start..([Math]::Min($start + 19, $unknown.Count - 1))])
+        Write-Ui ("Названия приложений: $start из $($unknown.Count)") 'info'
+        $cmd = 'for p in ' + ($batch -join ' ') + '; do echo $p; cmd overlay lookup $p $p:string/app_name; done'
+        $out = Invoke-Sh $cmd -AllowFail
+        $lines = @(($out -split "`r?`n") | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            $p = $lines[$i]
+            if ($batch -contains $p) {
+                $label = ''
+                if ($i + 1 -lt $lines.Count) { $label = $lines[$i + 1] }
+                if ($label -and $label -notmatch '^(Error|error|Unknown|unknown|Exception|@|res/)') {
+                    $label = ($label -split ' -> ')[-1].Trim()
+                    $isPackageName = ($label -match '^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$')
+                    if (-not $isPackageName -and $label.Length -gt 0 -and $label.Length -lt 90) { $names[$p] = $label }
+                }
+                $i++
+            }
+        }
+    }
+    try {
+        $save = [ordered]@{ revision = $revision; names = @{} }
+        foreach ($p in $unknown) { if ($names.ContainsKey($p)) { $save.names[$p] = $names[$p] } }
+        ($save | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $cacheFile -Encoding UTF8
+    } catch { }
+    return $names
+}
+
+function Get-PowerBinding {
+    $flag = (Invoke-Sh 'settings get secure speech_assist_power_wakeup').Trim()
+    if ($flag -notin @('0', '1')) { return $null }
+    $xml = Invoke-Sh 'cat /my_region/etc/extension/com.oplus.oplus-feature.xml 2>/dev/null || true' -AllowFail
+    if ($xml -match 'name="oplus\.software\.speech_assist_for_breeno"') { return $flag }
+    return $null
+}
+
+function Get-BatteryUsage {
+    $uidMap = @{}
+    $out = Invoke-Sh 'pm list packages -U --user 0'
+    foreach ($line in ($out -split "`r?`n")) {
+        $t = $line.Trim()
+        if ($t -match '^package:(\S+)\s+uid:(\d+)') { $uidMap[$Matches[2]] = $Matches[1] }
+    }
+    $rows = New-Object System.Collections.Generic.List[object]
+    $stats = Invoke-Sh 'dumpsys batterystats --charged' -AllowFail
+    foreach ($line in ($stats -split "`r?`n")) {
+        if ($line -match '^\s*Uid (u0a\d+|\d+):\s*([\d.]+)') {
+            $u = $Matches[1]
+            $mah = 0.0
+            [void][double]::TryParse($Matches[2], [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$mah)
+            if ($u -match '^u0a(\d+)$') { $u = [string](10000 + [int]$Matches[1]) }
+            $pkg = $uidMap[$u]
+            if (-not $pkg) { $pkg = "uid $u" }
+            $rows.Add([pscustomobject]@{ Package = $pkg; Mah = $mah })
+        }
+    }
+    return @($rows | Sort-Object Mah -Descending)
+}
+
+function Write-Journal {
+    param(
+        [string]$Event,
+        [string]$Package,
+        [string]$Action,
+        [string]$Result,
+        [string]$ErrorText
+    )
+    if (-not $script:JournalFile) { Initialize-Paths }
+    $obj = [ordered]@{
+        time    = (Get-Date -Format 's')
+        device  = $script:DeviceHash
+        package = $Package
+        event   = $Event
+        action  = $Action
+        result  = $Result
+        error   = $ErrorText
+    }
+    $line = ($obj | ConvertTo-Json -Compress)
+    try {
+        [IO.File]::AppendAllText($script:JournalFile, $line + "`r`n", (New-Object Text.UTF8Encoding($false)))
+    } catch { }
+}
+
+function Enter-DeviceLock {
+    if (-not $script:DeviceHash) { throw 'Телефон не выбран.' }
+    $path = Join-Path $script:DataDir ($script:DeviceHash + '.lock')
+    try {
+        return [IO.File]::Open($path, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+    } catch {
+        throw 'Этот телефон уже настраивается в другом окне.'
+    }
+}
+
+function Format-Action {
+    param([string]$Action)
+    switch ($Action) {
+        'Remove'  { 'Убрать' }
+        'Disable' { 'Отключить' }
+        'Restore' { 'Вернуть' }
+        'Notify'  { 'Включить' }
+        'Mute'    { 'Выключить' }
+        'Battery' { 'Без ограничений' }
+        default   { $Action }
+    }
+}

@@ -1,0 +1,6 @@
+logs/
+data/
+reports/
+dist/
+*.zip
+tests/fake-adb/state.json
