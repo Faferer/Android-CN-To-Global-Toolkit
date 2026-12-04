@@ -103,6 +103,12 @@ function Get-DeviceProfile {
     elseif ($brandText -match '(?i)realme') { $family = 'realme' }
     elseif ($brandText -match '(?i)oppo|heytap') { $family = 'OPPO' }
     elseif ($brandText -match '(?i)xiaomi|redmi|poco') { $family = 'Xiaomi' }
+    elseif ($brandText -match '(?i)google|pixel') { $family = 'Google Pixel' }
+    elseif ($brandText -match '(?i)samsung') { $family = 'Samsung' }
+    elseif ($brandText -match '(?i)vivo|iqoo') { $family = 'vivo / iQOO' }
+    elseif ($brandText -match '(?i)nothing') { $family = 'Nothing' }
+    elseif ($brandText -match '(?i)honor') { $family = 'Honor' }
+    elseif ($brandText -match '(?i)motorola') { $family = 'Motorola' }
 
     $romFamily = 'aosp'
     $romName = ''

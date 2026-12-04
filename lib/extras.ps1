@@ -481,29 +481,52 @@ function Disable-PowerAssistant {
 
 function Show-RootInfo {
     Ensure-Device
-    $kernel = (Invoke-Sh 'uname -r').Trim()
+    $kernel = (Invoke-Sh 'uname -r' -AllowFail).Trim()
     $props = Get-PropMap
     $profile = Get-DeviceProfile -Props $props
-    Head 'Временный root'
-    Say ('  Ядро:   ' + $kernel)
-    Say ('  Сборка: ' + $props['ro.build.display.id'])
-    Say ('  Модель: ' + (Format-DeviceProfile $profile))
-    if (-not $profile.IsTested) {
-        Warn '  Инструменты временного root описаны только для OnePlus 16 (PYB110).'
-        Warn '  Для другой модели совместимость не проверялась — не применяйте чужой эксплойт.'
-        return
+    $bl = [string]$props['ro.boot.verifiedbootstate']
+    $blText = if ($bl -eq 'orange') { 'разблокирован (orange)' } elseif ($bl -eq 'green') { 'заблокирован (green)' } else { 'неизвестно (' + $(if ($bl) { $bl } else { '-' }) + ')' }
+    $su = (Invoke-Sh 'command -v su || echo none' -AllowFail).Trim()
+
+    Head 'Совместимость Root / Temp-Root и GKI'
+    Say ('  Устройство: ' + (Format-DeviceProfile $profile) + '  (' + $profile.Device + ')')
+    Say ('  Сборка:     ' + $props['ro.build.display.id'])
+    Say ('  Ядро:       ' + $kernel)
+    Say ('  Загрузчик:  ' + $blText)
+    if ($su -and $su -notmatch 'none') { Ok ('su уже доступен: ' + $su) } else { Say '  su:         не обнаружен (сток)' }
+    Say ''
+
+    if ($kernel -match 'android(\d+)-(\d+\.\d+)') {
+        $gkiVer = 'Android ' + $Matches[1] + ' / GKI ' + $Matches[2]
+        Ok ('GKI-совместимое ядро (' + $gkiVer + '): подходит KernelSU / KernelSU-Next / APatch / Magisk.')
+    } else {
+        Warn 'GKI-тег в uname -r не обнаружен: для постоянных root-прав используйте APatch или Magisk (патч init_boot/boot).'
     }
-    $expected = '6.18.21-android17-5-gf957accaf563-ab15926176-4k'
-    if ($kernel -eq $expected) { Ok 'Ядро совпадает с поддерживаемым CVE-2026-98260' }
-    else { Warn ('Ядро не совпадает с проверенным: ' + $expected) }
-    $su = (Invoke-Sh 'command -v su || echo none').Trim()
-    if ($su -notmatch 'none') { Ok ('su уже доступен: ' + $su) }
+
+    if ($profile.IsTested) {
+        $expected = '6.18.21-android17-5-gf957accaf563-ab15926176-4k'
+        if ($kernel -eq $expected) { Ok 'Ядро PYB110 совпадает с проверенным Temp-Root CVE-2026-98260.' }
+        else { Warn ('Ядро PYB110 отличается от проверенного CVE-2026-98260: ' + $expected) }
+        Say '  OnePlus 16 Temp-Root (без ПК): https://github.com/xingranya/OnePlus16-Jailbreak'
+        Say '  OnePlus 16 Temp-Root (ПК):     https://github.com/AzirX1337/CVE-2026-98260-OnePlus16-PYB110-Jailbreak'
+        Say '  OnePlus 16 Jailbreak (обзор):  https://github.com/Sulisong/OnePlus16-Jailbreak'
+    } elseif ($profile.IsColorOs -or $profile.Family -in @('OnePlus', 'OPPO', 'realme')) {
+        Say '  OnePlus / OPPO / realme: для постоянного root нужен Deep Testing + разблокировка загрузчика, либо GKI KernelSU / APatch / Magisk.'
+        Say '  ColorOS-Globalizer (модули и фикс часов): https://github.com/Tsifrokayf/ColorOS-Globalizer'
+        Warn '  Эксплойты Temp-Root PYB110 (CVE-2026-98260) подходят ТОЛЬКО для OnePlus 16 PYB110 — не запускайте их на других моделях!'
+    } elseif ($profile.IsXiaomi -or $profile.Family -eq 'Xiaomi') {
+        Say '  Xiaomi / Redmi / POCO (HyperOS / MIUI): разблокируйте загрузчик (Mi Unlock / HyperOS Bypass) и прошейте KernelSU / APatch / Magisk.'
+        Say '  Гайд HyperOS Bootloader: https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass'
+    } else {
+        Say ('  Универсальный путь для ' + $profile.Family + ': Shizuku (без root) или KernelSU / APatch / Magisk при разблокированном загрузчике.')
+    }
+
     Say ''
-    Say '  Вариант A (без ПК): https://github.com/xingranya/OnePlus16-Jailbreak'
-    Say '  Вариант B (ПК):     https://github.com/AzirX1337/CVE-2026-98260-OnePlus16-PYB110-Jailbreak'
-    Say ''
-    Warn 'Root временный: пропадает после перезагрузки.'
-    Warn 'Банковские приложения и Play Integrity могут отказать.'
+    Say '  • KernelSU: https://github.com/tiann/KernelSU'
+    Say '  • APatch:   https://github.com/bmax121/APatch'
+    Say '  • Magisk:   https://github.com/topjohnwu/Magisk'
+    Say '  • Shizuku:  https://github.com/RikkaApps/Shizuku (права shell без root и без разблокировки)'
+    Warn 'Помните: root и разблокировка могут нарушить Play Integrity и работу банковских приложений.'
 }
 
 function Show-UnlockInfo {
@@ -575,17 +598,28 @@ function New-Report {
     $disabled = Get-PackageSet @('-d')
     $file = Join-Path $script:ReportsDir ('report-' + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss') + '.txt')
     $lines = New-Object System.Collections.Generic.List[string]
-    $lines.Add('OnePlus 16 Toolkit ' + $script:Version)
+    $lines.Add('Android Global & Debloat Toolkit ' + $script:Version + ' (OnePlus16-Toolkit)')
     $lines.Add('Дата: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
-    $lines.Add('Устройство: ' + $script:DeviceHash + ' (' + $props['ro.product.model'] + ')')
+    $lines.Add('Устройство: ' + $script:DeviceHash + ' | Brand: ' + $props['ro.product.brand'] + ' | Model: ' + $props['ro.product.model'] + ' (' + $props['ro.product.device'] + ')')
     $lines.Add('Профиль: ' + (Format-DeviceProfile $profile))
-    $lines.Add('Поддержка: ' + $profile.LevelLabel)
+    $lines.Add('Поддержка: ' + $profile.LevelLabel + ' — ' + $profile.Detail)
     $lines.Add('Сборка: ' + $props['ro.build.display.id'])
-    $lines.Add('Android: ' + $props['ro.build.version.release'] + ' SDK ' + $props['ro.build.version.sdk'])
-    $lines.Add('Ядро: ' + (Invoke-Sh 'uname -r').Trim())
+    $lines.Add('Android: ' + $props['ro.build.version.release'] + ' SDK ' + $props['ro.build.version.sdk'] + ' | ABI: ' + $props['ro.product.cpu.abi'] + ' | Patch: ' + $props['ro.build.version.security_patch'])
+    $lines.Add('Ядро: ' + (Invoke-Sh 'uname -r' -AllowFail).Trim() + ' | Bootloader: ' + $(if ($props['ro.boot.verifiedbootstate']) { $props['ro.boot.verifiedbootstate'] } else { '?' }))
     $lines.Add('Пакетов в профиле: ' + $installed.Count + ', отключено: ' + $disabled.Count)
     $lines.Add('GMS: ' + $(if ($installed.ContainsKey('com.google.android.gms')) { 'есть' } else { 'нет' }))
-    $lines.Add('su: ' + (Invoke-Sh 'command -v su || echo none').Trim())
+    $lines.Add('su: ' + (Invoke-Sh 'command -v su || echo none' -AllowFail).Trim())
+    $lines.Add('')
+    $lines.Add('Ключевые системные свойства (без личных данных):')
+    foreach ($pk in @($props.Keys | Where-Object { $_ -match '^(ro\.product\.brand|ro\.product\.manufacturer|ro\.product\.model|ro\.product\.device|ro\.build\.version\.(oplus|oppo|realme|magic|release|sdk|incremental)|ro\.mi\.os\.|ro\.miui\.|ro\.vivo\.|ro\.boot\.verifiedbootstate)' } | Sort-Object)) {
+        $lines.Add('  ' + $pk + ' = ' + $props[$pk])
+    }
+    $lines.Add('')
+    $lines.Add('Системные менеджеры (для адаптации неизвестных прошивок):')
+    foreach ($svc in @('notification', 'deviceidle', 'power', 'batterystats', 'role', 'appops')) {
+        $chkSvc = (Invoke-Sh ('dumpsys -l 2>/dev/null | grep -i "' + $svc + '" | head -n 5 || true') -AllowFail).Trim()
+        if ($chkSvc) { $lines.Add('  [' + $svc + '] ' + ($chkSvc -replace "`r?`n", ' | ')) }
+    }
     $lines.Add('')
     $lines.Add('Последние записи журнала:')
     $entries = @(Get-JournalEntries)

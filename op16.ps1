@@ -2,7 +2,7 @@
 # Запуск: Start.cmd (GUI) или op16.cmd <команда> (CLI).
 
 $script:Root = $PSScriptRoot
-$script:Version = '1.5.0'
+$script:Version = '1.6.0'
 $verFile = Join-Path $script:Root 'VERSION'
 if (Test-Path -LiteralPath $verFile) {
     $verText = (Get-Content -LiteralPath $verFile -Raw -Encoding UTF8).Trim()
@@ -44,7 +44,7 @@ function Split-List {
 
 function Show-Help {
     $lines = @(
-        'OnePlus 16 Toolkit 1.5 — настройка ColorOS, OxygenOS, Realme UI, HyperOS и Android без root.'
+        'Android Global & Debloat Toolkit 1.6 — настройка ColorOS, OxygenOS, Realme UI, HyperOS, MIUI и Android без root.'
         ''
         '  op16.cmd gui                         открыть окно (то же, что Start.cmd)'
         '  op16.cmd check                       сведения о телефоне и прошивке'

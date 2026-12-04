@@ -1,16 +1,17 @@
 ﻿# Android Global & Debloat Toolkit (`OnePlus16-Toolkit`)
 
-[Русский](README.md) · [English](README.en.md)
+[Русский](README.md) · [English](README.en.md) · [AI / LLM Overview](llms.txt)
 
-[![Версия](https://img.shields.io/badge/версия-1.5.0-1f6f5c)](https://github.com/Faferer/OnePlus16-Toolkit/releases)
+[![Версия](https://img.shields.io/badge/версия-1.6.0-1f6f5c)](https://github.com/Faferer/OnePlus16-Toolkit/releases)
 [![Платформа](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)](docs/REQUIREMENTS.md)
 [![Тесты](https://img.shields.io/badge/тесты-50%2B%20проверок-1f6f5c)](tests/run-tests.ps1)
 [![Лицензия](https://img.shields.io/badge/лицензия-MIT-blue)](LICENSE)
 
-> Репозиторий сохраняет адрес `Faferer/OnePlus16-Toolkit` для совместимости внешних ссылок и работает не только с OnePlus 16, но и с любыми Android-устройствами на **ColorOS, OxygenOS, Realme UI, HyperOS и MIUI**.
+> **Универсальный деблоатер и глобализатор Android под Windows** (`ColorOS`, `OxygenOS`, `Realme UI`, `HyperOS`, `MIUI`, `Pixel`, `Samsung`, `vivo`, кастомные ROM). Адрес репозитория может редиректиться со старого имени `OnePlus16-Toolkit` (все старые ссылки работают автоматически).
 
-Настройка прошивок с компьютера под Windows (RU / EN, светлая и тёмная тема).
-Основной набор работает **без root и без перепрошивки**; при желании есть опциональные инструменты для root/temp-root и ссылки на инструкции GitHub. Всё обратимо.
+Запуск в один клик через нативный лаунчер **`AndroidToolkit.exe`** (со своей иконкой и без чёрного окна консоли, исходник в `tools\ToolkitLauncher.cs`) или через `Start.cmd` / `op16.cmd`. Шрифты интерфейса — [Medeo Sans & Medeo Mono](https://github.com/DNFDEVS/medeo-font) (SIL OFL 1.1).
+
+Основной набор работает **без root и без перепрошивки**; для энтузиастов есть проверка GKI-ядра, гайды GitHub (`KernelSU`, `APatch`, `Magisk`, `Shizuku`, `OnePlus16-Jailbreak`) и конструктор root-патчей. Всё обратимо.
 
 | Обзор | Очистка | Откат |
 |---|---|---|

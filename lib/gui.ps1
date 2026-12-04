@@ -22,17 +22,18 @@ function New-BorderWrap {
     Register-Themed -Control $outer -Role 'border'
 
     try { $Control.BorderStyle = 'None' } catch { }
-    $Control.Dock = 'Fill'
+    $useScroll = ($Control -is [System.Windows.Forms.RichTextBox] -or $Control -is [System.Windows.Forms.DataGridView])
+    $hosted = if ($useScroll) { New-DarkScrollHost -Control $Control -Theme $theme -BackRole 'panel' } else { $Control.Dock = 'Fill'; $Control }
     if ($InnerPadding -gt 0) {
         $inner = New-Object System.Windows.Forms.Panel
         $inner.Dock = 'Fill'
         $inner.Padding = New-Object Windows.Forms.Padding($InnerPadding)
         $inner.BackColor = $theme.Panel
         Register-Themed -Control $inner -Role 'panel'
-        $inner.Controls.Add($Control)
+        $inner.Controls.Add($hosted)
         $outer.Controls.Add($inner)
     } else {
-        $outer.Controls.Add($Control)
+        $outer.Controls.Add($hosted)
     }
     return $outer
 }
@@ -81,7 +82,18 @@ function Initialize-ThemedCombo {
     try {
         if ('Op16ComboWindow' -as [type]) {
             $painter = New-Object Op16ComboWindow($Combo)
-            if ($script:Gui.ComboPainters) { $script:Gui.ComboPainters.Add($painter) }
+            if ($script:Gui.ScrollOverlays) {
+        foreach ($ov in $script:Gui.ScrollOverlays) {
+            try {
+                $ov.DarkMode = $isDark
+                $ov.TrackColor = $Theme.Panel
+                $ov.ThumbColor = $Theme.Border
+                $ov.ThumbHoverColor = $Theme.Muted
+                $ov.Sync()
+            } catch { }
+        }
+    }
+    if ($script:Gui.ComboPainters) { $script:Gui.ComboPainters.Add($painter) }
         }
     } catch { }
 }
@@ -116,12 +128,23 @@ function Register-ThemedTree {
         }
         if ($role) { Register-Themed -Control $Control -Role $role }
         if ($typeName -eq 'ComboBox') { Initialize-ThemedCombo $Control }
-        if ($typeName -in @('TextBox', 'RichTextBox', 'DataGridView')) {
+        if ($typeName -in @('TextBox', 'RichTextBox', 'DataGridView', 'FlowLayoutPanel', 'Panel')) {
             $Control.Add_HandleCreated({
                 param($sender, $e)
                 try {
                     $dark = ($script:Gui -and $script:Gui.Theme -and $script:Gui.Theme.Name -eq 'dark')
                     Set-DarkControlTheme -Control $sender -Dark $dark -Mode 'Explorer'
+                } catch { }
+            })
+        }
+        if ($typeName -eq 'DataGridView') {
+            $Control.Add_ControlAdded({
+                param($sender, $e)
+                try {
+                    if ($e.Control -and $e.Control.GetType().Name -in @('VScrollBar', 'HScrollBar', 'ScrollBar')) {
+                        $dark = ($script:Gui -and $script:Gui.Theme -and $script:Gui.Theme.Name -eq 'dark')
+                        Set-DarkControlTheme -Control $e.Control -Dark $dark -Mode 'Explorer'
+                    }
                 } catch { }
             })
         }
@@ -248,15 +271,32 @@ function Apply-Theme {
     if (-not $script:Gui) { return }
     $script:Gui.Theme = $Theme
     $isDark = ($Theme.Name -eq 'dark')
+    Enable-AppDarkMode -Dark $isDark
     foreach ($t in $script:Gui.Themed) {
         $c = $t.Control
         if (-not $c) { continue }
         try {
             switch ($t.Role) {
                 'form'     { $c.BackColor = $Theme.Back; $c.ForeColor = $Theme.Text }
-                'back'     { $c.BackColor = $Theme.Back; $c.ForeColor = $Theme.Text }
+                'back'     {
+                    $c.BackColor = $Theme.Back; $c.ForeColor = $Theme.Text
+                    if ($c -is [Windows.Forms.ScrollableControl] -and $c.AutoScroll) {
+                        Set-DarkControlTheme -Control $c -Dark $isDark -Mode 'Explorer'
+                    }
+                }
+                'splitter' {
+                    $c.BackColor = $Theme.Border
+                    if ($c.Panel1) { $c.Panel1.BackColor = $Theme.Back; $c.Panel1.ForeColor = $Theme.Text }
+                    if ($c.Panel2) { $c.Panel2.BackColor = $Theme.Back; $c.Panel2.ForeColor = $Theme.Text }
+                    $c.Invalidate()
+                }
                 'border'   { $c.BackColor = $Theme.Border }
-                'panel'    { $c.BackColor = $Theme.Panel; $c.ForeColor = $Theme.Text }
+                'panel'    {
+                    $c.BackColor = $Theme.Panel; $c.ForeColor = $Theme.Text
+                    if ($c -is [Windows.Forms.ScrollableControl] -and $c.AutoScroll) {
+                        Set-DarkControlTheme -Control $c -Dark $isDark -Mode 'Explorer'
+                    }
+                }
                 'panelAlt' { $c.BackColor = $Theme.PanelAlt; $c.ForeColor = $Theme.Text }
                 'group'    { $c.BackColor = $Theme.Panel; $c.ForeColor = $Theme.Text; $c.Invalidate() }
                 'header'   { $c.BackColor = $Theme.Header }
@@ -341,6 +381,17 @@ function Apply-Theme {
                 'tab'      { $c.BackColor = $Theme.Back; $c.ForeColor = $Theme.Text }
             }
         } catch { }
+    }
+    if ($script:Gui.ScrollOverlays) {
+        foreach ($ov in $script:Gui.ScrollOverlays) {
+            try {
+                $ov.DarkMode = $isDark
+                $ov.TrackColor = $Theme.Panel
+                $ov.ThumbColor = $Theme.Border
+                $ov.ThumbHoverColor = $Theme.Muted
+                $ov.Sync()
+            } catch { }
+        }
     }
     if ($script:Gui.ComboPainters) {
         foreach ($p in $script:Gui.ComboPainters) {
@@ -538,14 +589,14 @@ function New-Grid {
     $grid.BackgroundColor = $theme.Panel
     $grid.BorderStyle = 'None'
     $grid.RowTemplate.Height = (S 28)
-    $grid.Font = New-Object Drawing.Font('Segoe UI', 9)
+    $grid.Font = (New-UiFont -Size 9)
     $grid.EnableHeadersVisualStyles = $false
     $grid.ColumnHeadersBorderStyle = 'Single'
     $grid.ColumnHeadersHeight = (S 32)
     $grid.ColumnHeadersHeightSizeMode = 'DisableResizing'
     $grid.ColumnHeadersDefaultCellStyle.BackColor = $theme.GridHeader
     $grid.ColumnHeadersDefaultCellStyle.ForeColor = $theme.GridHeaderText
-    $grid.ColumnHeadersDefaultCellStyle.Font = New-Object Drawing.Font('Segoe UI', 9, [Drawing.FontStyle]::Bold)
+    $grid.ColumnHeadersDefaultCellStyle.Font = (New-UiFont -Size 9 -Style Bold)
     $grid.ColumnHeadersDefaultCellStyle.Padding = New-Object Windows.Forms.Padding(5, 0, 0, 0)
     $grid.AlternatingRowsDefaultCellStyle.BackColor = $theme.GridAlt
     $grid.DefaultCellStyle.SelectionBackColor = $theme.Selection
@@ -768,85 +819,129 @@ function Gui-UpdateJournal {
     $box.Text = (T $sb.ToString())
 }
 
+function Append-RichOverviewKv {
+    param(
+        [System.Windows.Forms.RichTextBox]$Box,
+        [string]$Key,
+        [string]$Value,
+        [System.Drawing.Color]$KeyColor,
+        [System.Drawing.Color]$ValueColor
+    )
+    $kText = '  ' + $Key.PadRight(18) + ' '
+    $s1 = $Box.TextLength
+    $Box.AppendText($kText)
+    $Box.Select($s1, $kText.Length)
+    $Box.SelectionColor = $KeyColor
+    $Box.SelectionFont = $Box.Font
+    $s2 = $Box.TextLength
+    $Box.AppendText($Value + "`r`n")
+    $Box.Select($s2, $Value.Length)
+    $Box.SelectionColor = $ValueColor
+    $Box.SelectionFont = New-Object Drawing.Font($Box.Font, [Drawing.FontStyle]::Bold)
+    $Box.Select($Box.TextLength, 0)
+}
+
 function Gui-FillOverview {
     if (-not $script:Gui) { return }
-    $sb = New-Object System.Text.StringBuilder
+    $box = $script:Gui.OverviewBox
+    if (-not $box -or $box.IsDisposed) { return }
+    $th = $script:Gui.Theme
     $p = $script:DeviceProfile
-    if (-not $p) {
-        [void]$sb.AppendLine('Телефон ещё не проанализирован.')
-        [void]$sb.AppendLine('')
-        [void]$sb.AppendLine('1. Подключите телефон с включённой отладкой по USB.')
-        [void]$sb.AppendLine('2. Нажмите «Найти» и выберите телефон.')
-        [void]$sb.AppendLine('3. Нажмите «Анализировать».')
-    } else {
-        [void]$sb.AppendLine('УСТРОЙСТВО')
-        [void]$sb.AppendLine('  Модель:     ' + $p.Model + '  (' + $p.Device + ')')
-        [void]$sb.AppendLine('  Прошивка:   ' + (Format-DeviceProfile $p))
-        [void]$sb.AppendLine('  Сборка:     ' + $p.Build)
-        [void]$sb.AppendLine('  Android:    ' + $p.Android + '  (SDK ' + $p.Sdk + ')')
-        [void]$sb.AppendLine('  Регион:     ' + $(if ($p.Region) { $p.Region.ToUpperInvariant() } else { 'не определён' }))
-        [void]$sb.AppendLine('  Поддержка:  ' + $p.LevelLabel + ' — ' + $p.Detail)
-        [void]$sb.AppendLine('')
-        $feat = Get-FeatureSupport -Profile $p
-        $on = New-Object System.Collections.Generic.List[string]
-        $off = New-Object System.Collections.Generic.List[string]
-        $names = [ordered]@{ Notifications = 'уведомления'; Battery = 'батарея'; PowerButton = 'кнопка питания'; SearchDots = 'поиск по точкам'; Ads = 'реклама'; Autostart = 'автозапуск' }
-        foreach ($k in $names.Keys) {
-            if ($feat[$k]) { $on.Add($names[$k]) } else { $off.Add($names[$k]) }
-        }
-        [void]$sb.AppendLine('ВОЗМОЖНОСТИ')
-        [void]$sb.AppendLine('  Доступно:   ' + $(if ($on.Count -gt 0) { $on -join ', ' } else { 'только анализ и установка APK' }))
-        if ($off.Count -gt 0) { [void]$sb.AppendLine('  Недоступно: ' + ($off -join ', ')) }
-        [void]$sb.AppendLine('')
-    }
 
-    if ($script:ScanRows) {
-        $rows = @($script:ScanRows.Values)
-        $total = $rows.Count
-        $inst = @($rows | Where-Object Installed).Count
-        $opt = @($rows | Where-Object Optional).Count
-        $dis = @($rows | Where-Object Disabled).Count
-        $hard = @($rows | Where-Object HardBlock).Count
-        $removedByTool = 0
+    if ($box -is [System.Windows.Forms.RichTextBox] -and $th) {
+        $box.SuspendLayout()
         try {
-            $removedByTool = @(Get-JournalEntries | Where-Object { $_.event -eq 'verified' -and $_.action -in @('Remove', 'Disable') }).Count
-        } catch { }
-        [void]$sb.AppendLine('СОСТОЯНИЕ')
-        [void]$sb.AppendLine('  Пакетов всего:         ' + $total)
-        [void]$sb.AppendLine('  В профиле владельца:   ' + $inst)
-        [void]$sb.AppendLine('  Кандидатов на очистку: ' + $opt)
-        [void]$sb.AppendLine('  Отключено сейчас:      ' + $dis)
-        [void]$sb.AppendLine('  Запрещено трогать:     ' + $hard)
-        [void]$sb.AppendLine('  Убрано программой:     ' + $removedByTool)
-        [void]$sb.AppendLine('')
-    }
+            $box.Clear()
+            if (-not $p) {
+                Append-RichJournalLine -Box $box -Text (T '◆ ДОБРО ПОЖАЛОВАТЬ') -Color $th.Accent -Bold
+                Append-RichJournalLine -Box $box -Text (T '  Телефон ещё не проанализирован.') -Color $th.TextDim
+                Append-RichJournalLine -Box $box -Text '' -Color $th.Text
+                Append-RichJournalLine -Box $box -Text (T '◆ БЫСТРЫЙ СТАРТ') -Color $th.Accent -Bold
+                Append-RichJournalLine -Box $box -Text (T '  1. Подключите телефон с включённой отладкой по USB (или по Wi-Fi ADB).') -Color $th.Text
+                Append-RichJournalLine -Box $box -Text (T '  2. Нажмите «Найти» и выберите телефон в списке.') -Color $th.Text
+                Append-RichJournalLine -Box $box -Text (T '  3. Нажмите «Анализировать» — программа определит прошивку, пакеты и батарею.') -Color $th.Text
+            } else {
+                Append-RichJournalLine -Box $box -Text (T '◆ УСТРОЙСТВО') -Color $th.Accent -Bold
+                $supColor = if ($p.Level -eq 'tested') { $th.Ok } elseif ($p.Level -eq 'compatible') { $th.Info } else { $th.Warn }
+                Append-RichOverviewKv -Box $box -Key (T 'Модель:') -Value ($p.Model + '  (' + $p.Device + ')') -KeyColor $th.TextDim -ValueColor $th.Text
+                Append-RichOverviewKv -Box $box -Key (T 'Прошивка:') -Value (Format-DeviceProfile $p) -KeyColor $th.TextDim -ValueColor $th.Text
+                Append-RichOverviewKv -Box $box -Key (T 'Сборка:') -Value $p.Build -KeyColor $th.TextDim -ValueColor $th.Text
+                Append-RichOverviewKv -Box $box -Key 'Android:' -Value ($p.Android + '  (SDK ' + $p.Sdk + ')') -KeyColor $th.TextDim -ValueColor $th.Text
+                Append-RichOverviewKv -Box $box -Key (T 'Регион:') -Value $(if ($p.Region) { $p.Region.ToUpperInvariant() } else { (T 'не определён') }) -KeyColor $th.TextDim -ValueColor $th.Text
+                Append-RichOverviewKv -Box $box -Key (T 'Поддержка:') -Value ((T $p.LevelLabel) + ' — ' + (T $p.Detail)) -KeyColor $th.TextDim -ValueColor $supColor
+                Append-RichJournalLine -Box $box -Text '' -Color $th.Text
 
-    $warn = New-Object System.Collections.Generic.List[string]
-    if ($script:UninstallRestricted) {
-        $warn.Add('Android 17: системные пакеты можно только отключать, удаление требует root.')
-    }
-    if ($p -and $p.IsXiaomi) {
-        $warn.Add('Xiaomi: для нажатий по экрану включите «Отладка по USB (настройки безопасности)», для установки APK — «Установка через USB».')
-    }
-    if ($p -and $p.Level -in @('unknown', 'custom')) {
-        $warn.Add('Прошивка не распознана: очистка списком отключена, указывайте пакеты вручную.')
-    }
-    if ($script:SecondaryUsers -and $script:SecondaryUsers.Count -gt 0) {
-        $warn.Add('Доп. профили / клоны (' + ($script:SecondaryUsers -join ', ') + '): очистка затрагивает только профиль владельца (user 0).')
-    }
-    if ($script:OtaChanged) {
-        $warn.Add('Обнаружено обновление прошивки (' + $script:OtaChanged + '): проверьте возврат пакетов на вкладке «Сервис» -> «Проверка после OTA».')
-    }
-    if ($warn.Count -gt 0) {
-        [void]$sb.AppendLine('ВАЖНО')
-        foreach ($w in $warn) { [void]$sb.AppendLine('  ! ' + $w) }
-        [void]$sb.AppendLine('')
-    }
+                $feat = Get-FeatureSupport -Profile $p
+                $on = New-Object System.Collections.Generic.List[string]
+                $off = New-Object System.Collections.Generic.List[string]
+                $names = [ordered]@{ Notifications = 'уведомления'; Battery = 'батарея'; PowerButton = 'кнопка питания'; SearchDots = 'поиск по точкам'; Ads = 'реклама'; Autostart = 'автозапуск' }
+                foreach ($k in $names.Keys) {
+                    if ($feat[$k]) { $on.Add((T $names[$k])) } else { $off.Add((T $names[$k])) }
+                }
+                Append-RichJournalLine -Box $box -Text (T '◆ ВОЗМОЖНОСТИ ПРОШИВКИ') -Color $th.Accent -Bold
+                Append-RichOverviewKv -Box $box -Key (T 'Доступно:') -Value ('✓ ' + $(if ($on.Count -gt 0) { $on -join ', ' } else { (T 'только анализ и установка APK') })) -KeyColor $th.TextDim -ValueColor $th.Ok
+                if ($off.Count -gt 0) {
+                    Append-RichOverviewKv -Box $box -Key (T 'Недоступно:') -Value ('— ' + ($off -join ', ')) -KeyColor $th.TextDim -ValueColor $th.TextDim
+                }
+                Append-RichJournalLine -Box $box -Text '' -Color $th.Text
+            }
 
-    [void]$sb.AppendLine('ПОДСКАЗКА')
-    [void]$sb.AppendLine('  Перед применением всегда смотрите план на вкладке «Очистка».')
-    [void]$sb.AppendLine('  Любое действие можно откатить: вкладка «Откат» или restore -All.')
-    $script:Gui.OverviewBox.Text = (T $sb.ToString())
+            if ($script:ScanRows) {
+                $rows = @($script:ScanRows.Values)
+                $total = $rows.Count
+                $inst = @($rows | Where-Object Installed).Count
+                $opt = @($rows | Where-Object Optional).Count
+                $dis = @($rows | Where-Object Disabled).Count
+                $hard = @($rows | Where-Object HardBlock).Count
+                $removedByTool = 0
+                try {
+                    $removedByTool = @(Get-JournalEntries | Where-Object { $_.event -eq 'verified' -and $_.action -in @('Remove', 'Disable') }).Count
+                } catch { }
+                Append-RichJournalLine -Box $box -Text (T '◆ СТАТИСТИКА ПАКЕТОВ') -Color $th.Accent -Bold
+                Append-RichOverviewKv -Box $box -Key (T 'Пакетов всего:') -Value ([string]$total) -KeyColor $th.TextDim -ValueColor $th.Text
+                Append-RichOverviewKv -Box $box -Key (T 'В профиле:') -Value ([string]$inst) -KeyColor $th.TextDim -ValueColor $th.Text
+                Append-RichOverviewKv -Box $box -Key (T 'Кандидаты:') -Value ([string]$opt) -KeyColor $th.TextDim -ValueColor $th.Info
+                Append-RichOverviewKv -Box $box -Key (T 'Отключено:') -Value ([string]$dis) -KeyColor $th.TextDim -ValueColor $th.Warn
+                Append-RichOverviewKv -Box $box -Key (T 'Защищено:') -Value ([string]$hard) -KeyColor $th.TextDim -ValueColor $th.TextDim
+                Append-RichOverviewKv -Box $box -Key (T 'Убрано тулкитом:') -Value ([string]$removedByTool) -KeyColor $th.TextDim -ValueColor $th.Ok
+                Append-RichJournalLine -Box $box -Text '' -Color $th.Text
+            }
+
+            $warn = New-Object System.Collections.Generic.List[string]
+            if ($script:UninstallRestricted) {
+                $warn.Add('Android 17: системные пакеты можно только отключать, удаление требует root.')
+            }
+            if ($p -and $p.IsXiaomi) {
+                $warn.Add('Xiaomi: для нажатий по экрану включите «Отладка по USB (настройки безопасности)», для установки APK — «Установка через USB».')
+            }
+            if ($p -and $p.Level -in @('unknown', 'custom')) {
+                $warn.Add('Прошивка не распознана: очистка списком отключена, указывайте пакеты вручную (и соберите бандл Support для добавления поддержки).')
+            }
+            if ($script:SecondaryUsers -and $script:SecondaryUsers.Count -gt 0) {
+                $warn.Add('Доп. профили / клоны (' + ($script:SecondaryUsers -join ', ') + '): очистка затрагивает только профиль владельца (user 0).')
+            }
+            if ($script:OtaChanged) {
+                $warn.Add('Обнаружено обновление прошивки (' + $script:OtaChanged + '): проверьте возврат пакетов на вкладке «Сервис» -> «Проверка после OTA».')
+            }
+            if ($warn.Count -gt 0) {
+                Append-RichJournalLine -Box $box -Text (T '◆ ВАЖНО') -Color $th.Warn -Bold
+                foreach ($w in $warn) {
+                    Append-RichJournalLine -Box $box -Text ('  [!] ' + (T $w)) -Color $th.Warn
+                }
+                Append-RichJournalLine -Box $box -Text '' -Color $th.Text
+            }
+
+            Append-RichJournalLine -Box $box -Text (T '◆ ПОДСКАЗКА') -Color $th.Accent -Bold
+            Append-RichJournalLine -Box $box -Text (T '  • Перед применением всегда смотрите план на вкладке «Очистка».') -Color $th.TextDim
+            Append-RichJournalLine -Box $box -Text (T '  • Любое действие можно откатить: вкладка «Откат» или restore -All.') -Color $th.TextDim
+            Append-RichJournalLine -Box $box -Text (T '  • Границу между вкладками и Живым журналом можно двигать мышью.') -Color $th.TextDim
+            $box.SelectionStart = 0
+            $box.ScrollToCaret()
+        } finally {
+            $box.ResumeLayout()
+        }
+        return
+    }
 }
 
 function Gui-FillRestore {
@@ -921,8 +1016,11 @@ function New-ServiceButton {
     param([string]$Text, [scriptblock]$Click, [switch]$Accent, [switch]$Disabled, [string]$Hint = '')
     $b = New-Object System.Windows.Forms.Button
     $b.Text = $Text
-    $b.Width = (S 245)
-    $b.Height = (S 30)
+    $b.UseMnemonic = $false
+    $b.Width = (S 274)
+    $b.Height = (S 38)
+    $b.Padding = New-Object Windows.Forms.Padding((S 8), (S 2), (S 8), (S 2))
+    $b.Font = (New-UiFont -Size 8.75)
     $b.TextAlign = 'MiddleLeft'
     $b.FlatStyle = 'Flat'
     $b.Cursor = [Windows.Forms.Cursors]::Hand
@@ -944,10 +1042,12 @@ function Gui-ToggleTheme {
     Set-UiSetting -Name 'theme' -Value $next
     Apply-Theme (Get-Theme $next)
     Gui-ShowProfile $script:DeviceProfile
+    Gui-FillOverview
     Gui-FillCleanup
     Gui-FillNotify
     Gui-FillBattery
     Gui-FillRestore
+    Gui-UpdateJournal
 }
 
 function Gui-ToggleLanguage {
@@ -990,6 +1090,7 @@ public class Op16Dpi {
     $themeName = [string](Get-UiSetting -Name 'theme' -Default 'light')
     if ($env:OP16_GUI_THEME) { $themeName = [string]$env:OP16_GUI_THEME }
     $theme = Get-Theme $themeName
+    Enable-AppDarkMode -Dark ($theme.Name -eq 'dark')
 
     $script:GuiActive = $true
     $script:Gui = @{
@@ -997,6 +1098,7 @@ public class Op16Dpi {
         Buttons       = New-Object System.Collections.Generic.List[object]
         Themed        = New-Object System.Collections.Generic.List[object]
         ComboPainters = New-Object System.Collections.Generic.List[object]
+        ScrollOverlays = New-Object System.Collections.Generic.List[object]
         TabButtons    = New-Object System.Collections.Generic.List[object]
         TabPages      = New-Object System.Collections.Generic.List[object]
         ActiveTab     = 0
@@ -1006,13 +1108,17 @@ public class Op16Dpi {
     }
 
     $form = New-Object System.Windows.Forms.Form
-    $form.Text = 'Android Global & Debloat Toolkit ' + $script:Version + ' (OnePlus 16 · ColorOS · HyperOS)'
+    $form.Text = 'Android Global & Debloat Toolkit ' + $script:Version + ' · ColorOS · OxygenOS · HyperOS · Android'
     $form.StartPosition = 'CenterScreen'
     $form.Size = New-Object Drawing.Size((S 1380), (S 860))
     $form.MinimumSize = New-Object Drawing.Size((S 1140), (S 720))
-    $form.Font = New-Object Drawing.Font('Segoe UI', 9)
+    $form.Font = (New-UiFont -Size 9)
     $form.BackColor = $theme.Back
     $form.ForeColor = $theme.Text
+    try {
+        $icoFile = Join-Path $script:Root 'assets\app.ico'
+        if (Test-Path -LiteralPath $icoFile) { $form.Icon = New-Object Drawing.Icon($icoFile) }
+    } catch { }
     $script:Gui.Form = $form
     Register-Themed -Control $form -Role 'form'
 
@@ -1058,7 +1164,7 @@ public class Op16Dpi {
     $title = New-Object System.Windows.Forms.Label
     $title.Text = 'Android Global & Debloat Toolkit'
     $title.UseMnemonic = $false
-    $title.Font = New-Object Drawing.Font('Segoe UI', 16, [Drawing.FontStyle]::Bold)
+    $title.Font = (New-UiFont -Size 15.5 -Style Bold)
     $title.ForeColor = $theme.HeaderText
     $title.Dock = 'Fill'
     $title.TextAlign = 'BottomLeft'
@@ -1067,10 +1173,10 @@ public class Op16Dpi {
     Register-Themed -Control $title -Role 'title'
 
     $subtitle = New-Object System.Windows.Forms.Label
-    $subtitle.Text = 'OnePlus 16 Toolkit · универсальная настройка ColorOS, OxygenOS, Realme UI, HyperOS и Android без root'
+    $subtitle.Text = 'Универсальная настройка ColorOS, OxygenOS, Realme UI, HyperOS, MIUI и Android без root'
     $subtitle.UseMnemonic = $false
     $subtitle.AutoEllipsis = $true
-    $subtitle.Font = New-Object Drawing.Font('Segoe UI', 9)
+    $subtitle.Font = (New-UiFont -Size 9)
     $subtitle.ForeColor = $theme.HeaderSub
     $subtitle.Dock = 'Fill'
     $subtitle.TextAlign = 'TopLeft'
@@ -1113,7 +1219,7 @@ public class Op16Dpi {
 
     $ver = New-Object System.Windows.Forms.Label
     $ver.Text = 'v' + $script:Version
-    $ver.Font = New-Object Drawing.Font('Segoe UI', 9)
+    $ver.Font = (New-UiFont -Size 9)
     $ver.ForeColor = $theme.HeaderSub
     $ver.Dock = 'Fill'
     $ver.TextAlign = 'MiddleRight'
@@ -1200,7 +1306,7 @@ public class Op16Dpi {
     $badge.AutoSize = $false
     $badge.Size = New-Object Drawing.Size((S 146), (S 24))
     $badge.TextAlign = 'MiddleCenter'
-    $badge.Font = New-Object Drawing.Font('Segoe UI', 8, [Drawing.FontStyle]::Bold)
+    $badge.Font = (New-UiFont -Size 8 -Style Bold)
     $badge.BackColor = $theme.Muted
     $badge.ForeColor = [Drawing.Color]::White
     $badge.Margin = New-Object Windows.Forms.Padding((S 2), (S 4), (S 10), 0)
@@ -1218,19 +1324,20 @@ public class Op16Dpi {
     $script:Gui.DeviceInfo = $deviceInfo
     Register-Themed -Control $deviceInfo -Role 'dim'
 
-    $mainSplit = New-Object System.Windows.Forms.TableLayoutPanel
+    $mainSplit = New-Object System.Windows.Forms.SplitContainer
     $mainSplit.Dock = 'Fill'
-    $mainSplit.ColumnCount = 2
-    $mainSplit.RowCount = 1
-    [void]$mainSplit.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Percent, 65)))
-    [void]$mainSplit.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Percent, 35)))
+    $mainSplit.Orientation = 'Vertical'
+    $mainSplit.SplitterWidth = (S 6)
+    $mainSplit.Panel1.Padding = New-Object Windows.Forms.Padding(0)
+    $mainSplit.Panel2.Padding = New-Object Windows.Forms.Padding(0)
     $root.Controls.Add($mainSplit, 0, 2)
-    Register-Themed -Control $mainSplit -Role 'back'
+    $script:Gui.MainSplit = $mainSplit
+    Register-Themed -Control $mainSplit -Role 'splitter'
 
     $tabWrap = New-Object System.Windows.Forms.Panel
     $tabWrap.Dock = 'Fill'
     $tabWrap.BackColor = $theme.Back
-    $mainSplit.Controls.Add($tabWrap, 0, 0)
+    $mainSplit.Panel1.Controls.Add($tabWrap)
     Register-Themed -Control $tabWrap -Role 'back'
 
     $tabHost = New-Object System.Windows.Forms.Panel
@@ -1294,14 +1401,17 @@ public class Op16Dpi {
 
     # --- Обзор ---
     $pageOverview = Add-GuiTab -Title 'Обзор'
-    $overviewBox = New-Object System.Windows.Forms.TextBox
-    $overviewBox.Multiline = $true
+    $overviewBox = New-Object System.Windows.Forms.RichTextBox
     $overviewBox.ReadOnly = $true
-    $overviewBox.ScrollBars = 'Both'
-    $overviewBox.Font = New-Object Drawing.Font('Consolas', 10)
-    $pageOverview.Controls.Add((New-BorderWrap -Control $overviewBox -InnerPadding (S 4)))
+    $overviewBox.DetectUrls = $true
+    $overviewBox.WordWrap = $true
+    $overviewBox.BorderStyle = 'None'
+    $overviewBox.ScrollBars = 'Vertical'
+    $overviewBox.Font = (New-UiFont -Size 9.5 -Mono)
+    $overviewBox.Add_LinkClicked({ param($s, $e) try { if ($e.LinkText) { Start-Process -FilePath $e.LinkText } } catch { } })
+    $pageOverview.Controls.Add((New-BorderWrap -Control $overviewBox -InnerPadding (S 8)))
     $script:Gui.OverviewBox = $overviewBox
-    Register-Themed -Control $overviewBox -Role 'textbox'
+    Register-Themed -Control $overviewBox -Role 'richbox'
 
     # --- Очистка ---
     $pageClean = Add-GuiTab -Title 'Очистка'
@@ -1732,11 +1842,11 @@ public class Op16Dpi {
     # --- Сервис ---
     $pageService = Add-GuiTab -Title 'Сервис'
     $serviceFlow = New-Object System.Windows.Forms.FlowLayoutPanel
-    $serviceFlow.Dock = 'Fill'
     $serviceFlow.AutoScroll = $true
     $serviceFlow.WrapContents = $true
     $serviceFlow.BackColor = $theme.Back
-    $pageService.Controls.Add($serviceFlow)
+    $serviceHost = New-DarkScrollHost -Control $serviceFlow -Theme $theme -BackRole 'back'
+    $pageService.Controls.Add($serviceHost)
     Register-Themed -Control $serviceFlow -Role 'back'
 
     $gGlobalize = Gui-ServiceGroup -Title 'Глобализация ColorOS' -Buttons @(
@@ -1815,9 +1925,10 @@ public class Op16Dpi {
     )
     $serviceFlow.Controls.Add($gRom)
 
-    $gReport = Gui-ServiceGroup -Title 'Поддержка' -Buttons @(
-        (New-ServiceButton 'Создать отчёт для 4PDA' { Gui-Run 'Отчёт' { [void](New-Report) } }),
-        (New-ServiceButton 'Открыть папку журнала' { Start-Process -FilePath $script:LogsDir })
+    $gReport = Gui-ServiceGroup -Title 'Поддержка и диагностика' -Buttons @(
+        (New-ServiceButton 'Собрать Support ZIP (для GitHub issue)' { Gui-Run 'Диагностика' { [void](New-SupportBundle) } } -Accent),
+        (New-ServiceButton 'Создать текстовый отчёт (report)' { Gui-Run 'Отчёт' { [void](New-Report) } }),
+        (New-ServiceButton 'Открыть папку журнала / отчётов' { Start-Process -FilePath $script:ReportsDir })
     )
     $serviceFlow.Controls.Add($gReport)
 
@@ -1832,7 +1943,7 @@ public class Op16Dpi {
     [void]$rightPane.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 62)))
     [void]$rightPane.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 20))))
     [void]$rightPane.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 38)))
-    $mainSplit.Controls.Add($rightPane, 1, 0)
+    $mainSplit.Panel2.Controls.Add($rightPane)
     Register-Themed -Control $rightPane -Role 'back'
 
     $barRight = New-Object System.Windows.Forms.TableLayoutPanel
@@ -1852,7 +1963,7 @@ public class Op16Dpi {
     $lblJournalTitle = New-Object System.Windows.Forms.Label
     $lblJournalTitle.Text = 'Живой журнал'
     $lblJournalTitle.AutoSize = $true
-    $lblJournalTitle.Font = New-Object Drawing.Font('Segoe UI', 9.5, [Drawing.FontStyle]::Bold)
+    $lblJournalTitle.Font = (New-UiFont -Size 9.5 -Style Bold)
     $lblJournalTitle.Margin = New-Object Windows.Forms.Padding(0, (S 8), (S 8), 0)
     $rightLeft.Controls.Add($lblJournalTitle)
     Register-Themed -Control $lblJournalTitle -Role 'label'
@@ -1862,9 +1973,9 @@ public class Op16Dpi {
     $logStatusBadge.UseMnemonic = $false
     $logStatusBadge.AutoSize = $false
     $logStatusBadge.AutoEllipsis = $true
-    $logStatusBadge.Size = New-Object Drawing.Size((S 104), (S 22))
+    $logStatusBadge.Size = New-Object Drawing.Size((S 140), (S 22))
     $logStatusBadge.TextAlign = 'MiddleCenter'
-    $logStatusBadge.Font = New-Object Drawing.Font('Segoe UI', 8, [Drawing.FontStyle]::Bold)
+    $logStatusBadge.Font = (New-UiFont -Size 8 -Style Bold)
     $logStatusBadge.Margin = New-Object Windows.Forms.Padding(0, (S 6), 0, 0)
     $logStatusBadge.ForeColor = [Drawing.Color]::White
     $logStatusBadge.BackColor = $theme.Muted
@@ -1881,9 +1992,9 @@ public class Op16Dpi {
 
     $btnLogs = New-Object System.Windows.Forms.Button
     $btnLogs.Text = 'Папка'
-    $btnLogs.Width = (S 58)
+    $btnLogs.Width = (S 54)
     $btnLogs.Height = (S 24)
-    $btnLogs.Margin = New-Object Windows.Forms.Padding((S 4), (S 5), 0, 0)
+    $btnLogs.Margin = New-Object Windows.Forms.Padding((S 3), (S 5), 0, 0)
     $btnLogs.FlatStyle = 'Flat'
     $btnLogs.Add_Click({ Start-Process -FilePath $script:LogsDir })
     $rightBtns.Controls.Add($btnLogs)
@@ -1892,9 +2003,9 @@ public class Op16Dpi {
 
     $btnJournal = New-Object System.Windows.Forms.Button
     $btnJournal.Text = 'История'
-    $btnJournal.Width = (S 64)
+    $btnJournal.Width = (S 60)
     $btnJournal.Height = (S 24)
-    $btnJournal.Margin = New-Object Windows.Forms.Padding((S 4), (S 5), 0, 0)
+    $btnJournal.Margin = New-Object Windows.Forms.Padding((S 3), (S 5), 0, 0)
     $btnJournal.FlatStyle = 'Flat'
     $btnJournal.Add_Click({ Gui-UpdateJournal })
     $rightBtns.Controls.Add($btnJournal)
@@ -1903,7 +2014,7 @@ public class Op16Dpi {
 
     $btnClearLog = New-Object System.Windows.Forms.Button
     $btnClearLog.Text = 'Очистить'
-    $btnClearLog.Width = (S 64)
+    $btnClearLog.Width = (S 62)
     $btnClearLog.Height = (S 24)
     $btnClearLog.Margin = New-Object Windows.Forms.Padding(0, (S 5), 0, 0)
     $btnClearLog.FlatStyle = 'Flat'
@@ -1930,8 +2041,8 @@ public class Op16Dpi {
     $logBox.DetectUrls = $true
     $logBox.WordWrap = $true
     $logBox.BorderStyle = 'None'
-    $logBox.ScrollBars = 'Both'
-    $logBox.Font = New-Object Drawing.Font('Consolas', 9)
+    $logBox.ScrollBars = 'Vertical'
+    $logBox.Font = (New-UiFont -Size 9 -Mono)
     $logBox.Add_LinkClicked({ param($s, $e) try { if ($e.LinkText) { Start-Process -FilePath $e.LinkText } } catch { } })
     $rightPane.Controls.Add((New-BorderWrap -Control $logBox -InnerPadding (S 4)), 0, 2)
     $script:Gui.LogBox = $logBox
@@ -1949,8 +2060,8 @@ public class Op16Dpi {
     $journalBox.DetectUrls = $true
     $journalBox.WordWrap = $true
     $journalBox.BorderStyle = 'None'
-    $journalBox.ScrollBars = 'Both'
-    $journalBox.Font = New-Object Drawing.Font('Consolas', 8.5)
+    $journalBox.ScrollBars = 'Vertical'
+    $journalBox.Font = (New-UiFont -Size 8.5 -Mono)
     $journalBox.Add_LinkClicked({ param($s, $e) try { if ($e.LinkText) { Start-Process -FilePath $e.LinkText } } catch { } })
     $rightPane.Controls.Add((New-BorderWrap -Control $journalBox -InnerPadding (S 4)), 0, 4)
     $script:Gui.JournalBox = $journalBox
@@ -1996,6 +2107,14 @@ public class Op16Dpi {
     Register-Themed -Control $progress -Role 'progressBar'
 
     $form.Add_Shown({
+        try {
+            $ms = $script:Gui.MainSplit
+            if ($ms -and $ms.Width -ge (S 900)) {
+                $ms.Panel1MinSize = (S 520)
+                $ms.Panel2MinSize = (S 280)
+                $ms.SplitterDistance = [int]($ms.Width * 0.64)
+            }
+        } catch { }
         Gui-UpdateJournal
         Gui-FillOverview
         Gui-FillRestore
@@ -2003,6 +2122,9 @@ public class Op16Dpi {
         if ($env:OP16_GUI_AUTORUN) { Gui-Scan }
         if ($env:OP16_GUI_TAB) {
             try { $script:Gui.Tabs.SelectedIndex = [int]$env:OP16_GUI_TAB } catch { }
+        }
+        if ($script:Gui.ScrollOverlays) {
+            foreach ($ov in $script:Gui.ScrollOverlays) { try { $ov.Sync() } catch { } }
         }
         if ($script:GuiTestTimer) { $script:GuiTestTimer.Start() }
     })
@@ -2020,8 +2142,22 @@ public class Op16Dpi {
             if ($env:OP16_GUI_SHOT) {
                 try {
                     $f = $script:Gui.Form
+                    $f.Refresh()
+                    [Windows.Forms.Application]::DoEvents()
                     $bmp = New-Object Drawing.Bitmap($f.Width, $f.Height)
-                    $f.DrawToBitmap($bmp, (New-Object Drawing.Rectangle(0, 0, $f.Width, $f.Height)))
+                    $usedPw = $false
+                    if ('Op16Dwm' -as [type]) {
+                        try {
+                            $g = [Drawing.Graphics]::FromImage($bmp)
+                            $hdc = $g.GetHdc()
+                            $usedPw = [Op16Dwm]::PrintWindow($f.Handle, $hdc, 2)
+                            $g.ReleaseHdc($hdc)
+                            $g.Dispose()
+                        } catch { $usedPw = $false }
+                    }
+                    if (-not $usedPw) {
+                        $f.DrawToBitmap($bmp, (New-Object Drawing.Rectangle(0, 0, $f.Width, $f.Height)))
+                    }
                     $dir = Split-Path -Parent $env:OP16_GUI_SHOT
                     if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
                     $bmp.Save($env:OP16_GUI_SHOT, [Drawing.Imaging.ImageFormat]::Png)
@@ -2051,8 +2187,9 @@ function Gui-CatalogDialog {
     $dlg.MinimumSize = New-Object Drawing.Size((S 680), (S 440))
     $dlg.BackColor = $th.Back
     $dlg.ForeColor = $th.Text
-    $dlg.Font = New-Object Drawing.Font('Segoe UI', 9)
+    $dlg.Font = (New-UiFont -Size 9)
     try { Set-DarkTitleBar -Form $dlg -Dark ($th.Name -eq 'dark') } catch { }
+    try { if ($script:Gui.Form.Icon) { $dlg.Icon = $script:Gui.Form.Icon } } catch { }
 
     $lay = New-Object System.Windows.Forms.TableLayoutPanel
     $lay.Dock = 'Fill'
@@ -2082,6 +2219,7 @@ function Gui-CatalogDialog {
 
     $chkDisableCn = New-Object System.Windows.Forms.CheckBox
     $chkDisableCn.Text = (T 'Отключать китайский аналог после установки')
+    $chkDisableCn.UseMnemonic = $false
     $chkDisableCn.AutoSize = $true
     $chkDisableCn.Checked = $false
     $chkDisableCn.Margin = New-Object Windows.Forms.Padding(0, (S 8), (S 12), 0)
@@ -2089,6 +2227,7 @@ function Gui-CatalogDialog {
 
     $btnRefreshIdx = New-Object System.Windows.Forms.Button
     $btnRefreshIdx.Text = (T 'Обновить индекс Global APK (ColorOS-Globalizer)')
+    $btnRefreshIdx.UseMnemonic = $false
     $btnRefreshIdx.Width = (S 300)
     $btnRefreshIdx.Height = (S 26)
     $btnRefreshIdx.Margin = New-Object Windows.Forms.Padding(0, (S 4), 0, 0)
@@ -2117,6 +2256,18 @@ function Gui-CatalogDialog {
     $grid.DefaultCellStyle.ForeColor = $th.Text
     $grid.DefaultCellStyle.SelectionBackColor = $th.Selection
     $grid.DefaultCellStyle.SelectionForeColor = $th.SelectionText
+    $grid.Add_HandleCreated({
+        param($s, $e)
+        $d = ($script:Gui -and $script:Gui.Theme -and $script:Gui.Theme.Name -eq 'dark')
+        Set-DarkControlTheme -Control $s -Dark $d -Mode 'Explorer'
+    })
+    $grid.Add_ControlAdded({
+        param($s, $e)
+        if ($e.Control -and $e.Control.GetType().Name -in @('VScrollBar', 'HScrollBar', 'ScrollBar')) {
+            $d = ($script:Gui -and $script:Gui.Theme -and $script:Gui.Theme.Name -eq 'dark')
+            Set-DarkControlTheme -Control $e.Control -Dark $d -Mode 'Explorer'
+        }
+    })
     $grid.Add_CurrentCellDirtyStateChanged({ param($s, $e) if ($s.IsCurrentCellDirty) { $s.CommitEdit([Windows.Forms.DataGridViewDataErrorContexts]::Commit) } })
 
     $cPick = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn
@@ -2132,7 +2283,7 @@ function Gui-CatalogDialog {
     $wrapGrid.Dock = 'Fill'
     $wrapGrid.Padding = New-Object Windows.Forms.Padding(1)
     $wrapGrid.BackColor = $th.Border
-    $wrapGrid.Controls.Add($grid)
+    $wrapGrid.Controls.Add((New-DarkScrollHost -Control $grid -Theme $th -BackRole 'panel'))
     $lay.Controls.Add($wrapGrid, 0, 1)
 
     $fillCatalog = {
@@ -2209,76 +2360,95 @@ function Gui-RootGuideDialog {
     $dlg.StartPosition = 'CenterParent'
     $dlg.FormBorderStyle = 'FixedDialog'
     $dlg.MaximizeBox = $false; $dlg.MinimizeBox = $false
-    $dlg.ClientSize = New-Object Drawing.Size((S 600), (S 500))
+    $dlg.ClientSize = New-Object Drawing.Size((S 640), (S 540))
     $dlg.BackColor = $th.Back; $dlg.ForeColor = $th.Text
-    $dlg.Font = New-Object Drawing.Font('Segoe UI', 9)
+    $dlg.Font = (New-UiFont -Size 9)
     try { Set-DarkTitleBar -Form $dlg -Dark ($th.Name -eq 'dark') } catch { }
+    try { if ($script:Gui.Form.Icon) { $dlg.Icon = $script:Gui.Form.Icon } } catch { }
 
     $lay = New-Object System.Windows.Forms.TableLayoutPanel
     $lay.Dock = 'Fill'
-    $lay.Padding = New-Object Windows.Forms.Padding((S 12))
+    $lay.Padding = New-Object Windows.Forms.Padding((S 14))
     $lay.ColumnCount = 1
     $lay.RowCount = 4
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::AutoSize)))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::AutoSize)))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
-    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 40))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 42))))
     $dlg.Controls.Add($lay)
 
-    $statusText = 'Устройство: не подключено (подключите телефон и нажмите «Найти» для проверки ядра и su).'
+    $statusText = (T 'Устройство: не подключено (подключите телефон и нажмите «Найти» для проверки ядра и su).')
+    $familyTag = ''
     if ($script:Serial) {
         $modelInfo = if ($script:DeviceModel) { $script:DeviceModel } else { $script:Serial }
         $suOut = ''
         $kernOut = ''
+        $blOut = ''
         try { $suOut = (Invoke-Sh 'command -v su' -AllowFail | Out-String).Trim() } catch { }
         try { $kernOut = (Invoke-Sh 'uname -r' -AllowFail | Out-String).Trim() } catch { }
-        $suState = if ($suOut) { 'есть (' + $suOut + ')' } else { 'не обнаружен (сток)' }
-        $statusText = ('Устройство: ' + $modelInfo + ' | Ядро: ' + $(if ($kernOut) { $kernOut } else { '?' }) + ' | su: ' + $suState)
+        try { $blOut = (Invoke-Sh 'getprop ro.boot.verifiedbootstate' -AllowFail | Out-String).Trim() } catch { }
+        $suState = if ($suOut) { (T 'есть') + ' (' + $suOut + ')' } else { (T 'не обнаружен (сток)') }
+        $gki = if ($kernOut -match 'android(\d+)-(\d+\.\d+)') { "GKI Android $($Matches[1]) ($($Matches[2]))" } elseif ($kernOut) { (T 'классическое ядро / без GKI-тега') } else { '?' }
+        $blState = if ($blOut -eq 'orange') { (T 'разблокирован') } elseif ($blOut -eq 'green') { (T 'заблокирован') } else { '?' }
+        if ($script:DeviceProfile) { $familyTag = [string]$script:DeviceProfile.Family }
+        $famTxt = if ($familyTag) { "[$familyTag] " } else { '' }
+        $statusText = ($famTxt + (T 'Устройство: ') + $modelInfo + ' | ' + (T 'Ядро: ') + $(if ($kernOut) { $kernOut } else { '?' }) + ' [' + $gki + '] | ' + (T 'Загрузчик: ') + $blState + ' | su: ' + $suState)
     }
 
     $lblStat = New-Object System.Windows.Forms.Label
-    $lblStat.Text = (T $statusText)
+    $lblStat.Text = $statusText
+    $lblStat.UseMnemonic = $false
     $lblStat.AutoSize = $true
-    $lblStat.MaximumSize = New-Object Drawing.Size((S 570), 0)
-    $lblStat.Font = New-Object Drawing.Font('Segoe UI', 9, [Drawing.FontStyle]::Bold)
+    $lblStat.MaximumSize = New-Object Drawing.Size((S 605), 0)
+    $lblStat.Font = (New-UiFont -Size 9 -Style Bold)
     $lblStat.ForeColor = $th.Accent
     $lblStat.Margin = New-Object Windows.Forms.Padding(0, 0, 0, (S 8))
     $lay.Controls.Add($lblStat, 0, 0)
 
-    $intro = (T ("Выберите нужный путь на GitHub (откроется официальная инструкция в браузере):`r`n" +
-        "• Shizuku (без root): даёт shell-права приложениям вроде Canta / OwnDroid — можно поставить одной кнопкой ниже.`r`n" +
-        "• Temp-Root (OnePlus 16 / PYB110 / ColorOS): временный root до перезагрузки (удобно для Wear OS / Global GMS / LSPosed).`r`n" +
-        "• Постоянный Root (KernelSU / Magisk / APatch): для устройств с разблокированным загрузчиком."))
+    $intro = (T ("Поддерживаются любые Android-устройства (OnePlus / OPPO / realme / Xiaomi / Pixel / Samsung):`r`n" +
+        "• Shizuku (без root): даёт shell-права приложениям вроде Canta / OwnDroid — установка в 1 клик ниже.`r`n" +
+        "• KernelSU / APatch / Magisk: постоянный root для устройств с разблокированным загрузчиком (GKI 5.10+ -> KernelSU).`r`n" +
+        "• Temp-Root / CVE-эксплойты (без разблокировки, до перезагрузки): проверьте совместимость ядра перед запуском."))
     $lblIntro = New-Object System.Windows.Forms.Label
     $lblIntro.Text = $intro
+    $lblIntro.UseMnemonic = $false
     $lblIntro.AutoSize = $true
-    $lblIntro.MaximumSize = New-Object Drawing.Size((S 570), 0)
+    $lblIntro.MaximumSize = New-Object Drawing.Size((S 605), 0)
     $lblIntro.ForeColor = $th.TextDim
     $lblIntro.Margin = New-Object Windows.Forms.Padding(0, 0, 0, (S 10))
     $lay.Controls.Add($lblIntro, 0, 1)
 
     $linksFlow = New-Object System.Windows.Forms.FlowLayoutPanel
-    $linksFlow.Dock = 'Fill'
     $linksFlow.FlowDirection = 'TopDown'
     $linksFlow.WrapContents = $false
     $linksFlow.AutoScroll = $true
-    $lay.Controls.Add($linksFlow, 0, 2)
+    $linksHost = New-DarkScrollHost -Control $linksFlow -Theme $th -BackRole 'back'
+    $lay.Controls.Add($linksHost, 0, 2)
+    if ($linksHost.Tag) {
+        $ovRg = $linksHost.Tag
+        $dlg.Add_Shown({ $ovRg.Sync() }.GetNewClosure())
+    }
 
     $guides = @(
-        @{ Label = 'OnePlus 16 Temp-Root / Jailbreak (Sulisong/OnePlus16-Jailbreak)'; Url = 'https://github.com/Sulisong/OnePlus16-Jailbreak' },
+        @{ Label = 'KernelSU — официальный root в ядре для GKI Android 12–17 (tiann/KernelSU)'; Url = 'https://github.com/tiann/KernelSU' },
+        @{ Label = 'KernelSU-Next — расширенный форк KernelSU (KernelSU-Next)'; Url = 'https://github.com/KernelSU-Next/KernelSU-Next' },
+        @{ Label = 'APatch — root в ядре/Android для любых boot.img (bmax121/APatch)'; Url = 'https://github.com/bmax121/APatch' },
+        @{ Label = 'Magisk — классический root для всех Android (topjohnwu/Magisk)'; Url = 'https://github.com/topjohnwu/Magisk' },
+        @{ Label = 'Shizuku — расширенные права по ADB без root (RikkaApps/Shizuku)'; Url = 'https://github.com/RikkaApps/Shizuku' },
+        @{ Label = 'LSPosed / Vector — модули для root и фикс Global-часов (JingMatrix/LSPosed)'; Url = 'https://github.com/JingMatrix/LSPosed' },
+        @{ Label = 'OnePlus 16 / PYB110 Temp-Root / Jailbreak (Sulisong/OnePlus16-Jailbreak)'; Url = 'https://github.com/Sulisong/OnePlus16-Jailbreak' },
         @{ Label = 'CVE-2026-98260 Temp-Root для PYB110 (AzirX1337)'; Url = 'https://github.com/AzirX1337/CVE-2026-98260-OnePlus16-PYB110-Jailbreak' },
         @{ Label = 'OnePlus 16 Jailbreak — альтернативный гайд (xingranya)'; Url = 'https://github.com/xingranya/OnePlus16-Jailbreak' },
-        @{ Label = 'KernelSU — root на уровне ядра (tiann/KernelSU)'; Url = 'https://github.com/tiann/KernelSU' },
-        @{ Label = 'APatch — альтернатива KernelSU/Magisk (bmax121/APatch)'; Url = 'https://github.com/bmax121/APatch' },
-        @{ Label = 'Magisk — классический root через boot/init_boot (topjohnwu/Magisk)'; Url = 'https://github.com/topjohnwu/Magisk' },
-        @{ Label = 'Shizuku — расширенные права по ADB без root (RikkaApps/Shizuku)'; Url = 'https://github.com/RikkaApps/Shizuku' },
-        @{ Label = 'LSPosed / Vector — фреймворк модулей для root (JingMatrix/LSPosed)'; Url = 'https://github.com/JingMatrix/LSPosed' }
+        @{ Label = 'ColorOS-Globalizer — твики и модули OnePlus / ColorOS (Tsifrokayf)'; Url = 'https://github.com/Tsifrokayf/ColorOS-Globalizer' },
+        @{ Label = 'HyperOS / MIUI Bootloader Bypass & Unlock (MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass)'; Url = 'https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass' }
     )
     foreach ($g in $guides) {
         $btnG = New-Object System.Windows.Forms.Button
         $btnG.Text = ('↗  ' + (T $g.Label))
-        $btnG.Width = (S 555)
-        $btnG.Height = (S 30)
+        $btnG.UseMnemonic = $false
+        $btnG.Width = (S 588)
+        $btnG.Height = (S 32)
+        $btnG.Padding = New-Object Windows.Forms.Padding((S 8), 0, (S 8), 0)
         $btnG.TextAlign = 'MiddleLeft'
         $btnG.FlatStyle = 'Flat'
         $btnG.BackColor = $th.Panel
@@ -2305,7 +2475,8 @@ function Gui-RootGuideDialog {
 
     $btnShizuku = New-Object System.Windows.Forms.Button
     $btnShizuku.Text = (T 'Установить Shizuku (GitHub)')
-    $btnShizuku.Width = (S 195); $btnShizuku.Height = (S 28)
+    $btnShizuku.UseMnemonic = $false
+    $btnShizuku.Width = (S 205); $btnShizuku.Height = (S 28)
     $btnShizuku.FlatStyle = 'Flat'; $btnShizuku.BackColor = $th.Accent; $btnShizuku.ForeColor = [Drawing.Color]::White; $btnShizuku.FlatAppearance.BorderColor = $th.Accent
     $btnShizuku.Add_Click({
         $dlg.DialogResult = 'Yes'
@@ -2316,7 +2487,8 @@ function Gui-RootGuideDialog {
 
     $btnCheck = New-Object System.Windows.Forms.Button
     $btnCheck.Text = (T 'Проверить ядро и совместимость')
-    $btnCheck.Width = (S 210); $btnCheck.Height = (S 28)
+    $btnCheck.UseMnemonic = $false
+    $btnCheck.Width = (S 230); $btnCheck.Height = (S 28)
     $btnCheck.FlatStyle = 'Flat'; $btnCheck.BackColor = $th.Panel; $btnCheck.ForeColor = $th.Text; $btnCheck.FlatAppearance.BorderColor = $th.Border
     $btnCheck.Add_Click({
         $dlg.DialogResult = 'Retry'
@@ -2327,6 +2499,7 @@ function Gui-RootGuideDialog {
 
     $btnClose = New-Object System.Windows.Forms.Button
     $btnClose.Text = (T 'Закрыть')
+    $btnClose.UseMnemonic = $false
     $btnClose.Width = (S 100); $btnClose.Height = (S 28)
     $btnClose.FlatStyle = 'Flat'; $btnClose.BackColor = $th.Panel; $btnClose.ForeColor = $th.Text; $btnClose.FlatAppearance.BorderColor = $th.Border
     $btnClose.DialogResult = 'Cancel'
@@ -2351,8 +2524,9 @@ function Gui-RootPatchDialog {
     $dlg.MaximizeBox = $false; $dlg.MinimizeBox = $false
     $dlg.ClientSize = New-Object Drawing.Size((S 470), (S 310))
     $dlg.BackColor = $th.Back; $dlg.ForeColor = $th.Text
-    $dlg.Font = New-Object Drawing.Font('Segoe UI', 9)
+    $dlg.Font = (New-UiFont -Size 9)
     try { Set-DarkTitleBar -Form $dlg -Dark ($th.Name -eq 'dark') } catch { }
+    try { if ($script:Gui.Form.Icon) { $dlg.Icon = $script:Gui.Form.Icon } } catch { }
 
     $warn = New-Object System.Windows.Forms.Label
     $warn.Text = (T 'Требуется root (su). Может нарушить Play Integrity и работу банков. Метод bind-mount адаптирован из ColorOS-Globalizer.')
@@ -2437,8 +2611,9 @@ function Gui-PairDialog {
     $dlg.ClientSize = New-Object Drawing.Size((S 380), (S 200))
     $dlg.BackColor = $th.Back
     $dlg.ForeColor = $th.Text
-    $dlg.Font = New-Object Drawing.Font('Segoe UI', 9)
+    $dlg.Font = (New-UiFont -Size 9)
     try { Set-DarkTitleBar -Form $dlg -Dark ($th.Name -eq 'dark') } catch { }
+    try { if ($script:Gui.Form.Icon) { $dlg.Icon = $script:Gui.Form.Icon } } catch { }
 
     $lbl1 = New-Object System.Windows.Forms.Label
     $lbl1.Text = (T 'Адрес сопряжения / подключения (IP:PORT):')

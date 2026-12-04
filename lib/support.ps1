@@ -3,6 +3,7 @@
 $script:SupportPropPrefixes = @(
     'ro.product.', 'ro.build.', 'ro.boot.', 'ro.hardware', 'ro.board',
     'ro.miui.', 'ro.mi.os.', 'ro.oplus', 'ro.realme', 'ro.oppo',
+    'ro.vivo.', 'ro.samsung.', 'ro.hihonor.', 'ro.vendor.',
     'persist.sys.locale', 'ro.sf.', 'ro.treble', 'ro.crypto', 'ro.secure', 'ro.debuggable'
 )
 $script:SupportPropDeny = '(?i)serial|imei|imsi|iccid|msisdn|account|email|android_id|macaddr|mac$'
@@ -83,11 +84,12 @@ function New-SupportBundle {
     $props = Get-SafeProps
     $profile = Get-DeviceProfile
     $sb = New-Object System.Text.StringBuilder
-    [void]$sb.AppendLine('OnePlus 16 Toolkit ' + $script:Version)
+    [void]$sb.AppendLine('Android Global & Debloat Toolkit ' + $script:Version + ' (OnePlus16-Toolkit)')
     [void]$sb.AppendLine('Дата: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
     [void]$sb.AppendLine('Устройство (хеш): ' + $script:DeviceHash)
     [void]$sb.AppendLine('Профиль: ' + (Format-DeviceProfile $profile))
-    [void]$sb.AppendLine('Поддержка: ' + $profile.LevelLabel)
+    [void]$sb.AppendLine('Поддержка: ' + $profile.LevelLabel + ' — ' + $profile.Detail)
+    [void]$sb.AppendLine('Ядро: ' + (Invoke-Sh 'uname -r' -AllowFail).Trim())
     [void]$sb.AppendLine('ADB: ' + ((Invoke-Adb @('version')) -split "`r?`n")[0])
     [void]$sb.AppendLine('Windows: ' + [Environment]::OSVersion.VersionString)
     [void]$sb.AppendLine('')
@@ -117,6 +119,20 @@ function New-SupportBundle {
     try { $entries = @(Get-JournalEntries) } catch { }
     foreach ($j in ($entries | Select-Object -Last 300)) { [void]$journal.AppendLine(($j | ConvertTo-Json -Compress)) }
     Set-Content -LiteralPath (Join-Path $stage 'journal.txt') -Value $journal.ToString() -Encoding UTF8
+
+    $adbLog = Join-Path $script:LogsDir 'adb.jsonl'
+    if (Test-Path -LiteralPath $adbLog) {
+        $traceTail = @(Get-Content -LiteralPath $adbLog -Encoding UTF8 -Tail 120 -ErrorAction SilentlyContinue)
+        if ($traceTail.Count -gt 0) {
+            Set-Content -LiteralPath (Join-Path $stage 'adb-trace.jsonl') -Value $traceTail -Encoding UTF8
+        }
+    }
+    $svcDump = New-Object System.Text.StringBuilder
+    [void]$svcDump.AppendLine('=== dumpsys -l ===')
+    [void]$svcDump.AppendLine((Invoke-Sh 'dumpsys -l 2>/dev/null || true' -AllowFail))
+    [void]$svcDump.AppendLine('=== cmd role dump ===')
+    [void]$svcDump.AppendLine((Invoke-Sh 'cmd role dump 2>/dev/null | head -n 80 || true' -AllowFail))
+    Set-Content -LiteralPath (Join-Path $stage 'services.txt') -Value $svcDump.ToString() -Encoding UTF8
 
     if ($Package) {
         $dumpDir = Join-Path $stage 'screens'

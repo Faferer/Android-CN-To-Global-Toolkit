@@ -409,6 +409,23 @@ Test-Case 'romwatch.ps1 поддерживает параметры устрой
     return ($hasBom -and $LASTEXITCODE -eq 0 -and ($out -match 'Xiaomi 13') -and ($out -match 'Пока ничего не найдено|Найденные'))
 }
 
+Test-Case 'v1.6.0: Medeo шрифты, AndroidToolkit.exe, иконка и llms.txt на месте' {
+    foreach ($p in @('AndroidToolkit.exe', 'assets\app.ico', 'fonts\MedeoSans-Regular.ttf', 'fonts\MedeoMono-Regular.ttf', 'fonts\OFL.txt', 'tools\ToolkitLauncher.cs', 'llms.txt')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $Root $p))) { return $false }
+    }
+    return $true
+}
+
+Test-Case 'английский: catalog.json и Show-RootInfo без кириллицы' {
+    $appsOut = With-Lang 'en' { Run @('apps') }
+    if ($appsOut -match '\p{IsCyrillic}') { Write-Host ('CYR_APPS: ' + $appsOut); return $false }
+    $rootOut = With-Lang 'en' { Run @('root') }
+    if ($rootOut -match '\p{IsCyrillic}') { Write-Host ('CYR_ROOT: ' + $rootOut); return $false }
+    $rootLin = With-Device 'lineage' { With-Lang 'en' { Run @('root') } }
+    if ($rootLin -match '\p{IsCyrillic}') { Write-Host ('CYR_ROOT_LIN: ' + $rootLin); return $false }
+    return (($rootOut -match 'KernelSU') -and ($rootLin -match 'KernelSU'))
+}
+
 Write-Host ''
 Write-Host ('Пройдено: ' + $script:Pass + ', провалено: ' + $script:Fail)
 if ($script:Fail -gt 0) { exit 1 }

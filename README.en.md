@@ -1,16 +1,17 @@
 ﻿# Android Global & Debloat Toolkit (`OnePlus16-Toolkit`)
 
-[English](README.en.md) · [Русский](README.md)
+[English](README.en.md) · [Русский](README.md) · [AI / LLM Overview](llms.txt)
 
-[![Version](https://img.shields.io/badge/version-1.5.0-1f6f5c)](https://github.com/Faferer/OnePlus16-Toolkit/releases)
+[![Version](https://img.shields.io/badge/version-1.6.0-1f6f5c)](https://github.com/Faferer/OnePlus16-Toolkit/releases)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)](docs/REQUIREMENTS.md)
 [![Tests](https://img.shields.io/badge/tests-50%2B%20checks-1f6f5c)](tests/run-tests.ps1)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-> The repository keeps its `Faferer/OnePlus16-Toolkit` URL for existing links while supporting **ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, and general Android devices**.
+> **Universal Windows Android debloater & CN->Global tuner** for **ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, Pixel, Samsung, vivo, and custom ROMs**. GitHub automatically preserves redirects if you rename `OnePlus16-Toolkit` in repository settings.
 
-Tune Android firmwares from a Windows PC (RU / EN UI, Dark & Light themes).
-Core features work **without root or flashing**; optional root/temp-root helpers and GitHub guides are included when needed. Everything is reversible.
+Launch straight from **`AndroidToolkit.exe`** (native icon, zero console flash, auditable source in `tools\ToolkitLauncher.cs`) or `Start.cmd` / `op16.cmd`. UI typography uses bundled [Medeo Sans & Medeo Mono](https://github.com/DNFDEVS/medeo-font) (SIL OFL 1.1).
+
+Core features work **without root or flashing**; GKI kernel detection, multi-OEM GitHub root/temp-root guides (`KernelSU`, `APatch`, `Magisk`, `Shizuku`, `OnePlus16-Jailbreak`), and a Magisk/KernelSU module builder are built in. Everything is reversible.
 
 | Overview | Cleanup | Rollback |
 |---|---|---|
