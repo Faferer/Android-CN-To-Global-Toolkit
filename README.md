@@ -1,5 +1,7 @@
 ﻿# OnePlus 16 Toolkit
 
+[Русский](README.md) · [English](README.en.md)
+
 [![Версия](https://img.shields.io/badge/версия-1.2.0-1f6f5c)](https://github.com/Faferer/OnePlus16-Toolkit/releases)
 [![Платформа](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)](docs/REQUIREMENTS.md)
 [![Тесты](https://img.shields.io/badge/тесты-30%20проверок-1f6f5c)](tests/run-tests.ps1)
