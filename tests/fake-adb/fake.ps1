@@ -54,6 +54,48 @@ function Save-State {
     ($state | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $StateFile -Encoding UTF8
 }
 
+function Get-FakeProps {
+    $variant = [string]$env:OP16_FAKE_DEVICE
+    if ($variant -eq 'oppo') {
+        return @{
+            'ro.product.brand' = 'OPPO'; 'ro.product.manufacturer' = 'OPPO'
+            'ro.product.model' = 'CPH2581'; 'ro.product.device' = 'OP5D2B'
+            'ro.build.display.id' = 'CPH2581_15.0.0.1(EX01)'
+            'ro.build.version.oplusrom' = 'ColorOS 15.0'; 'ro.build.version.opporom' = 'ColorOS 15.0'
+            'ro.build.version.release' = '15'; 'ro.build.version.sdk' = '35'
+            'ro.build.version.security_patch' = '2026-10-01'
+            'ro.boot.slot_suffix' = '_a'; 'ro.boot.verifiedbootstate' = 'green'; 'ro.boot.flash.locked' = '1'
+            'ro.build.fingerprint' = 'OPPO/CPH2581/OP5D2B:15/AP3A.240617.008/1:user/release-keys'
+            'ro.build.version.incremental' = '1'
+            'persist.sys.locale' = 'ru-RU'
+        }
+    }
+    if ($variant -eq 'lineage') {
+        return @{
+            'ro.product.brand' = 'OnePlus'; 'ro.product.manufacturer' = 'OnePlus'
+            'ro.product.model' = 'PYB110'; 'ro.product.device' = 'OP16'
+            'ro.build.display.id' = 'lineage-23.0-20261101-UNOFFICIAL-OP16'
+            'ro.build.version.release' = '16'; 'ro.build.version.sdk' = '36'
+            'ro.build.version.security_patch' = '2026-11-01'
+            'ro.build.fingerprint' = 'OnePlus/lineage_OP16/OP16:16/BQ2A.230505.002/1:userdebug/test-keys'
+            'ro.build.version.incremental' = 'lineage'
+            'persist.sys.locale' = 'ru-RU'
+        }
+    }
+    return @{
+        'ro.product.brand' = 'OnePlus'; 'ro.product.manufacturer' = 'OnePlus'
+        'ro.product.model' = 'PYB110'; 'ro.product.device' = 'OP16'
+        'ro.build.display.id' = 'PYB110_17.0.1.201(CN01)'
+        'ro.build.version.oplusrom' = 'ColorOS 17.0'; 'ro.build.version.opporom' = 'ColorOS 17.0'
+        'ro.build.version.release' = '17'; 'ro.build.version.sdk' = '37'
+        'ro.build.version.security_patch' = '2026-11-01'
+        'ro.boot.slot_suffix' = '_a'; 'ro.boot.verifiedbootstate' = 'green'; 'ro.boot.flash.locked' = '1'
+        'ro.build.fingerprint' = 'OnePlus/PYB110/OP16:17/TP1A.221005.002/1:user/release-keys'
+        'ro.build.version.incremental' = '1'
+        'persist.sys.locale' = 'ru-RU'
+    }
+}
+
 function Get-NotifState([string]$Pkg) {
     $n = $state.notif.PSObject.Properties[$Pkg]
     if (-not $n) {
@@ -99,30 +141,12 @@ if (-not $cmd) { return }
 
 if ($cmd -match '^getprop\s+(\S+)$') {
     $key = $Matches[1]
-    $props = @{
-        'ro.product.model' = 'PYB110'; 'ro.product.device' = 'OP16'
-        'ro.build.display.id' = 'PYB110_17.0.1.201(CN01)'
-        'ro.build.version.oplusrom' = 'ColorOS 17.0'; 'ro.build.version.opporom' = 'ColorOS 17.0'
-        'ro.build.version.release' = '17'; 'ro.build.version.sdk' = '37'
-        'ro.build.version.security_patch' = '2026-11-01'
-        'ro.boot.slot_suffix' = '_a'; 'ro.boot.verifiedbootstate' = 'green'; 'ro.boot.flash.locked' = '1'
-        'ro.build.fingerprint' = 'OnePlus/PYB110/OP16:17/TP1A.221005.002/1:user/release-keys'
-        'persist.sys.locale' = 'ru-RU'
-    }
+    $props = Get-FakeProps
     Write-Output $props[$key]
     return
 }
 if ($cmd -eq 'getprop') {
-    $props = @{
-        'ro.product.model' = 'PYB110'; 'ro.product.device' = 'OP16'
-        'ro.build.display.id' = 'PYB110_17.0.1.201(CN01)'
-        'ro.build.version.oplusrom' = 'ColorOS 17.0'; 'ro.build.version.opporom' = 'ColorOS 17.0'
-        'ro.build.version.release' = '17'; 'ro.build.version.sdk' = '37'
-        'ro.build.version.security_patch' = '2026-11-01'
-        'ro.boot.slot_suffix' = '_a'; 'ro.boot.verifiedbootstate' = 'green'; 'ro.boot.flash.locked' = '1'
-        'ro.build.fingerprint' = 'OnePlus/PYB110/OP16:17/TP1A.221005.002/1:user/release-keys'
-        'persist.sys.locale' = 'ru-RU'
-    }
+    $props = Get-FakeProps
     foreach ($k in $props.Keys) { Write-Output ('[' + $k + ']: [' + $props[$k] + ']') }
     return
 }

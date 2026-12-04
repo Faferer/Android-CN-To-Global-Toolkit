@@ -368,7 +368,7 @@ function Get-AppNames {
 function Get-PowerBinding {
     $flag = (Invoke-Sh 'settings get secure speech_assist_power_wakeup').Trim()
     if ($flag -notin @('0', '1')) { return $null }
-    $xml = Invoke-Sh 'cat /my_region/etc/extension/com.oplus.oplus-feature.xml 2>/dev/null || true' -AllowFail
+    $xml = Get-OplusFeatureXml
     if ($xml -match 'name="oplus\.software\.speech_assist_for_breeno"') { return $flag }
     return $null
 }

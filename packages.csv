@@ -71,3 +71,78 @@ com.oplus.phonemanagerlite,2,0,Управление устройством
 com.oplus.consumerIRApp,2,0,ИК-пульт
 com.baidu.input_oppo,2,0,Клавиатура Baidu
 com.sohu.inputmethod.sogouoem,2,0,Клавиатура Sogou
+com.coloros.browser,1,1,Браузер ColorOS
+com.coloros.music,1,1,Музыка ColorOS
+com.coloros.video,1,1,Видео ColorOS
+com.coloros.news,1,1,Новости ColorOS
+com.coloros.themestore,1,1,Магазин тем ColorOS
+com.coloros.pictorial,1,0,Журнал обоев ColorOS
+com.oppo.music,1,1,Музыка OPPO (старые версии)
+com.oppo.video,1,1,Видео OPPO (старые версии)
+com.oppo.reader,1,1,Читалка OPPO
+com.oppo.themestore,1,1,Магазин тем OPPO (старые версии)
+com.opos.ads,1,1,Рекламный сервис ColorOS
+com.oplus.statistics.rom,1,1,Телеметрия ColorOS
+com.oplus.themestore,1,1,Магазин тем OnePlus/OPPO
+com.oplus.owork,1,1,Корпоративные сервисы OWork
+com.oplus.metis,1,1,Рекламный SDK Metis
+com.oplus.travelengine,1,1,Карточки путешествий
+com.nearme.instant.platform,1,1,Мгновенные приложения
+com.oppo.instant.local.service,1,1,Служба мгновенных приложений
+com.coloros.operationManual,1,1,Руководство пользователя
+com.coloros.floatassistant,2,0,Плавающий шар
+com.coloros.smartsidebar,2,0,Умная боковая панель
+com.coloros.ocrscanner,2,0,OCR-сканер Breeno
+com.coloros.digitalwellbeing,2,0,Цифровое благополучие
+com.coloros.childrenspace,2,0,Детское пространство
+com.coloros.scenemode,2,0,Простой режим
+com.coloros.sharescreen,2,0,Трансляция экрана
+com.coloros.smartlock,2,0,Smart Lock
+com.coloros.systemclone,2,0,Клонирование системы
+com.coloros.colordirectservice,2,0,Сервис распознавания экрана
+com.coloros.directui,2,0,Breeno Touch
+com.coloros.weather.service,2,0,Сервис погоды
+com.oplus.viewtalk,2,0,Улучшение видеозвонков
+com.oplus.portrait,2,0,Портретные обои
+com.oplus.audiomonitor,2,0,Аудиомонитор
+com.oplus.aod,2,0,Always On Display
+com.oplus.eyeprotect,2,0,Защита зрения
+com.oplus.multiapp,2,0,Клонирование приложений
+com.oplus.nas,2,0,NAS
+com.oplus.melody,2,0,Melody
+com.oplus.apprecover,2,0,Восстановление приложений
+com.oplus.logkit,2,0,Логи и обратная связь
+com.oplus.crashbox,2,0,Отчёты о сбоях
+com.oplus.thirdkit,2,0,Сторонний набор OPlus
+com.oplus.interconnectcollectkit,2,0,Сбор данных между устройствами
+com.aiunit.aon,2,0,AI Always-On
+com.heytap.mydevices,2,0,Центр устройств
+com.heytap.accessory,2,0,Быстрое подключение аксессуаров
+com.heytap.mcs,2,0,Push-служба HeyTap
+com.heytap.tas,2,0,Платёжная служба HeyTap
+com.heytap.speechassist,2,0,Голосовой помощник HeyTap
+com.oplus.synergy,2,0,Связка с ПК
+com.oplus.linker,2,0,Межустройственная связка
+com.oplus.cast,2,0,Трансляция HeyCast
+com.oplus.onet,2,0,Сетевой сервис ONet
+com.coloros.translate,2,0,Переводчик ColorOS
+com.coloros.translate.engine,2,0,Движок перевода
+com.coloros.favorite,2,0,Избранное
+com.coloros.securitykeyboard,2,0,Безопасная клавиатура ColorOS
+com.coloros.wifibackuprestore,2,0,Восстановление по Wi-Fi
+com.android.stk,2,0,SIM-меню
+com.android.printspooler,2,0,Печать
+com.android.bips,2,0,Печать BIPS
+com.android.printservice.recommendation,2,0,Рекомендации принтеров
+com.android.dreams.basic,2,0,Базовая заставка
+com.android.bookmarkprovider,2,0,Закладки браузера
+com.android.apps.tag,2,0,NFC-метки
+com.qualcomm.atfwd,2,0,Qualcomm AT-форвардер
+com.qualcomm.atfwd2,2,0,Qualcomm AT-форвардер 2
+andes.oplus.documentsreader,2,0,Читалка документов OPlus
+com.redteamobile.roaming,2,0,Roaming eSIM
+com.microsoft.appmanager,2,0,Связь с Windows
+com.google.ar.core,2,0,ARCore
+com.google.android.marvin.talkback,2,0,TalkBack
+com.google.android.accessibility.switchaccess,2,0,Switch Access
+com.oppo.ctautoregist,2,0,Авторегистрация OPPO

@@ -60,8 +60,9 @@ function Get-KeepMap {
         if ($imePkg) { $keep[$imePkg] = 'Текущая клавиатура' }
     }
 
-    if ($Props['ro.product.model'] -eq 'PYB110' -and $Props['ro.build.display.id'] -match '17\.0\.1\.201') {
-        $keep['com.heytap.pictorial'] = 'На этой сборке ColorOS отклоняет удаление журнала обоев'
+    $profile = Get-DeviceProfile -Props $Props
+    foreach ($q in (Get-DeviceQuirks -Profile $profile)) {
+        $keep[$q.Package] = $q.Reason
     }
     return $keep
 }

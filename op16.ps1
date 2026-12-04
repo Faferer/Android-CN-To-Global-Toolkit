@@ -2,7 +2,7 @@
 # Запуск: Start.cmd (GUI) или op16.cmd <команда> (CLI).
 
 $script:Root = $PSScriptRoot
-$script:Version = '1.0.0'
+$script:Version = '1.1.0'
 $script:GuiActive = $false
 $script:AdbPath = $null
 $script:Serial = $null
@@ -12,6 +12,7 @@ try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 
 . (Join-Path $script:Root 'lib\core.ps1')
 Initialize-Paths
+. (Join-Path $script:Root 'lib\device.ps1')
 . (Join-Path $script:Root 'lib\debloat.ps1')
 . (Join-Path $script:Root 'lib\scan.ps1')
 . (Join-Path $script:Root 'lib\notify.ps1')
@@ -27,7 +28,7 @@ function Split-List {
 
 function Show-Help {
     Say @'
-OnePlus 16 Toolkit 1.0 — настройка китайской ColorOS без root.
+OnePlus 16 Toolkit 1.1 — настройка ColorOS и OxygenOS без root.
 
   op16.cmd gui                         открыть окно (то же, что Start.cmd)
   op16.cmd check                       сведения о телефоне и прошивке

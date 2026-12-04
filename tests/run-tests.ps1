@@ -119,6 +119,31 @@ Test-Case 'неизвестная команда даёт справку' {
     return ($out -match 'op16.cmd gui')
 }
 
+Test-Case 'check показывает профиль и поддержку' {
+    $out = Run @('check')
+    return ($out -match 'Поддержка:\s+Проверено')
+}
+
+Test-Case 'OPPO на ColorOS — совместимо' {
+    $env:OP16_FAKE_DEVICE = 'oppo'
+    try {
+        $out = Run @('check')
+        return ($out -match 'CPH2581' -and $out -match 'Поддержка:\s+Совместимо')
+    } finally {
+        Remove-Item Env:\OP16_FAKE_DEVICE -ErrorAction SilentlyContinue
+    }
+}
+
+Test-Case 'кастомная прошивка — отдельный статус' {
+    $env:OP16_FAKE_DEVICE = 'lineage'
+    try {
+        $out = Run @('check')
+        return ($out -match 'lineage' -and $out -match 'Поддержка:\s+Кастомная прошивка')
+    } finally {
+        Remove-Item Env:\OP16_FAKE_DEVICE -ErrorAction SilentlyContinue
+    }
+}
+
 Write-Host ''
 Write-Host ('Пройдено: ' + $script:Pass + ', провалено: ' + $script:Fail)
 if ($script:Fail -gt 0) { exit 1 }

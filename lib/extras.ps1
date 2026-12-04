@@ -4,6 +4,7 @@ function Invoke-Check {
     Initialize-Adb
     $device = Select-Device -Serial $script:OptSerial
     $props = Get-PropMap
+    $profile = Get-DeviceProfile -Props $props
     $installed = Get-PackageSet
     $disabled = Get-PackageSet @('-d')
 
@@ -17,6 +18,8 @@ function Invoke-Check {
     Say ('  Слот:            ' + $props['ro.boot.slot_suffix'])
     Say ('  Загрузчик:       verifiedbootstate=' + $props['ro.boot.verifiedbootstate'] + '  flash.locked=' + $props['ro.boot.flash.locked'])
     Say ('  ADB:             ' + ((Invoke-Adb @('version')) -split "`r?`n")[0])
+    Say ('  Семейство:       ' + $profile.Family)
+    Say ('  Поддержка:       ' + $profile.LevelLabel + ' — ' + $profile.Detail)
 
     Head 'Права'
     $su = (Invoke-Sh 'command -v su || which su || echo none').Trim()
@@ -278,7 +281,7 @@ function Disable-PowerAssistant {
     Head 'Кнопка питания'
     $flag = (Invoke-Sh 'settings get secure speech_assist_power_wakeup').Trim()
     if ($flag -notin @('0', '1')) { throw 'Эта сборка не подтверждает привязку кнопки питания к Breeno.' }
-    $feature = Invoke-Sh 'cat /my_region/etc/extension/com.oplus.oplus-feature.xml 2>/dev/null || true' -AllowFail
+    $feature = Get-OplusFeatureXml
     if ($feature -notmatch 'name="oplus\.software\.speech_assist_for_breeno"') { throw 'В feature-XML нет привязки Breeno к кнопке питания.' }
     if ($flag -ne '0') { Invoke-Sh 'settings put secure speech_assist_power_wakeup 0' | Out-Null }
     $now = (Invoke-Sh 'settings get secure speech_assist_power_wakeup').Trim()
@@ -290,9 +293,16 @@ function Show-RootInfo {
     Ensure-Device
     $kernel = (Invoke-Sh 'uname -r').Trim()
     $props = Get-PropMap
+    $profile = Get-DeviceProfile -Props $props
     Head 'Временный root'
     Say ('  Ядро:   ' + $kernel)
     Say ('  Сборка: ' + $props['ro.build.display.id'])
+    Say ('  Модель: ' + (Format-DeviceProfile $profile))
+    if (-not $profile.IsTested) {
+        Warn '  Инструменты временного root описаны только для OnePlus 16 (PYB110).'
+        Warn '  Для другой модели совместимость не проверялась — не применяйте чужой эксплойт.'
+        return
+    }
     $expected = '6.18.21-android17-5-gf957accaf563-ab15926176-4k'
     if ($kernel -eq $expected) { Ok 'Ядро совпадает с поддерживаемым CVE-2026-98260' }
     else { Warn ('Ядро не совпадает с проверенным: ' + $expected) }
@@ -308,6 +318,12 @@ function Show-RootInfo {
 
 function Show-UnlockInfo {
     Head 'Разблокировка загрузчика'
+    $profile = $null
+    if ($script:Serial) { try { $profile = Get-DeviceProfile } catch { } }
+    if ($profile -and -not $profile.IsTested) {
+        Warn ('  Инструкция ниже написана для OnePlus 16 (PYB110). Для ' + (Format-DeviceProfile $profile) + ' условия и Deep Testing могут отличаться.')
+        Say ''
+    }
     $file = Join-Path $script:Root 'docs\unlock.md'
     if (Test-Path -LiteralPath $file) {
         Get-Content -LiteralPath $file -Encoding UTF8 | ForEach-Object { Say $_ }
@@ -345,6 +361,7 @@ function Invoke-RomWatch {
 function New-Report {
     Ensure-Device
     $props = Get-PropMap
+    $profile = Get-DeviceProfile -Props $props
     $installed = Get-PackageSet
     $disabled = Get-PackageSet @('-d')
     $file = Join-Path $script:ReportsDir ('report-' + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss') + '.txt')
@@ -352,6 +369,8 @@ function New-Report {
     $lines.Add('OnePlus 16 Toolkit ' + $script:Version)
     $lines.Add('Дата: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
     $lines.Add('Устройство: ' + $script:DeviceHash + ' (' + $props['ro.product.model'] + ')')
+    $lines.Add('Профиль: ' + (Format-DeviceProfile $profile))
+    $lines.Add('Поддержка: ' + $profile.LevelLabel)
     $lines.Add('Сборка: ' + $props['ro.build.display.id'])
     $lines.Add('Android: ' + $props['ro.build.version.release'] + ' SDK ' + $props['ro.build.version.sdk'])
     $lines.Add('Ядро: ' + (Invoke-Sh 'uname -r').Trim())

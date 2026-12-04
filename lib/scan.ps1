@@ -10,6 +10,8 @@ function Invoke-Scan {
 
     if (-not $Quiet) { Write-Ui 'Читаю свойства телефона…' 'info' }
     $props = Get-PropMap
+    $profile = Get-DeviceProfile -Props $props
+    $script:DeviceProfile = $profile
 
     if (-not $Quiet) { Write-Ui 'Читаю списки пакетов…' 'info' }
     $installed = Get-PackageSet
@@ -105,6 +107,7 @@ function Invoke-Scan {
         Say ''
         Say ('  Модель: ' + $props['ro.product.model'] + '   Сборка: ' + $props['ro.build.display.id'])
         Say ('  Android: ' + $props['ro.build.version.release'] + '   Ядро: ' + (Invoke-Sh 'uname -r').Trim())
+        Write-DeviceProfile $profile
         Say ('  Пакетов: ' + $total + '   В профиле: ' + $inst + '   Заводских: ' + $fac + '   Кандидатов: ' + $opt)
     }
     return $rows

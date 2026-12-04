@@ -18,7 +18,36 @@ function Gui-Busy {
     foreach ($b in $script:Gui.Buttons) {
         try { $b.Enabled = -not $Busy } catch { }
     }
+    if ($script:Gui.Progress) {
+        try {
+            if ($Busy) {
+                $script:Gui.Progress.Style = 'Marquee'
+                $script:Gui.Progress.MarqueeAnimationSpeed = 30
+            } else {
+                $script:Gui.Progress.MarqueeAnimationSpeed = 0
+                $script:Gui.Progress.Style = 'Continuous'
+                $script:Gui.Progress.Value = 0
+            }
+        } catch { }
+    }
     try { [Windows.Forms.Application]::DoEvents() } catch { }
+}
+
+function Gui-ShowProfile {
+    param($Profile)
+    if (-not $script:Gui) { return }
+    if ($script:Gui.DeviceInfo -and $Profile) {
+        $script:Gui.DeviceInfo.Text = Format-DeviceProfile $Profile
+    }
+    $badge = $script:Gui.DeviceBadge
+    if (-not $badge -or -not $Profile) { return }
+    $badge.Text = $Profile.LevelLabel
+    switch ($Profile.Level) {
+        'tested'     { $badge.BackColor = [Drawing.Color]::FromArgb(30, 107, 87) }
+        'compatible' { $badge.BackColor = [Drawing.Color]::FromArgb(38, 106, 158) }
+        'custom'     { $badge.BackColor = [Drawing.Color]::FromArgb(158, 106, 28) }
+        default      { $badge.BackColor = [Drawing.Color]::FromArgb(122, 132, 127) }
+    }
 }
 
 function Gui-Run {
@@ -77,8 +106,21 @@ function New-Grid {
     $grid.AutoSizeColumnsMode = 'Fill'
     $grid.BackgroundColor = [Drawing.Color]::White
     $grid.BorderStyle = 'None'
-    $grid.RowTemplate.Height = 26
+    $grid.RowTemplate.Height = 28
     $grid.Font = New-Object Drawing.Font('Segoe UI', 9)
+    $grid.EnableHeadersVisualStyles = $false
+    $grid.ColumnHeadersHeight = 32
+    $grid.ColumnHeadersHeightSizeMode = 'DisableResizing'
+    $grid.ColumnHeadersDefaultCellStyle.BackColor = [Drawing.Color]::FromArgb(236, 242, 238)
+    $grid.ColumnHeadersDefaultCellStyle.ForeColor = [Drawing.Color]::FromArgb(32, 58, 50)
+    $grid.ColumnHeadersDefaultCellStyle.Font = New-Object Drawing.Font('Segoe UI', 9, [Drawing.FontStyle]::Bold)
+    $grid.ColumnHeadersDefaultCellStyle.Padding = New-Object Windows.Forms.Padding(5, 0, 0, 0)
+    $grid.AlternatingRowsDefaultCellStyle.BackColor = [Drawing.Color]::FromArgb(249, 251, 250)
+    $grid.DefaultCellStyle.SelectionBackColor = [Drawing.Color]::FromArgb(210, 231, 220)
+    $grid.DefaultCellStyle.SelectionForeColor = [Drawing.Color]::FromArgb(20, 40, 34)
+    $grid.DefaultCellStyle.Padding = New-Object Windows.Forms.Padding(5, 0, 0, 0)
+    $grid.GridColor = [Drawing.Color]::FromArgb(228, 235, 231)
+    $grid.CellBorderStyle = 'SingleHorizontal'
     return $grid
 }
 
@@ -86,6 +128,8 @@ function Gui-FillCleanup {
     if (-not $script:Gui -or -not $script:ScanRows) { return }
     $grid = $script:Gui.CleanGrid
     $filter = [string]$script:Gui.CleanFilter.SelectedItem
+    $needle = ''
+    if ($script:Gui.CleanSearch) { $needle = ([string]$script:Gui.CleanSearch.Text).Trim().ToLowerInvariant() }
     $grid.SuspendLayout()
     try {
         $grid.Rows.Clear()
@@ -97,6 +141,10 @@ function Gui-FillCleanup {
                 if (-not ($r.Optional -or $r.Keep -or $r.Factory)) { continue }
             } elseif ($filter -eq 'Уже убраны/отключены') {
                 if ($r.Installed -and -not $r.Disabled) { continue }
+            }
+            if ($needle) {
+                $hay = (([string]$r.Name) + ' ' + ([string]$r.Package)).ToLowerInvariant()
+                if (-not $hay.Contains($needle)) { continue }
             }
             $elig = @(Get-Eligibility -Row $r)
             $action = ''
@@ -238,8 +286,8 @@ function Show-Gui {
     $form = New-Object System.Windows.Forms.Form
     $form.Text = 'OnePlus 16 Toolkit ' + $script:Version
     $form.StartPosition = 'CenterScreen'
-    $form.Size = New-Object Drawing.Size(1180, 780)
-    $form.MinimumSize = New-Object Drawing.Size(980, 640)
+    $form.Size = New-Object Drawing.Size(1220, 820)
+    $form.MinimumSize = New-Object Drawing.Size(1040, 700)
     $form.Font = New-Object Drawing.Font('Segoe UI', 9)
     $form.BackColor = [Drawing.Color]::FromArgb(243, 246, 244)
     $script:Gui.Form = $form
@@ -247,22 +295,78 @@ function Show-Gui {
     $root = New-Object System.Windows.Forms.TableLayoutPanel
     $root.Dock = 'Fill'
     $root.ColumnCount = 1
-    $root.RowCount = 3
-    [void]$root.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, 66)))
+    $root.RowCount = 4
+    [void]$root.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, 72)))
+    [void]$root.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, 54)))
     [void]$root.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
-    [void]$root.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, 28)))
+    [void]$root.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, 30)))
     $form.Controls.Add($root)
 
-    $top = New-Object System.Windows.Forms.Panel
-    $top.Dock = 'Fill'
-    $top.Padding = New-Object Windows.Forms.Padding(8, 6, 8, 2)
-    $root.Controls.Add($top, 0, 0)
+    # --- шапка ---
+    $header = New-Object System.Windows.Forms.Panel
+    $header.Dock = 'Fill'
+    $header.BackColor = [Drawing.Color]::FromArgb(22, 48, 43)
+    $root.Controls.Add($header, 0, 0)
+
+    $headerLayout = New-Object System.Windows.Forms.TableLayoutPanel
+    $headerLayout.Dock = 'Fill'
+    $headerLayout.ColumnCount = 2
+    $headerLayout.RowCount = 1
+    [void]$headerLayout.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$headerLayout.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Absolute, 120)))
+    $header.Controls.Add($headerLayout)
+
+    $headerText = New-Object System.Windows.Forms.TableLayoutPanel
+    $headerText.Dock = 'Fill'
+    $headerText.ColumnCount = 1
+    $headerText.RowCount = 2
+    [void]$headerText.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, 42)))
+    [void]$headerText.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    $headerLayout.Controls.Add($headerText, 0, 0)
+
+    $title = New-Object System.Windows.Forms.Label
+    $title.Text = 'OnePlus 16 Toolkit'
+    $title.Font = New-Object Drawing.Font('Segoe UI', 17, [Drawing.FontStyle]::Bold)
+    $title.ForeColor = [Drawing.Color]::White
+    $title.Dock = 'Fill'
+    $title.TextAlign = 'MiddleLeft'
+    $title.Margin = New-Object Windows.Forms.Padding(22, 6, 0, 0)
+    $headerText.Controls.Add($title, 0, 0)
+
+    $subtitle = New-Object System.Windows.Forms.Label
+    $subtitle.Text = 'ColorOS, OxygenOS и Realme UI без root: очистка, уведомления, батарея, Google'
+    $subtitle.Font = New-Object Drawing.Font('Segoe UI', 9)
+    $subtitle.ForeColor = [Drawing.Color]::FromArgb(169, 196, 186)
+    $subtitle.Dock = 'Fill'
+    $subtitle.TextAlign = 'MiddleLeft'
+    $subtitle.Margin = New-Object Windows.Forms.Padding(24, 0, 0, 4)
+    $headerText.Controls.Add($subtitle, 0, 1)
+
+    $ver = New-Object System.Windows.Forms.Label
+    $ver.Text = 'v' + $script:Version
+    $ver.Font = New-Object Drawing.Font('Segoe UI', 9)
+    $ver.ForeColor = [Drawing.Color]::FromArgb(169, 196, 186)
+    $ver.Dock = 'Fill'
+    $ver.TextAlign = 'MiddleRight'
+    $ver.Margin = New-Object Windows.Forms.Padding(0, 8, 20, 0)
+    $headerLayout.Controls.Add($ver, 1, 0)
+
+    # --- строка устройства ---
+    $devBar = New-Object System.Windows.Forms.TableLayoutPanel
+    $devBar.Dock = 'Fill'
+    $devBar.ColumnCount = 2
+    $devBar.RowCount = 1
+    $devBar.BackColor = [Drawing.Color]::White
+    $devBar.Padding = New-Object Windows.Forms.Padding(14, 8, 14, 6)
+    [void]$devBar.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::AutoSize)))
+    [void]$devBar.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Percent, 100)))
+    $root.Controls.Add($devBar, 0, 1)
 
     $flow = New-Object System.Windows.Forms.FlowLayoutPanel
-    $flow.Dock = 'Top'
-    $flow.Height = 32
+    $flow.AutoSize = $true
+    $flow.Dock = 'Fill'
     $flow.WrapContents = $false
-    $top.Controls.Add($flow)
+    $devBar.Controls.Add($flow, 0, 0)
 
     $lblDevice = New-Object System.Windows.Forms.Label
     $lblDevice.Text = 'Телефон:'
@@ -272,15 +376,15 @@ function Show-Gui {
 
     $deviceBox = New-Object System.Windows.Forms.ComboBox
     $deviceBox.DropDownStyle = 'DropDownList'
-    $deviceBox.Width = 320
+    $deviceBox.Width = 300
     $deviceBox.Margin = New-Object Windows.Forms.Padding(0, 2, 8, 0)
     $flow.Controls.Add($deviceBox)
     $script:Gui.DeviceBox = $deviceBox
 
     $btnFind = New-Object System.Windows.Forms.Button
     $btnFind.Text = 'Найти'
-    $btnFind.Width = 85
-    $btnFind.Height = 26
+    $btnFind.Width = 84
+    $btnFind.Height = 28
     $btnFind.Margin = New-Object Windows.Forms.Padding(0, 2, 6, 0)
     $btnFind.Add_Click({ Gui-Find })
     $flow.Controls.Add($btnFind)
@@ -288,8 +392,8 @@ function Show-Gui {
 
     $btnScan = New-Object System.Windows.Forms.Button
     $btnScan.Text = 'Анализировать'
-    $btnScan.Width = 120
-    $btnScan.Height = 26
+    $btnScan.Width = 124
+    $btnScan.Height = 28
     $btnScan.Margin = New-Object Windows.Forms.Padding(0, 2, 6, 0)
     $btnScan.Add_Click({ Gui-Scan })
     $flow.Controls.Add($btnScan)
@@ -298,32 +402,47 @@ function Show-Gui {
     $btnHelp = New-Object System.Windows.Forms.Button
     $btnHelp.Text = 'Справка'
     $btnHelp.Width = 90
-    $btnHelp.Height = 26
-    $btnHelp.Margin = New-Object Windows.Forms.Padding(0, 2, 6, 0)
+    $btnHelp.Height = 28
+    $btnHelp.Margin = New-Object Windows.Forms.Padding(0, 2, 10, 0)
     $btnHelp.Add_Click({
         $text = "1. Подключите телефон, включите отладку по USB и подтвердите запрос.`r`n" +
                 "2. Нажмите «Найти», выберите телефон, нажмите «Анализировать».`r`n" +
                 "3. «Очистка»: отметьте приложения, выберите «Убрать» или «Отключить», примените.`r`n" +
                 "4. «Уведомления»: отметьте нужные приложения и включите. Экран должен быть разблокирован.`r`n" +
                 "5. «Батарея»: отметьте приложения и разрешите работу без ограничений.`r`n" +
-                "6. «Сервис»: GMS, поиск по точкам, Breeno, часы, APK, root, ROM.`r`n`r`n" +
+                "6. «Сервис»: GMS, поиск по точкам, Breeno, часы, APK, root, ROM.`r`n" +
+                "7. Если что-то не так — «Вернуть всё» на вкладке «Очистка».`r`n`r`n" +
                 "Подробности — в README.md и docs\FAQ.md."
         [void][Windows.Forms.MessageBox]::Show($text, 'Краткая инструкция', 'OK', 'Information')
     })
     $flow.Controls.Add($btnHelp)
     $script:Gui.Buttons.Add($btnHelp)
 
-    $status = New-Object System.Windows.Forms.Label
-    $status.Dock = 'Bottom'
-    $status.Height = 22
-    $status.Text = 'Подключите телефон с включённой отладкой по USB.'
-    $status.ForeColor = [Drawing.Color]::FromArgb(56, 83, 69)
-    $top.Controls.Add($status)
-    $script:Gui.Status = $status
+    $badge = New-Object System.Windows.Forms.Label
+    $badge.Text = 'Не проверено'
+    $badge.AutoSize = $false
+    $badge.Size = New-Object Drawing.Size(146, 24)
+    $badge.TextAlign = 'MiddleCenter'
+    $badge.Font = New-Object Drawing.Font('Segoe UI', 8, [Drawing.FontStyle]::Bold)
+    $badge.BackColor = [Drawing.Color]::FromArgb(122, 132, 127)
+    $badge.ForeColor = [Drawing.Color]::White
+    $badge.Margin = New-Object Windows.Forms.Padding(2, 4, 10, 0)
+    $flow.Controls.Add($badge)
+    $script:Gui.DeviceBadge = $badge
+
+    $deviceInfo = New-Object System.Windows.Forms.Label
+    $deviceInfo.Text = 'Подключите телефон с включённой отладкой по USB.'
+    $deviceInfo.Dock = 'Fill'
+    $deviceInfo.TextAlign = 'MiddleLeft'
+    $deviceInfo.AutoEllipsis = $true
+    $deviceInfo.ForeColor = [Drawing.Color]::FromArgb(56, 83, 69)
+    $deviceInfo.Margin = New-Object Windows.Forms.Padding(6, 4, 0, 0)
+    $devBar.Controls.Add($deviceInfo, 1, 0)
+    $script:Gui.DeviceInfo = $deviceInfo
 
     $tabs = New-Object System.Windows.Forms.TabControl
     $tabs.Dock = 'Fill'
-    $root.Controls.Add($tabs, 0, 1)
+    $root.Controls.Add($tabs, 0, 2)
 
     # --- Очистка ---
     $pageClean = New-Object System.Windows.Forms.TabPage
@@ -334,14 +453,27 @@ function Show-Gui {
     $layClean.Dock = 'Fill'
     $layClean.ColumnCount = 1
     $layClean.RowCount = 2
-    [void]$layClean.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, 42)))
+    [void]$layClean.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, 72)))
     [void]$layClean.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
     $pageClean.Controls.Add($layClean)
 
-    $barClean = New-Object System.Windows.Forms.FlowLayoutPanel
+    $barClean = New-Object System.Windows.Forms.TableLayoutPanel
     $barClean.Dock = 'Fill'
-    $barClean.WrapContents = $false
+    $barClean.ColumnCount = 1
+    $barClean.RowCount = 2
+    [void]$barClean.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, 34)))
+    [void]$barClean.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
     $layClean.Controls.Add($barClean, 0, 0)
+
+    $barCleanTop = New-Object System.Windows.Forms.FlowLayoutPanel
+    $barCleanTop.Dock = 'Fill'
+    $barCleanTop.WrapContents = $false
+    $barClean.Controls.Add($barCleanTop, 0, 0)
+
+    $barCleanBottom = New-Object System.Windows.Forms.FlowLayoutPanel
+    $barCleanBottom.Dock = 'Fill'
+    $barCleanBottom.WrapContents = $false
+    $barClean.Controls.Add($barCleanBottom, 0, 1)
 
     $cleanFilter = New-Object System.Windows.Forms.ComboBox
     $cleanFilter.DropDownStyle = 'DropDownList'
@@ -350,8 +482,21 @@ function Show-Gui {
     $cleanFilter.SelectedIndex = 0
     $cleanFilter.Margin = New-Object Windows.Forms.Padding(0, 5, 6, 0)
     $cleanFilter.Add_SelectedIndexChanged({ Gui-FillCleanup })
-    $barClean.Controls.Add($cleanFilter)
+    $barCleanTop.Controls.Add($cleanFilter)
     $script:Gui.CleanFilter = $cleanFilter
+
+    $lblSearch = New-Object System.Windows.Forms.Label
+    $lblSearch.Text = 'Поиск:'
+    $lblSearch.AutoSize = $true
+    $lblSearch.Margin = New-Object Windows.Forms.Padding(4, 9, 4, 0)
+    $barCleanTop.Controls.Add($lblSearch)
+
+    $cleanSearch = New-Object System.Windows.Forms.TextBox
+    $cleanSearch.Width = 150
+    $cleanSearch.Margin = New-Object Windows.Forms.Padding(0, 5, 6, 0)
+    $cleanSearch.Add_TextChanged({ Gui-FillCleanup })
+    $barCleanTop.Controls.Add($cleanSearch)
+    $script:Gui.CleanSearch = $cleanSearch
 
     $btnRecommend = New-Object System.Windows.Forms.Button
     $btnRecommend.Text = 'Отметить рекомендованные'
@@ -364,7 +509,7 @@ function Show-Gui {
             if (-not $row.Cells['Pick'].ReadOnly -and $row.Cells['Action'].Value) { $row.Cells['Pick'].Value = $true }
         }
     })
-    $barClean.Controls.Add($btnRecommend)
+    $barCleanTop.Controls.Add($btnRecommend)
     $script:Gui.Buttons.Add($btnRecommend)
 
     $btnUncheck = New-Object System.Windows.Forms.Button
@@ -375,7 +520,7 @@ function Show-Gui {
     $btnUncheck.Add_Click({
         foreach ($row in $script:Gui.CleanGrid.Rows) { $row.Cells['Pick'].Value = $false }
     })
-    $barClean.Controls.Add($btnUncheck)
+    $barCleanTop.Controls.Add($btnUncheck)
     $script:Gui.Buttons.Add($btnUncheck)
 
     $rbRemove = New-Object System.Windows.Forms.RadioButton
@@ -383,14 +528,14 @@ function Show-Gui {
     $rbRemove.Checked = $true
     $rbRemove.AutoSize = $true
     $rbRemove.Margin = New-Object Windows.Forms.Padding(6, 7, 4, 0)
-    $barClean.Controls.Add($rbRemove)
+    $barCleanBottom.Controls.Add($rbRemove)
     $script:Gui.RbRemove = $rbRemove
 
     $rbDisable = New-Object System.Windows.Forms.RadioButton
     $rbDisable.Text = 'Отключать'
     $rbDisable.AutoSize = $true
     $rbDisable.Margin = New-Object Windows.Forms.Padding(0, 7, 6, 0)
-    $barClean.Controls.Add($rbDisable)
+    $barCleanBottom.Controls.Add($rbDisable)
     $script:Gui.RbDisable = $rbDisable
 
     $chkFallback = New-Object System.Windows.Forms.CheckBox
@@ -398,7 +543,7 @@ function Show-Gui {
     $chkFallback.Checked = $true
     $chkFallback.AutoSize = $true
     $chkFallback.Margin = New-Object Windows.Forms.Padding(6, 7, 6, 0)
-    $barClean.Controls.Add($chkFallback)
+    $barCleanBottom.Controls.Add($chkFallback)
     $script:Gui.ChkFallback = $chkFallback
 
     $btnApplyClean = New-Object System.Windows.Forms.Button
@@ -407,14 +552,23 @@ function Show-Gui {
     $btnApplyClean.Height = 26
     $btnApplyClean.Margin = New-Object Windows.Forms.Padding(0, 3, 6, 0)
     $btnApplyClean.Add_Click({ Gui-ApplyCleanup })
-    $barClean.Controls.Add($btnApplyClean)
+    $barCleanBottom.Controls.Add($btnApplyClean)
     $script:Gui.Buttons.Add($btnApplyClean)
+
+    $btnRestoreAll = New-Object System.Windows.Forms.Button
+    $btnRestoreAll.Text = 'Вернуть всё'
+    $btnRestoreAll.Width = 110
+    $btnRestoreAll.Height = 26
+    $btnRestoreAll.Margin = New-Object Windows.Forms.Padding(0, 3, 6, 0)
+    $btnRestoreAll.Add_Click({ Gui-RestoreAll })
+    $barCleanBottom.Controls.Add($btnRestoreAll)
+    $script:Gui.Buttons.Add($btnRestoreAll)
 
     $cleanCount = New-Object System.Windows.Forms.Label
     $cleanCount.AutoSize = $true
     $cleanCount.Text = 'Строк: 0'
     $cleanCount.Margin = New-Object Windows.Forms.Padding(8, 9, 0, 0)
-    $barClean.Controls.Add($cleanCount)
+    $barCleanTop.Controls.Add($cleanCount)
     $script:Gui.CleanCount = $cleanCount
 
     $cleanGrid = New-Grid
@@ -658,24 +812,51 @@ function Show-Gui {
     $layJournal.Controls.Add($logBox, 0, 1)
     $script:Gui.LogBox = $logBox
 
-    $bottom = New-Object System.Windows.Forms.Panel
+    $bottom = New-Object System.Windows.Forms.TableLayoutPanel
     $bottom.Dock = 'Fill'
-    $root.Controls.Add($bottom, 0, 2)
+    $bottom.ColumnCount = 2
+    $bottom.RowCount = 1
+    [void]$bottom.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$bottom.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Absolute, 300)))
+    $root.Controls.Add($bottom, 0, 3)
+
     $bottomStatus = New-Object System.Windows.Forms.Label
-    $bottomStatus.Dock = 'Left'
-    $bottomStatus.Width = 820
+    $bottomStatus.Dock = 'Fill'
+    $bottomStatus.TextAlign = 'MiddleLeft'
     $bottomStatus.Text = 'Готово'
     $bottomStatus.ForeColor = [Drawing.Color]::FromArgb(56, 83, 69)
-    $bottom.Controls.Add($bottomStatus)
+    $bottomStatus.Margin = New-Object Windows.Forms.Padding(14, 0, 0, 0)
+    $bottom.Controls.Add($bottomStatus, 0, 0)
     $script:Gui.BottomStatus = $bottomStatus
+    $script:Gui.Status = $bottomStatus
 
     $progress = New-Object System.Windows.Forms.ProgressBar
-    $progress.Dock = 'Right'
-    $progress.Width = 260
+    $progress.Dock = 'Fill'
     $progress.Style = 'Marquee'
     $progress.MarqueeAnimationSpeed = 0
-    $bottom.Controls.Add($progress)
+    $progress.Margin = New-Object Windows.Forms.Padding(0, 6, 14, 6)
+    $bottom.Controls.Add($progress, 1, 0)
     $script:Gui.Progress = $progress
+
+    $accent = [Drawing.Color]::FromArgb(30, 107, 87)
+    foreach ($b in $script:Gui.Buttons) {
+        try {
+            $b.FlatStyle = 'Flat'
+            $b.BackColor = [Drawing.Color]::White
+            $b.ForeColor = [Drawing.Color]::FromArgb(36, 56, 48)
+            $b.FlatAppearance.BorderColor = [Drawing.Color]::FromArgb(206, 218, 212)
+            $b.FlatAppearance.MouseOverBackColor = [Drawing.Color]::FromArgb(236, 244, 240)
+            $b.Cursor = [Windows.Forms.Cursors]::Hand
+        } catch { }
+    }
+    foreach ($b in @($btnFind, $btnScan, $btnApplyClean, $btnEnableNotify, $btnUnrestricted)) {
+        try {
+            $b.BackColor = $accent
+            $b.ForeColor = [Drawing.Color]::White
+            $b.FlatAppearance.BorderColor = $accent
+            $b.FlatAppearance.MouseOverBackColor = [Drawing.Color]::FromArgb(24, 88, 71)
+        } catch { }
+    }
 
     $form.Add_Shown({
         Gui-UpdateJournal
@@ -708,8 +889,16 @@ function Gui-Find {
         foreach ($d in $devices) { [void]$box.Items.Add($d.Label) }
         if ($devices.Count -gt 0) {
             $box.SelectedIndex = 0
+            if ($script:Gui.DeviceInfo) {
+                $script:Gui.DeviceInfo.Text = 'Нажмите «Анализировать» — покажу модель и прошивку.'
+            }
+            if ($script:Gui.DeviceBadge) {
+                $script:Gui.DeviceBadge.Text = 'Не проверено'
+                $script:Gui.DeviceBadge.BackColor = [Drawing.Color]::FromArgb(122, 132, 127)
+            }
             Write-Ui ('Найдено: ' + (($devices | ForEach-Object { $_.Label }) -join '; ')) 'ok'
         } else {
+            if ($script:Gui.DeviceInfo) { $script:Gui.DeviceInfo.Text = 'Телефон не найден. Включите отладку по USB.' }
             Write-Ui 'Телефон не найден. Включите отладку по USB и подтвердите запрос.' 'warn'
         }
     }
@@ -724,6 +913,7 @@ function Gui-Scan {
         $script:DeviceModel = $d.Model
         $script:DeviceHash = Get-ShortHash $d.Serial
         $script:ScanRows = Invoke-Scan
+        Gui-ShowProfile $script:DeviceProfile
         $script:Gui.BatteryUsage = @()
         Gui-FillCleanup
         Gui-FillNotify
@@ -770,6 +960,20 @@ function Gui-ApplyCleanup {
     if ($ans -ne 'Yes') { return }
     Gui-Run 'Применяю план…' {
         Invoke-DebloatPlan -Steps $steps.ToArray() -Apply -Yes -Fallback:$script:Gui.ChkFallback.Checked
+        $script:ScanRows = Invoke-Scan -Quiet
+        Gui-FillCleanup
+        Gui-FillNotify
+        Gui-FillBattery
+    }
+}
+
+function Gui-RestoreAll {
+    $ans = [Windows.Forms.MessageBox]::Show(
+        'Вернуть все приложения, которые программа убирала или отключала на этом телефоне?',
+        'Откат', 'YesNo', 'Question')
+    if ($ans -ne 'Yes') { return }
+    Gui-Run 'Возвращаю приложения…' {
+        Invoke-Restore -All -Yes
         $script:ScanRows = Invoke-Scan -Quiet
         Gui-FillCleanup
         Gui-FillNotify

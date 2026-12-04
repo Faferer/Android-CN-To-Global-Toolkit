@@ -157,7 +157,7 @@ function Set-NotificationScreen {
     )
     Open-NotificationScreen -Package $Package -Channel $Channel
     for ($attempt = 0; $attempt -lt 10; $attempt++) {
-        $xml = Get-UiXml -Packages @('com.oplus.notificationmanager', 'com.android.settings')
+        $xml = Get-UiXml -Packages @('com.oplus.notificationmanager', 'com.coloros.notificationmanager', 'com.android.settings')
         $state = Get-ScreenState -Xml $xml
         $desired = if ($Mute) {
             [ordered]@{ allow = $false }
