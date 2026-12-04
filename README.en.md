@@ -1,35 +1,31 @@
-﻿# OnePlus 16 Toolkit
+﻿# Android Global & Debloat Toolkit (`OnePlus16-Toolkit`)
 
 [English](README.en.md) · [Русский](README.md)
 
-[![Version](https://img.shields.io/badge/version-1.2.0-1f6f5c)](https://github.com/Faferer/OnePlus16-Toolkit/releases)
+[![Version](https://img.shields.io/badge/version-1.5.0-1f6f5c)](https://github.com/Faferer/OnePlus16-Toolkit/releases)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)](docs/REQUIREMENTS.md)
-[![Tests](https://img.shields.io/badge/tests-30%20checks-1f6f5c)](tests/run-tests.ps1)
+[![Tests](https://img.shields.io/badge/tests-50%2B%20checks-1f6f5c)](tests/run-tests.ps1)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Tune **ColorOS, OxygenOS, Realme UI and HyperOS** firmwares from a Windows PC.
-No root, no bootloader unlocking, no flashing. Every action can be undone.
+> The repository keeps its `Faferer/OnePlus16-Toolkit` URL for existing links while supporting **ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, and general Android devices**.
+
+Tune Android firmwares from a Windows PC (RU / EN UI, Dark & Light themes).
+Core features work **without root or flashing**; optional root/temp-root helpers and GitHub guides are included when needed. Everything is reversible.
 
 | Overview | Cleanup | Rollback |
 |---|---|---|
 | ![Overview](docs/screenshots/overview.png) | ![Cleanup](docs/screenshots/cleanup.png) | ![Rollback](docs/screenshots/rollback.png) |
 
-> The program interface, messages and the detailed documentation are in Russian.
-> This page is a translation of the Russian README.
-
 What it does:
 
-* removes and disables preinstalled apps you do not need;
-* protects what must not be touched: launcher, keyboard, clock, accounts, payments;
-* enables notifications and sound per channel through the stock settings screens;
-* switches the apps you need to "Unrestricted" battery mode;
-* shows battery usage since the last charge;
-* enables Google services and checks the Play Store;
-* removes ads and analytics on Xiaomi and opens the autostart screen;
-* disables Breeno on the power button and restores search-by-dots on ColorOS;
-* helps with Huawei, Wear OS and OHealth watches;
-* creates restore points and rolls changes back;
-* collects a diagnostics bundle so other enthusiasts can extend support.
+* removes and disables unwanted preinstalled apps with critical-package protection;
+* enables notifications and sound per channel and supports sorting by channel count;
+* manages battery optimization: sets Unrestricted, **Restricts background**, Force-stops, or Disables drainers;
+* installs open-source non-Play-Store apps on demand (`Droid-ify`, `F-Droid`, `Obtainium`, `Shizuku`, `Canta`, `LocalSend`, `NewPipe`, `Seal`, `Fossify`, `HeliBoard`, `Aegis`, `RethinkDNS`, `AdAway`) and replaces CN apps with Global counterparts;
+* enables GMS, Private DNS, per-app locales, and ColorOS tweaks (`apkcheck`, `nfc`, `linkwin`, `search`, `power`);
+* checks for custom ROMs (`romwatch`) tailored to the connected device model/codename;
+* features a persistent colorized **Live Journal** on the right with command stream and phone history;
+* links directly to GitHub guides for Root / Temp-Root (`OnePlus16-Jailbreak`, `KernelSU`, `APatch`, `Magisk`) plus an optional Root patch builder.
 
 There is no installer: the program runs straight from its folder and writes nothing
 to the registry, except an optional scheduled task for the ROM watcher.
@@ -111,8 +107,23 @@ op16.cmd notify -All3rd              all third-party apps
 op16.cmd notify -Mute -Package a     disable notifications
 op16.cmd battery                     usage since the last charge
 op16.cmd battery -Apply -Package a   "Unrestricted" mode
-op16.cmd ads [-Apply] [-Remove]      Xiaomi ads and analytics
+op16.cmd ads [-Apply] [-Remove]      ads and telemetry (ColorOS and Xiaomi)
 op16.cmd autostart                   Xiaomi autostart screen
+op16.cmd globalize [-Apply]          safe ColorOS globalization (no root)
+op16.cmd apkcheck                    disable Chinese APK verifier
+op16.cmd nfc                         NFC foreground payment priority (Mir Pay)
+op16.cmd linkwin                     fix Microsoft Link to Windows
+op16.cmd roles                       set Google Phone / SMS / Chrome as defaults
+op16.cmd deeptesting [-Apply]        check/restore Deep Testing services
+op16.cmd locale [-Package a -Lang ru-RU -Apply]  per-app language (Android 13+)
+op16.cmd net [-Dns host] [-NoScan] [-Apply]      Private DNS and background scan
+op16.cmd pair [-Address ip:port -Code 123456]    wireless ADB (Wi-Fi)
+op16.cmd perms [-Package a] [-Revoke -Apply]     dangerous permissions audit & revoke
+op16.cmd post-ota [-Apply]                       post-OTA diff & reapply
+op16.cmd apps [-Install id1,id2] [-RefreshPack]  on-demand APK catalog from GitHub
+op16.cmd replace [-Id gboard,chrome] [-Apply]    replace CN apps with Global APKs
+op16.cmd rootpatch [-Apply] [-Remove] [-Status]  build/flash Root patch (needs su)
+op16.cmd reboot [-Soft | -Full]                  Soft Reboot (zygote) or full reboot
 op16.cmd search                      search by dots (ColorOS)
 op16.cmd power                       disable Breeno on the power button (ColorOS)
 op16.cmd circle                      Circle to Search
@@ -245,6 +256,12 @@ does not change anything about the program: it stays free and open.
 
 Check the network before sending: TRC-20 and ERC-20 are different networks, and a
 mistake cannot be undone. Details: `docs\DONATE.md`.
+
+## Credits & Third-Party Projects
+
+* [Tsifrokayf/ColorOS-Globalizer](https://github.com/Tsifrokayf/ColorOS-Globalizer) — Global ColorOS 17 APK index & releases, bind-mount XML patching method for Wear OS / GMS / Discover.
+* [Sulisong/OnePlus16-Jailbreak](https://github.com/Sulisong/OnePlus16-Jailbreak) — temporary root reference for OnePlus 16 (PYB110).
+* [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku), [samolego/Canta](https://github.com/samolego/Canta), [ImranR98/Obtainium](https://github.com/ImranR98/Obtainium), [localsend/localsend](https://github.com/localsend/localsend), [JingMatrix/LSPosed](https://github.com/JingMatrix/LSPosed), [luckyzyx/LuckyTool](https://github.com/luckyzyx/LuckyTool) — external tools downloaded on demand from their official releases.
 
 ## License
 

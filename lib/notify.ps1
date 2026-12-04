@@ -9,8 +9,31 @@ $script:ImportantPackages = @(
     'com.google.android.apps.messaging', 'com.google.android.dialer'
 )
 
+$script:UiLexiconCache = $null
+
+function Get-UiLexicon {
+    param([string]$Key, [string[]]$Fallback = @())
+    if ($null -eq $script:UiLexiconCache) {
+        $script:UiLexiconCache = @{}
+        $lexFile = Join-Path $script:Root 'ui-lexicon.json'
+        if (Test-Path -LiteralPath $lexFile) {
+            try {
+                $j = Get-Content -LiteralPath $lexFile -Raw -Encoding UTF8 | ConvertFrom-Json
+                foreach ($p in $j.PSObject.Properties) {
+                    if ($p.Name -eq 'version') { continue }
+                    $script:UiLexiconCache[$p.Name] = @($p.Value | ForEach-Object { [string]$_ })
+                }
+            } catch { }
+        }
+    }
+    if ($script:UiLexiconCache.ContainsKey($Key) -and $script:UiLexiconCache[$Key].Count -gt 0) {
+        return $script:UiLexiconCache[$Key]
+    }
+    return $Fallback
+}
+
 function Get-UiXml {
-    param([string[]]$Packages)
+    param([string[]]$Packages, [string]$DumpName = '')
     $tmp = '/data/local/tmp/op16-' + [guid]::NewGuid().ToString('N') + '.xml'
     try {
         $dump = Invoke-Sh ("uiautomator dump " + $tmp) -AllowFail
@@ -20,6 +43,14 @@ function Get-UiXml {
         $text = Invoke-Sh ("cat " + $tmp) -AllowFail
         if (-not $text -or $text -notmatch '<hierarchy') {
             throw 'не удалось прочитать интерфейс (uiautomator)'
+        }
+        if ($env:OP16_SAVE_DUMPS -eq '1' -and $script:ReportsDir) {
+            try {
+                $dumpDir = Join-Path $script:ReportsDir 'dumps'
+                if (-not (Test-Path -LiteralPath $dumpDir)) { New-Item -ItemType Directory -Path $dumpDir -Force | Out-Null }
+                $fname = $(if ($DumpName) { ($DumpName -replace '[^A-Za-z0-9_.-]+', '_') } else { (Get-Date -Format 'yyyyMMdd-HHmmss-fff') }) + '.xml'
+                [IO.File]::WriteAllText((Join-Path $dumpDir $fname), $text, (New-Object Text.UTF8Encoding($false)))
+            } catch { }
         }
         try { [xml]$xml = $text } catch { throw 'UI-дамп не является корректным XML' }
     } finally {
@@ -49,6 +80,7 @@ function Get-NodeText {
     param($Node)
     if ($null -eq $Node) { return '' }
     $t = [string]$Node.GetAttribute('text')
+    if (-not $t) { $t = [string]$Node.GetAttribute('content-desc') }
     return (($t -replace '\s+', ' ').Trim())
 }
 
@@ -119,10 +151,10 @@ function Get-ScreenState {
     if ($banner) { $state['banner'] = @{ Value = ([string]$banner.GetAttribute('checked') -eq 'true'); Node = $banner } }
 
     $labels = @{
-        'allow'   = @('Разрешить уведомления', 'Allow notifications', '允许通知')
-        'silent'  = @('Установить беззвучный режим', 'Silent', '设为无声')
-        'sound'   = @('Звонить', 'Sound', '响铃')
-        'vibrate' = @('Вибрировать', 'Vibrate', '振动')
+        'allow'   = (Get-UiLexicon 'allow' @('Разрешить уведомления', 'Allow notifications', '允许通知'))
+        'silent'  = (Get-UiLexicon 'silent' @('Установить беззвучный режим', 'Silent', '设为无声'))
+        'sound'   = (Get-UiLexicon 'sound' @('Звонить', 'Sound', '响铃'))
+        'vibrate' = (Get-UiLexicon 'vibrate' @('Вибрировать', 'Vibrate', '振动'))
     }
     foreach ($key in $labels.Keys) {
         $node = Find-UiNode -Xml $Xml -Labels $labels[$key]
@@ -190,7 +222,7 @@ function Set-NotificationScreen {
                 $node = $state[$key].Node
                 if ($key -eq 'sound' -and ([string]$node.GetAttribute('resource-id')) -eq 'android:id/title') {
                     Tap-UiNode -Node $node
-                    $sys = Find-UiNode -Xml (Get-UiXml -Packages @('com.android.settings')) -Labels @('Как в системе', 'System default', '跟随系统')
+                    $sys = Find-UiNode -Xml (Get-UiXml -Packages @('com.android.settings')) -Labels (Get-UiLexicon 'system_default' @('Как в системе', 'System default', '跟随系统'))
                     if ($sys) {
                         Tap-UiNode -Node $sys
                         $changed = $true

@@ -16,6 +16,7 @@ function Get-CommunityProfiles {
     $dir = Get-ProfilesDir
     if (-not (Test-Path -LiteralPath $dir)) { return $list.ToArray() }
     foreach ($f in (Get-ChildItem -LiteralPath $dir -Filter '*.json' -File | Sort-Object Name)) {
+        if ($f.Name -like '*.schema.json') { continue }
         try {
             $j = Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
             $list.Add($j)

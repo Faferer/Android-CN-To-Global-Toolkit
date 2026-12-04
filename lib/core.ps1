@@ -27,19 +27,45 @@ function Write-SessionLog {
 
 function Write-Ui {
     param([string]$Message, [string]$Kind = 'info')
+    $Message = T $Message
+    if ($Kind -eq 'warn' -and $script:Gui) { $script:Gui.RunWarnCount = [int]$script:Gui.RunWarnCount + 1 }
+    if ($Kind -eq 'bad' -and $script:Gui)  { $script:Gui.RunErrCount  = [int]$script:Gui.RunErrCount + 1 }
     $prefix = switch ($Kind) {
-        'ok'   { '  [ok]   ' }
-        'warn' { '  [!]    ' }
-        'bad'  { '  [x]    ' }
+        'ok'   { '  [✓]   ' }
+        'warn' { '  [!]   ' }
+        'bad'  { '  [✗]   ' }
         'head' { '' }
         default { '  ' }
     }
     $line = $prefix + $Message
     if ($script:GuiActive -and $script:Gui -and $script:Gui.LogBox) {
         try {
-            $script:Gui.LogBox.AppendText($line + "`r`n")
-            $script:Gui.LogBox.SelectionStart = $script:Gui.LogBox.TextLength
-            $script:Gui.LogBox.ScrollToCaret()
+            $box = $script:Gui.LogBox
+            if ($box -is [Windows.Forms.RichTextBox]) {
+                $th = $script:Gui.Theme
+                $color = switch ($Kind) {
+                    'ok'   { $th.Ok }
+                    'warn' { $th.Warn }
+                    'bad'  { $th.Bad }
+                    'head' { $th.Accent }
+                    default { $th.Text }
+                }
+                $box.SelectionStart = $box.TextLength
+                $box.SelectionLength = 0
+                $box.SelectionColor = $color
+                if ($Kind -eq 'head') {
+                    $box.SelectionFont = New-Object Drawing.Font($box.Font, [Drawing.FontStyle]::Bold)
+                } else {
+                    $box.SelectionFont = $box.Font
+                }
+                $box.AppendText($line + "`r`n")
+                $box.SelectionColor = $th.Text
+                $box.SelectionFont = $box.Font
+            } else {
+                $box.AppendText($line + "`r`n")
+            }
+            $box.SelectionStart = $box.TextLength
+            $box.ScrollToCaret()
             [Windows.Forms.Application]::DoEvents()
         } catch { }
     } else {
@@ -109,45 +135,75 @@ function Invoke-Adb {
     param(
         [string[]]$Arguments,
         [int]$Timeout = 65,
-        [switch]$AllowFail
+        [switch]$AllowFail,
+        [int]$Retries = 1
     )
     if (-not $script:AdbPath) { Initialize-Adb }
     $argString = (($Arguments | ForEach-Object { ConvertTo-WinArg ([string]$_) }) -join ' ')
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.UseShellExecute = $false
-    $psi.CreateNoWindow = $true
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
-    $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
-    if ($script:AdbPath -match '\.(cmd|bat)$') {
-        $psi.FileName = $env:ComSpec
-        $psi.Arguments = '/d /s /c ""' + ($script:AdbPath -replace '"', '') + '" ' + $argString + '"'
-    } else {
-        $psi.FileName = $script:AdbPath
-        $psi.Arguments = $argString
+    $maxAttempts = [Math]::Max(1, 1 + $Retries)
+    for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+        $sw = [Diagnostics.Stopwatch]::StartNew()
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
+        $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+        if ($script:AdbPath -match '\.(cmd|bat)$') {
+            $psi.FileName = $env:ComSpec
+            $psi.Arguments = '/d /s /c ""' + ($script:AdbPath -replace '"', '') + '" ' + $argString + '"'
+        } else {
+            $psi.FileName = $script:AdbPath
+            $psi.Arguments = $argString
+        }
+        $p = New-Object System.Diagnostics.Process
+        $p.StartInfo = $psi
+        [void]$p.Start()
+        $outTask = $p.StandardOutput.ReadToEndAsync()
+        $errTask = $p.StandardError.ReadToEndAsync()
+        if (-not $p.WaitForExit($Timeout * 1000)) {
+            try { $p.Kill() } catch { }
+            try { $p.Dispose() } catch { }
+            $sw.Stop()
+            Write-AdbTrace -Args $Arguments -Code -1 -Ms $sw.ElapsedMilliseconds -ErrorText 'timeout'
+            throw ("adb не ответил за $Timeout с: " + ($Arguments -join ' '))
+        }
+        $out = $outTask.Result
+        $err = $errTask.Result
+        $code = $p.ExitCode
+        $p.Dispose()
+        $sw.Stop()
+        $combined = ($err + ' ' + $out)
+        if ($code -ne 0 -and $attempt -lt $maxAttempts -and ($combined -match 'device offline|protocol fault|cannot connect|closed')) {
+            Start-Sleep -Milliseconds 300
+            continue
+        }
+        Write-AdbTrace -Args $Arguments -Code $code -Ms $sw.ElapsedMilliseconds -ErrorText $(if ($code -ne 0) { $err.Trim() } else { '' })
+        if ($code -ne 0) {
+            $msg = @($err.Trim(), $out.Trim()) | Where-Object { $_ }
+            if (-not $msg) { $msg = @("код $code") }
+            if (-not $AllowFail) { throw ('adb: ' + ($msg -join ' ')) }
+            if (-not $out.Trim() -and $err.Trim()) { return $err.TrimEnd("`r", "`n") }
+        }
+        return $out.TrimEnd("`r", "`n")
     }
-    $p = New-Object System.Diagnostics.Process
-    $p.StartInfo = $psi
-    [void]$p.Start()
-    $outTask = $p.StandardOutput.ReadToEndAsync()
-    $errTask = $p.StandardError.ReadToEndAsync()
-    if (-not $p.WaitForExit($Timeout * 1000)) {
-        try { $p.Kill() } catch { }
-        try { $p.Dispose() } catch { }
-        throw ("adb не ответил за $Timeout с: " + ($Arguments -join ' '))
-    }
-    $out = $outTask.Result
-    $err = $errTask.Result
-    $code = $p.ExitCode
-    $p.Dispose()
-    if ($code -ne 0) {
-        $msg = @($err.Trim(), $out.Trim()) | Where-Object { $_ }
-        if (-not $msg) { $msg = @("код $code") }
-        if (-not $AllowFail) { throw ('adb: ' + ($msg -join ' ')) }
-        if (-not $out.Trim() -and $err.Trim()) { return $err.TrimEnd("`r", "`n") }
-    }
-    return $out.TrimEnd("`r", "`n")
+}
+
+function Write-AdbTrace {
+    param([string[]]$Args, [int]$Code, [long]$Ms, [string]$ErrorText = '')
+    if (-not $script:LogsDir) { return }
+    try {
+        $traceFile = Join-Path $script:LogsDir 'adb.jsonl'
+        $entry = [ordered]@{
+            time = (Get-Date -Format 's')
+            cmd  = (($Args | Select-Object -First 6) -join ' ')
+            rc   = $Code
+            ms   = $Ms
+        }
+        if ($ErrorText) { $entry['err'] = $ErrorText.Substring(0, [Math]::Min(160, $ErrorText.Length)) }
+        [IO.File]::AppendAllText($traceFile, ($entry | ConvertTo-Json -Compress) + "`r`n", (New-Object Text.UTF8Encoding($false)))
+    } catch { }
 }
 
 function Invoke-Sh {
@@ -319,7 +375,7 @@ function Get-AppNames {
     if (-not $script:Names) {
         $script:Names = @{}
         $namesFile = Join-Path $script:Root 'names.json'
-        if (Test-Path -LiteralPath $namesFile) {
+        if ((Get-Lang) -eq 'ru' -and (Test-Path -LiteralPath $namesFile)) {
             try {
                 $json = Get-Content -LiteralPath $namesFile -Raw -Encoding UTF8 | ConvertFrom-Json
                 foreach ($p in $json.PSObject.Properties) { $script:Names[$p.Name] = [string]$p.Value }

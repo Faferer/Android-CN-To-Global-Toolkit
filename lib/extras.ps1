@@ -48,6 +48,10 @@ function Invoke-Check {
     Say ('  В профиле владельца: ' + $installed.Count)
     Say ('  Отключено:           ' + $disabled.Count)
     Say ('  Модель:              ' + $device.Model)
+    $secUsers = @(Get-SecondaryUsers)
+    if ($secUsers.Count -gt 0) {
+        Warn ('  Доп. профили:        ' + ($secUsers -join ', ') + ' — очистка затрагивает только профиль владельца (user 0)')
+    }
 }
 
 function Invoke-PlanCli {
@@ -136,8 +140,27 @@ function Invoke-NotifyCli {
 function Invoke-BatteryCli {
     param(
         [string[]]$Packages,
-        [switch]$Apply
+        [switch]$Apply,
+        [switch]$Restrict,
+        [switch]$Stop
     )
+    if ($Restrict) {
+        if (-not $Packages -or $Packages.Count -eq 0) { throw 'Укажите пакеты: .\op16.ps1 battery -Restrict -Package com.example.app' }
+        Head ('Ограничение фона: ' + $Packages.Count + ' приложений')
+        foreach ($p in ($Packages | Sort-Object -Unique)) {
+            if ($Stop) { Stop-AppProcess -Package $p }
+            Set-AppRestricted -Package $p
+        }
+        return
+    }
+    if ($Stop) {
+        if (-not $Packages -or $Packages.Count -eq 0) { throw 'Укажите пакеты: .\op16.ps1 battery -Stop -Package com.example.app' }
+        Head ('Остановка процессов: ' + $Packages.Count + ' приложений')
+        foreach ($p in ($Packages | Sort-Object -Unique)) {
+            Stop-AppProcess -Package $p
+        }
+        return
+    }
     if (-not $Apply) { Show-BatteryReport; return }
     if (-not $Packages -or $Packages.Count -eq 0) {
         Warn 'Укажите пакеты: .\op16.ps1 battery -Apply -Package com.example.app'
@@ -313,8 +336,12 @@ function Invoke-Ads {
     )
     Ensure-Device
     $profile = Get-DeviceProfile
+    if ($profile.IsColorOs) {
+        Invoke-ColorOsAds -Apply:$Apply -Remove:$Remove
+        return
+    }
     if (-not $profile.IsXiaomi) {
-        Warn 'Команда применима только к прошивкам Xiaomi (HyperOS и MIUI).'
+        Warn 'Команда применима только к прошивкам ColorOS и Xiaomi (HyperOS/MIUI).'
         return
     }
     Head 'Реклама и аналитика'
@@ -383,30 +410,52 @@ function Enable-Search {
         return
     }
     Head 'Поиск по точкам'
-    $old = (Invoke-Sh 'settings get global supportIndicatorEntryMenu').Trim()
     $snap = $null
     try { $snap = New-RestorePoint -Reason 'search' } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
+    Set-ToolSetting -Namespace 'global' -Key 'supportIndicatorEntryMenu' -Value '1' | Out-Null
+    Invoke-Sh 'am force-stop com.android.launcher' -AllowFail | Out-Null
+    Invoke-Sh 'input keyevent 3' | Out-Null
+    Start-Sleep -Milliseconds 500
+
+    $disabled = Get-PackageSet @('-d')
+    $installed = Get-PackageSet
+    foreach ($qs in @('com.heytap.quicksearchbox', 'com.oppo.quicksearchbox')) {
+        if ($disabled.ContainsKey($qs)) {
+            Warn ('Пакет глобального поиска отключён (' + $qs + ') — включите: op16.cmd unfreeze ' + $qs)
+        }
+    }
+    if (-not $installed.ContainsKey('com.heytap.quicksearchbox') -and -not $installed.ContainsKey('com.oppo.quicksearchbox')) {
+        Warn 'Пакет глобального поиска (quicksearchbox) не найден на устройстве.'
+    }
+
+    $verified = $false
     try {
-        Set-ToolSetting -Namespace 'global' -Key 'supportIndicatorEntryMenu' -Value '1'
-        Invoke-Sh 'am force-stop com.android.launcher' -AllowFail | Out-Null
-        Invoke-Sh 'input keyevent 3' | Out-Null
-        Start-Sleep -Milliseconds 500
         $xml = Get-UiXml
         $node = $xml.SelectSingleNode("//node[contains(@resource-id,'page_indicator')]")
-        if (-not $node) { throw 'Не найден индикатор страниц рабочего стола.' }
-        Tap-UiNode -Node $node
-        Start-Sleep -Milliseconds 500
-        $xml2 = Get-UiXml
-        $ok = $xml2.SelectSingleNode("//node[@package='com.heytap.quicksearchbox' or @package='com.oppo.quicksearchbox']")
-        Invoke-Sh 'input keyevent 3' | Out-Null
-        if (-not $ok) { throw 'Нажатие на точки не открыло поиск.' }
-        Ok 'Поиск открывается нажатием на точки.'
-        if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+        if ($node) {
+            Tap-UiNode -Node $node
+            Start-Sleep -Milliseconds 500
+            $xml2 = Get-UiXml
+            $ok = $xml2.SelectSingleNode("//node[@package='com.heytap.quicksearchbox' or @package='com.oppo.quicksearchbox']")
+            Invoke-Sh 'input keyevent 3' | Out-Null
+            if ($ok) {
+                $verified = $true
+                Ok 'Поиск открывается нажатием на точки.'
+            } else {
+                Warn 'Настройка supportIndicatorEntryMenu=1 включена, но нажатие на точки не открыло поиск.'
+                Say '  Проверьте: Настройки -> Рабочий стол -> Глобальный поиск.'
+            }
+        } else {
+            Ok 'Настройка поиска по точкам включена (supportIndicatorEntryMenu=1).'
+            Warn 'Точки рабочего стола не видны на экране — проверка нажатием пропущена.'
+            Say '  Чтобы появились точки, должно быть минимум 2 рабочих стола и разблокированный экран.'
+        }
     } catch {
-        if ($old -eq 'null' -or -not $old) { Invoke-Sh 'settings delete global supportIndicatorEntryMenu' -AllowFail | Out-Null }
-        else { Invoke-Sh ('settings put global supportIndicatorEntryMenu ' + $old) -AllowFail | Out-Null }
-        throw
+        Ok 'Настройка поиска по точкам включена (supportIndicatorEntryMenu=1).'
+        Warn ('Автопроверка не удалась: ' + $_.Exception.Message)
+        Say '  Разблокируйте экран и проверьте нажатием на точки рабочего стола.'
     }
+    if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
 }
 
 function Disable-PowerAssistant {
@@ -466,6 +515,10 @@ function Show-UnlockInfo {
         Say ''
     }
     $file = Join-Path $script:Root 'docs\unlock.md'
+    if ((Get-Lang) -eq 'en') {
+        $en = Join-Path $script:Root 'docs\unlock.en.md'
+        if (Test-Path -LiteralPath $en) { $file = $en }
+    }
     if (Test-Path -LiteralPath $file) {
         Get-Content -LiteralPath $file -Encoding UTF8 | ForEach-Object { Say $_ }
     } else {
@@ -477,12 +530,19 @@ function Invoke-RomWatch {
     param([string[]]$Arguments)
     $scriptFile = Join-Path $script:Root 'romwatch.ps1'
     if (-not (Test-Path -LiteralPath $scriptFile)) { throw 'romwatch.ps1 не найден.' }
+    $finalArgs = New-Object System.Collections.Generic.List[string]
+    if ($Arguments) { foreach ($a in $Arguments) { $finalArgs.Add([string]$a) } }
+    if ($script:DeviceProfile -and (-not $Arguments -or $Arguments.Count -eq 0)) {
+        if ($script:DeviceProfile.Model)  { $finalArgs.Add('-Model');  $finalArgs.Add([string]$script:DeviceProfile.Model) }
+        if ($script:DeviceProfile.Device) { $finalArgs.Add('-Device'); $finalArgs.Add([string]$script:DeviceProfile.Device) }
+        if ($script:DeviceProfile.Family) { $finalArgs.Add('-Family'); $finalArgs.Add([string]$script:DeviceProfile.Family) }
+    }
     if ($script:GuiActive) {
         $tmp = [IO.Path]::GetTempFileName()
         $err = $tmp + '.err'
         $argLine = '-NoProfile -ExecutionPolicy Bypass -File "' + $scriptFile + '"'
-        if ($Arguments -and $Arguments.Count -gt 0) {
-            $argLine += ' ' + (($Arguments | ForEach-Object { ConvertTo-WinArg ([string]$_) }) -join ' ')
+        if ($finalArgs.Count -gt 0) {
+            $argLine += ' ' + (($finalArgs | ForEach-Object { ConvertTo-WinArg ([string]$_) }) -join ' ')
         }
         $p = Start-Process -FilePath 'powershell.exe' -ArgumentList $argLine -NoNewWindow -Wait -PassThru -RedirectStandardOutput $tmp -RedirectStandardError $err
         $out = ''
@@ -492,10 +552,18 @@ function Invoke-RomWatch {
             if ($e) { $out += "`r`n" + $e }
         }
         Remove-Item -LiteralPath $tmp, $err -ErrorAction SilentlyContinue
-        if ($out) { $out -split "`n" | ForEach-Object { if ($_.Trim()) { Write-Ui $_.TrimEnd() 'info' } } }
+        if ($out) {
+            $out -split "`n" | ForEach-Object {
+                $ln = $_.TrimEnd()
+                if (-not $ln.Trim()) { return }
+                if ($ln -match '^\s*\[(?:ok|new)\]\s*(.+)$') { Write-Ui $Matches[1] 'ok' }
+                else { Write-Ui $ln 'info' }
+            }
+        }
         if ($p.ExitCode -ne 0) { throw ('romwatch завершился с кодом ' + $p.ExitCode) }
     } else {
-        & $scriptFile @Arguments
+        $argArr = $finalArgs.ToArray()
+        & $scriptFile @argArr
     }
 }
 

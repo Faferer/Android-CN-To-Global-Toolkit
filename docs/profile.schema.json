@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OnePlus 16 Toolkit Community Profile",
+  "type": "object",
+  "properties": {
+    "name": { "type": "string" },
+    "keep": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "hardblock": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "names": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["package", "tier", "recommend"],
+        "properties": {
+          "package": { "type": "string", "pattern": "^[A-Za-z0-9_.]+$" },
+          "tier": { "type": ["string", "integer"] },
+          "recommend": { "type": ["string", "integer", "boolean"] },
+          "family": { "type": "string" },
+          "region": { "type": "string" },
+          "note": { "type": "string" }
+        }
+      }
+    }
+  }
+}

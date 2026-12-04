@@ -219,6 +219,7 @@ function Get-FeatureSupport {
             $f.Battery = $true
             $f.PowerButton = $true
             $f.SearchDots = $true
+            $f.Ads = $true
         }
         'hyperos' {
             $f.Notifications = $true

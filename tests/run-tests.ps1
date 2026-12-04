@@ -18,6 +18,7 @@ $env:OP16_ADB = $Fake
 $env:OP16_LOGS_DIR = Join-Path $Tmp 'logs'
 $env:OP16_DATA_DIR = Join-Path $Tmp 'data'
 $env:OP16_REPORTS_DIR = Join-Path $Tmp 'reports'
+$env:OP16_LANG = 'ru'
 if (Test-Path -LiteralPath $Tmp) { Remove-Item -LiteralPath $Tmp -Recurse -Force }
 New-Item -ItemType Directory -Path $Tmp | Out-Null
 if (Test-Path -LiteralPath $State) { Remove-Item -LiteralPath $State -Force }
@@ -37,6 +38,11 @@ function Reset-Fake {
 function With-Device([string]$Variant, [scriptblock]$Body) {
     $env:OP16_FAKE_DEVICE = $Variant
     try { return (& $Body) } finally { Remove-Item Env:\OP16_FAKE_DEVICE -ErrorAction SilentlyContinue }
+}
+
+function With-Lang([string]$Lang, [scriptblock]$Body) {
+    $env:OP16_LANG = $Lang
+    try { return (& $Body) } finally { $env:OP16_LANG = 'ru' }
 }
 
 function Test-Case {
@@ -248,6 +254,159 @@ Test-Case 'окно собирается' {
     } finally {
         Remove-Item Env:\OP16_GUI_TEST -ErrorAction SilentlyContinue
     }
+}
+
+Test-Case 'английский: check без кириллицы' {
+    $out = With-Lang 'en' { Run @('check') }
+    if ($out -match '[\u0400-\u04FF]') { return $false }
+    return ($out -match 'Model:' -and $out -match 'Support:')
+}
+
+Test-Case 'английский: plan без кириллицы' {
+    $out = With-Lang 'en' { Run @('plan') }
+    return ($out -notmatch '[\u0400-\u04FF]')
+}
+
+Test-Case 'английский: справка без кириллицы' {
+    $out = With-Lang 'en' { Run @('help') }
+    return (($out -notmatch '[\u0400-\u04FF]') -and ($out -match 'open the window'))
+}
+
+Test-Case 'английский: debloat и restore без кириллицы' {
+    Reset-Fake
+    $a = With-Lang 'en' { Run @('debloat', '-Apply', '-Yes') }
+    $b = With-Lang 'en' { Run @('restore', '-All') }
+    return (($a -notmatch '[\u0400-\u04FF]') -and ($b -notmatch '[\u0400-\u04FF]'))
+}
+
+Test-Case 'английский: уведомления и батарея без кириллицы' {
+    Reset-Fake
+    $a = With-Lang 'en' { Run @('notify', '-Package', 'org.telegram.messenger') }
+    $b = With-Lang 'en' { Run @('battery') }
+    return (($a -notmatch '[\u0400-\u04FF]') -and ($b -notmatch '[\u0400-\u04FF]'))
+}
+
+Test-Case 'search сохраняет настройку без page_indicator' {
+    Reset-Fake
+    $out = Run @('search')
+    $cur = & $Fake shell settings get global supportIndicatorEntryMenu
+    return (($out -match 'supportIndicatorEntryMenu=1') -and ($cur.Trim() -eq '1'))
+}
+
+Test-Case 'apkcheck, nfc, linkwin и roles на ColorOS' {
+    Reset-Fake
+    $a = Run @('apkcheck')
+    $b = Run @('nfc')
+    $c = Run @('linkwin')
+    $d = Run @('roles')
+    return (($a -match 'package_verifier_enable = 0') -and ($b -match 'nfc_payment_foreground = 1') -and ($c -match 'Link to Windows') -and ($d -match 'DIALER'))
+}
+
+Test-Case 'ColorOS: ads -Apply отключает рекламу и телеметрию' {
+    Reset-Fake
+    $out = Run @('ads', '-Apply')
+    return (($out -match 'oplus_customize_ad_switch = 0') -and ($out -match 'com\.opos\.ads'))
+}
+
+Test-Case 'net применяет DNS и откатывается по точке' {
+    Reset-Fake
+    $a = Run @('net', '-Dns', 'dns.adguard-dns.com', '-NoScan', '-Apply')
+    $mode1 = (& $Fake shell settings get global private_dns_mode).Trim()
+    $b = Run @('restore', '-Point', 'latest')
+    $mode2 = (& $Fake shell settings get global private_dns_mode).Trim()
+    return (($a -match 'private_dns_mode = hostname') -and ($mode1 -eq 'hostname') -and ($mode2 -eq 'null'))
+}
+
+Test-Case 'locale и pair работают корректно' {
+    Reset-Fake
+    $a = Run @('locale', '-Package', 'com.heytap.browser', '-Lang', 'ru-RU', '-Apply')
+    $b = Run @('pair', '-Address', '192.168.1.50:37123', '-Code', '123456', '-Connect', '192.168.1.50:41234')
+    return (($a -match 'com\.heytap\.browser -> ru-RU') -and ($b -match 'Successfully paired') -and ($b -match 'connected to'))
+}
+
+Test-Case 'deeptesting и globalize (обзор) работают' {
+    Reset-Fake
+    $a = Run @('deeptesting')
+    $b = Run @('globalize')
+    return (($a -match 'com\.oplus\.account') -and ($b -match 'Глобализация ColorOS'))
+}
+
+Test-Case 'perms находит выданные разрешения и отзывает' {
+    Reset-Fake
+    $a = Run @('perms', '-Package', 'com.heytap.browser')
+    $b = Run @('perms', '-Package', 'com.heytap.browser', '-Revoke', '-Apply')
+    return (($a -match 'ACCESS_FINE_LOCATION') -and ($b -match 'com\.heytap\.browser -/->'))
+}
+
+Test-Case 'post-ota находит и повторно применяет откат после OTA' {
+    Reset-Fake
+    [void](Run @('freeze', 'com.heytap.music'))
+    $st = Get-Content -LiteralPath $State -Raw -Encoding UTF8 | ConvertFrom-Json
+    $st.disabled = @($st.disabled | Where-Object { $_ -ne 'com.heytap.music' })
+    ($st | ConvertTo-Json -Depth 8) | Set-Content -LiteralPath $State -Encoding UTF8
+    $a = Run @('post-ota')
+    $b = Run @('post-ota', '-Apply')
+    if ($b -notmatch 'Выполнено и проверено: (\d+) из (\d+)') { return $false }
+    $okCnt = [int]$Matches[1]
+    $totCnt = [int]$Matches[2]
+    return (($a -match 'com\.heytap\.music') -and $okCnt -ge 1 -and $okCnt -eq $totCnt)
+}
+
+Test-Case 'apps и replace показывают каталог без хардкода' {
+    Reset-Fake
+    $a = Run @('apps')
+    $b = Run @('replace')
+    return (($a -match 'shizuku') -and ($a -match 'canta') -and ($b -match 'gboard'))
+}
+
+Test-Case 'rootpatch собирает ZIP-модуль без su' {
+    Reset-Fake
+    $out = Run @('rootpatch')
+    $zipPath = Join-Path $Tmp 'data\modules\op16-global-patch.zip'
+    $exists = Test-Path -LiteralPath $zipPath
+    return (($out -match 'ZIP-модуль собран') -and $exists)
+}
+
+Test-Case 'check предупреждает о доп. профилях (App Clone)' {
+    $env:OP16_FAKE_CLONE = '1'
+    try {
+        $out = Run @('check')
+        return ($out -match 'MultiApp')
+    } finally {
+        Remove-Item Env:\OP16_FAKE_CLONE -ErrorAction SilentlyContinue
+    }
+}
+
+Test-Case 'JSON-конфиги и схема валидны, колонки packages.csv на месте' {
+    foreach ($jf in @('catalog.json', 'ui-lexicon.json', 'names.json', 'docs\profile.schema.json')) {
+        [void](Get-Content -LiteralPath (Join-Path $Root $jf) -Raw -Encoding UTF8 | ConvertFrom-Json)
+    }
+    $csv = Import-Csv -LiteralPath (Join-Path $Root 'packages.csv') -Encoding UTF8
+    $first = $csv[0]
+    return ($csv.Count -gt 100 -and $null -ne $first.PSObject.Properties['breaks'] -and $null -ne $first.PSObject.Properties['alt'])
+}
+
+Test-Case 'battery -Restrict и -Stop ограничивают фон и останавливают процесс' {
+    Reset-Fake
+    $a = Run @('battery', '-Restrict', '-Package', 'org.telegram.messenger')
+    $b = Run @('battery', '-Stop', '-Package', 'org.telegram.messenger')
+    return (($a -match '(Фон ограничен|Background restricted): org\.telegram\.messenger') -and ($b -match '(Остановлено|Stopped): org\.telegram\.messenger'))
+}
+
+Test-Case 'catalog.json v2 содержит FOSS-приложения (Droid-ify, Obtainium, LocalSend, Canta)' {
+    $cat = Get-Content -LiteralPath (Join-Path $Root 'catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $ids = @($cat.items | ForEach-Object { [string]$_.id })
+    $fossCount = @($cat.items | Where-Object { $_.category -eq 'foss' }).Count
+    $hasAll = ('droidify' -in $ids) -and ('fdroid' -in $ids) -and ('obtainium' -in $ids) -and ('localsend' -in $ids) -and ('canta' -in $ids) -and ('shizuku' -in $ids)
+    return ($cat.version -ge 2 -and $fossCount -ge 12 -and $hasAll)
+}
+
+Test-Case 'romwatch.ps1 поддерживает параметры устройства (-Model/-Device/-List) и UTF-8 BOM' {
+    $rwPath = Join-Path $Root 'romwatch.ps1'
+    $bytes = [IO.File]::ReadAllBytes($rwPath)
+    $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
+    $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $rwPath -Model 'Xiaomi 13' -Device 'fuxi' -Family 'Xiaomi' -List 2>&1 | Out-String
+    return ($hasBom -and $LASTEXITCODE -eq 0 -and ($out -match 'Xiaomi 13') -and ($out -match 'Пока ничего не найдено|Найденные'))
 }
 
 Write-Host ''

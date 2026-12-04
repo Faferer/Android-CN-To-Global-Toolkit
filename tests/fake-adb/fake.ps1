@@ -16,6 +16,8 @@ $ColorOsAll = @(
     'com.heytap.quicksearchbox', 'com.oppo.quicksearchbox', 'com.iflytek.inputmethod',
     'com.coloros.alarmclock', 'com.coloros.calculator', 'com.coloros.weather2',
     'com.coloros.karaoke', 'com.oplus.ocar', 'com.oplus.cardigitalkey',
+    'com.oplus.appdetail', 'com.finshell.wallet', 'com.opos.ads', 'com.oplus.statistics.rom',
+    'com.oplus.heysynergy', 'com.microsoft.appmanager', 'com.google.android.dialer',
     'com.eg.android.AlipayGphone', 'com.tencent.mm', 'com.tencent.mtt',
     'com.google.android.gms', 'com.google.android.gsf', 'com.android.vending',
     'com.google.android.googlequicksearchbox', 'org.telegram.messenger', 'ru.rostel',
@@ -28,11 +30,13 @@ $ColorOsSystem = @(
     'com.heytap.quicksearchbox', 'com.oppo.quicksearchbox', 'com.iflytek.inputmethod',
     'com.coloros.alarmclock', 'com.coloros.calculator', 'com.coloros.weather2',
     'com.coloros.karaoke', 'com.oplus.ocar', 'com.oplus.cardigitalkey',
+    'com.oplus.appdetail', 'com.finshell.wallet', 'com.opos.ads', 'com.oplus.statistics.rom',
+    'com.oplus.heysynergy', 'com.google.android.dialer',
     'com.google.android.gms', 'com.google.android.gsf', 'com.android.vending',
     'com.google.android.googlequicksearchbox', 'com.android.launcher', 'com.oplus.account',
     'com.android.systemui', 'com.android.settings', 'com.android.phone', 'com.heytap.speechassist'
 )
-$ColorOsThird = @('com.example.game', 'org.telegram.messenger', 'ru.rostel', 'com.tencent.mtt', 'com.eg.android.AlipayGphone', 'com.tencent.mm')
+$ColorOsThird = @('com.example.game', 'org.telegram.messenger', 'ru.rostel', 'com.tencent.mtt', 'com.eg.android.AlipayGphone', 'com.tencent.mm', 'com.microsoft.appmanager')
 
 $XiaomiAll = @(
     'com.miui.analytics', 'com.miui.bugreport', 'com.miui.miservice', 'com.miui.android.fashiongallery',
@@ -122,7 +126,7 @@ if (-not $state) {
         user        = '0'
     }
 }
-foreach ($prop in @('notif', 'appops', 'unrestricted')) {
+foreach ($prop in @('notif', 'appops', 'unrestricted', 'settings', 'locales', 'roles')) {
     if (-not $state.PSObject.Properties[$prop]) { $state | Add-Member -NotePropertyName $prop -NotePropertyValue ([pscustomobject]@{}) -Force }
 }
 foreach ($prop in @('lastPkg', 'lastIntent', 'user')) {
@@ -310,6 +314,14 @@ if ($line -match '^install\s') {
     Write-Output 'Success'
     return
 }
+if ($line -match '^pair\s+(\S+)\s+(\S+)$') {
+    Write-Output ('Successfully paired to ' + $Matches[1] + ' [guid=fake]')
+    return
+}
+if ($line -match '^connect\s+(\S+)$') {
+    Write-Output ('connected to ' + $Matches[1])
+    return
+}
 if (-not $cmd) { return }
 
 if ($cmd -match '^getprop\s+(\S+)$') {
@@ -323,16 +335,30 @@ if ($cmd -eq 'getprop') {
     return
 }
 if ($cmd -match '^settings get (\S+) (\S+)') {
-    $key = $Matches[2]
+    $ns = $Matches[1]; $key = $Matches[2]
     if ($key -eq 'supportIndicatorEntryMenu') { Write-Output ([string]$state.search); return }
     if ($key -eq 'speech_assist_power_wakeup') { Write-Output ([string]$state.power); return }
     if ($key -eq 'default_input_method') { Write-Output 'com.iflytek.inputmethod/.ImeService'; return }
-    Write-Output 'null'
+    $sk = $ns + ' ' + $key
+    $sp = $state.settings.PSObject.Properties[$sk]
+    if ($sp) { Write-Output ([string]$sp.Value) } else { Write-Output 'null' }
     return
 }
 if ($cmd -match '^settings put (\S+) supportIndicatorEntryMenu (\S+)') { $state.search = [int]$Matches[2]; Save-State; return }
 if ($cmd -match '^settings delete (\S+) supportIndicatorEntryMenu') { $state.search = -1; Save-State; return }
 if ($cmd -match '^settings put (\S+) speech_assist_power_wakeup (\S+)') { $state.power = [int]$Matches[2]; Save-State; return }
+if ($cmd -match '^settings put (\S+) (\S+) (\S+)$') {
+    $sk = $Matches[1] + ' ' + $Matches[2]
+    $state.settings | Add-Member -NotePropertyName $sk -NotePropertyValue $Matches[3] -Force
+    Save-State
+    return
+}
+if ($cmd -match '^settings delete (\S+) (\S+)$') {
+    $sk = $Matches[1] + ' ' + $Matches[2]
+    $state.settings.PSObject.Properties.Remove($sk)
+    Save-State
+    return
+}
 if ($cmd -match '^settings (put|delete)') { return }
 if ($cmd -match '^am get-current-user') { Write-Output ([string]$state.user); return }
 if ($cmd -match '^uname -r') { Write-Output '6.18.21-android17-5-gf957accaf563-ab15926176-4k'; return }
@@ -340,6 +366,14 @@ if ($cmd -match '^uname -r') { Write-Output '6.18.21-android17-5-gf957accaf563-a
 if ($cmd -match '^pm path\s+(\S+)$') {
     $p = $Matches[1]
     if ($paths.ContainsKey($p) -and $removed -notcontains $p) { Write-Output ('package:' + $paths[$p]) }
+    return
+}
+if ($cmd -match '^pm list users') {
+    Write-Output 'Users:'
+    Write-Output "`tUserInfo{0:Owner:4c13} running"
+    if ($env:OP16_FAKE_CLONE -eq '1') {
+        Write-Output "`tUserInfo{999:MultiApp:40010010} running"
+    }
     return
 }
 if ($cmd -match '^pm list packages -f -u') {
@@ -366,8 +400,27 @@ if ($cmd -match '^pm list packages') {
     foreach ($p in $installed) { Write-Output ('package:' + $p) }
     return
 }
-if ($cmd -match '^cmd role get-role-holders') {
-    if ($cmd -match '\.HOME$') { Write-Output 'com.android.launcher' }
+if ($cmd -match '^cmd role get-role-holders.*?\s+(\S+)$') {
+    $roleName = $Matches[1]
+    $rp = $state.roles.PSObject.Properties[$roleName]
+    if ($rp -and $rp.Value) { Write-Output ([string]$rp.Value) }
+    elseif ($roleName -match '\.HOME$') { Write-Output 'com.android.launcher' }
+    return
+}
+if ($cmd -match '^cmd role add-role-holder.*?\s+(android\.app\.role\.\S+)\s+(\S+)$') {
+    $state.roles | Add-Member -NotePropertyName $Matches[1] -NotePropertyValue $Matches[2] -Force
+    Save-State
+    return
+}
+if ($cmd -match '^cmd locale get-app-locales\s+(\S+)$') {
+    $lp = $state.locales.PSObject.Properties[$Matches[1]]
+    if ($lp -and $lp.Value) { Write-Output ('Locales for ' + $Matches[1] + ': [' + $lp.Value + ']') }
+    else { Write-Output ('Locales for ' + $Matches[1] + ': []') }
+    return
+}
+if ($cmd -match '^cmd locale set-app-locales\s+(\S+)\s+--locales\s+(\S+)$') {
+    $state.locales | Add-Member -NotePropertyName $Matches[1] -NotePropertyValue $Matches[2] -Force
+    Save-State
     return
 }
 if ($cmd -match '^cmd package query-activities') {
@@ -383,6 +436,9 @@ if ($cmd -match '^dumpsys package packages') {
         Write-Output ('Package [' + $p + '] (abc):')
         Write-Output '  User 0:'
         Write-Output ('    android.permission.POST_NOTIFICATIONS: granted=' + $grant)
+        if ($p -eq 'com.heytap.browser') {
+            Write-Output '    android.permission.ACCESS_FINE_LOCATION: granted=true'
+        }
         Write-Output '  User 1:'
         Write-Output '    android.permission.POST_NOTIFICATIONS: granted=false'
     }
@@ -570,9 +626,10 @@ if ($cmd -match '^for p in') {
     foreach ($tok in ($cmd -split '\s+')) {
         if ($tok -match '^[A-Za-z0-9_.]+$' -and $tok -notin @('for', 'p', 'in', 'do', 'echo', 'done', 'cmd', 'overlay', 'lookup')) { $names += $tok }
     }
+    $labelPrefix = if ($env:OP16_LANG -eq 'en') { 'Name ' } else { 'Название ' }
     foreach ($p in $names) {
         Write-Output $p
-        Write-Output ('Название ' + $p)
+        Write-Output ($labelPrefix + $p)
     }
     return
 }

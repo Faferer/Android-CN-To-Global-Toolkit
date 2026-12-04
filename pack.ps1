@@ -28,7 +28,8 @@ New-Item -ItemType Directory -Path $Stage -Force | Out-Null
 
 $items = @(
     'Start.cmd', 'op16.cmd', 'op16.ps1', 'romwatch.ps1', 'pack.ps1',
-    'packages.csv', 'packages-xiaomi.csv', 'names.json', 'README.md', 'LICENSE', 'VERSION'
+    'packages.csv', 'packages-xiaomi.csv', 'names.json', 'catalog.json', 'ui-lexicon.json',
+    'README.md', 'README.en.md', 'LICENSE', 'VERSION'
 )
 $dirs = @('lib', 'docs', 'tools', 'apks', 'profiles')
 

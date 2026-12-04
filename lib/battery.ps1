@@ -10,16 +10,16 @@ function Open-BatteryScreen {
 }
 
 function Get-BatteryRowLabels {
-    return @(
+    return (Get-UiLexicon 'battery_row' @(
         'Разрешить использование в фоновом режиме', 'Allow background activity', '允许后台活动',
         'Использование батареи', 'Battery usage', '电池使用情况',
         'Расход заряда', '电池用量'
-    )
+    ))
 }
 
 function Get-UnrestrictedBox {
     param($Xml)
-    $node = Find-UiNode -Xml $Xml -Labels @('Без ограничений', 'Unrestricted', '无限制')
+    $node = Find-UiNode -Xml $Xml -Labels (Get-UiLexicon 'unrestricted' @('Без ограничений', 'Unrestricted', '无限制'))
     if (-not $node) { return $null }
     $box = $null
     $p = $node
@@ -97,4 +97,27 @@ function Show-BatteryReport {
     foreach ($r in ($rows | Select-Object -First 20)) {
         Say (('  {0,8:N1} mAh  {1}' -f $r.Mah, $r.Package))
     }
+}
+
+function Set-AppRestricted {
+    param([string]$Package)
+    Ensure-Device
+    if (-not (Test-PackageName $Package)) { throw 'Недопустимое имя пакета.' }
+    $snap = $null
+    try { $snap = New-RestorePoint -Reason 'battery-restrict' -Packages @($Package) } catch { }
+    [void](Set-ToolAppOps -Package $Package -Op 'RUN_ANY_IN_BACKGROUND' -Mode 'ignore')
+    if (@(Get-DeviceIdleWhitelist) -contains $Package) {
+        [void](Set-ToolDeviceIdle -Package $Package -Remove)
+    }
+    Invoke-Sh ('am set-standby-bucket ' + $Package + ' restricted') -AllowFail | Out-Null
+    Ok ('Фон ограничен: ' + $Package)
+    if ($snap) { Say ('  Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+}
+
+function Stop-AppProcess {
+    param([string]$Package)
+    Ensure-Device
+    if (-not (Test-PackageName $Package)) { throw 'Недопустимое имя пакета.' }
+    Invoke-Sh ('am force-stop ' + $Package) -AllowFail | Out-Null
+    Ok ('Остановлено: ' + $Package)
 }

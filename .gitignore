@@ -5,3 +5,4 @@ dist/
 *.zip
 tests/fake-adb/state.json
 tests/.tmp/
+docs/4PDA-post.md

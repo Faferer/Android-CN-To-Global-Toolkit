@@ -1,14 +1,16 @@
-﻿# OnePlus 16 Toolkit
+﻿# Android Global & Debloat Toolkit (`OnePlus16-Toolkit`)
 
 [Русский](README.md) · [English](README.en.md)
 
-[![Версия](https://img.shields.io/badge/версия-1.2.0-1f6f5c)](https://github.com/Faferer/OnePlus16-Toolkit/releases)
+[![Версия](https://img.shields.io/badge/версия-1.5.0-1f6f5c)](https://github.com/Faferer/OnePlus16-Toolkit/releases)
 [![Платформа](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)](docs/REQUIREMENTS.md)
-[![Тесты](https://img.shields.io/badge/тесты-30%20проверок-1f6f5c)](tests/run-tests.ps1)
+[![Тесты](https://img.shields.io/badge/тесты-50%2B%20проверок-1f6f5c)](tests/run-tests.ps1)
 [![Лицензия](https://img.shields.io/badge/лицензия-MIT-blue)](LICENSE)
 
-Настройка прошивок **ColorOS, OxygenOS, Realme UI и HyperOS** с компьютера.
-Без root, без разблокировки загрузчика, без перепрошивки. Всё обратимо.
+> Репозиторий сохраняет адрес `Faferer/OnePlus16-Toolkit` для совместимости внешних ссылок и работает не только с OnePlus 16, но и с любыми Android-устройствами на **ColorOS, OxygenOS, Realme UI, HyperOS и MIUI**.
+
+Настройка прошивок с компьютера под Windows (RU / EN, светлая и тёмная тема).
+Основной набор работает **без root и без перепрошивки**; при желании есть опциональные инструменты для root/temp-root и ссылки на инструкции GitHub. Всё обратимо.
 
 | Обзор | Очистка | Откат |
 |---|---|---|
@@ -16,17 +18,14 @@
 
 Что делает:
 
-* убирает и отключает предустановленные приложения, которые не нужны;
-* защищает то, что ломать нельзя: рабочий стол, клавиатуру, будильник, аккаунт, оплату;
-* включает уведомления и звук по каждому каналу через штатные экраны;
-* переводит нужные приложения в режим «Без ограничений» по батарее;
-* показывает расход батареи с последней зарядки;
-* включает сервисы Google и проверяет Play Store;
-* убирает рекламу и аналитику на Xiaomi, открывает экран автозапуска;
-* убирает вызов Breeno с кнопки питания и возвращает поиск по точкам на ColorOS;
-* помогает с часами Huawei, Wear OS и OHealth;
-* делает точки восстановления и откатывает изменения;
-* собирает диагностический бандл, чтобы другие энтузиасты могли расширять поддержку.
+* убирает и отключает предустановленные приложения, которые не нужны, с защитой критичных системных пакетов;
+* включает уведомления и звук по каждому каналу через штатные экраны + сортирует список по числу каналов;
+* управляет батареей: переводит в «Без ограничений», **ограничивает фон**, останавливает процессы или отключает лишнее;
+* устанавливает FOSS-приложения без Play Store (`Droid-ify`, `F-Droid`, `Obtainium`, `Shizuku`, `Canta`, `LocalSend`, `NewPipe`, `Seal`, `Fossify`, `HeliBoard`, `Aegis`, `RethinkDNS`, `AdAway`) и заменяет CN-приложения на Global;
+* включает сервисы Google (GMS), Private DNS, локали приложений, глобализует ColorOS без root (`apkcheck`, `nfc`, `linkwin`, `search`, `power`);
+* проверяет наличие кастомных прошивок (`romwatch`) под модель подключённого устройства;
+* содержит постоянный цветной **Живой журнал** справа с историей действий и точками восстановления;
+* даёт прямые ссылки на гайды GitHub по получению Root / Temp-Root (`OnePlus16-Jailbreak`, `KernelSU`, `APatch`, `Magisk`) и опциональный конструктор root-патча.
 
 Отдельного установщика нет: программа работает прямо из папки и ничего не пишет
 в реестр, кроме необязательной задачи планировщика для слежения за прошивками.
@@ -101,8 +100,23 @@ op16.cmd notify -All3rd              все сторонние приложен�
 op16.cmd notify -Mute -Package a     выключить уведомления
 op16.cmd battery                     расход с последней зарядки
 op16.cmd battery -Apply -Package a   режим «Без ограничений»
-op16.cmd ads [-Apply] [-Remove]      реклама и аналитика Xiaomi
+op16.cmd ads [-Apply] [-Remove]      реклама и телеметрия (ColorOS и Xiaomi)
 op16.cmd autostart                   экран автозапуска Xiaomi
+op16.cmd globalize [-Apply]          безопасная глобализация ColorOS (без root)
+op16.cmd apkcheck                    отключить китайскую проверку APK
+op16.cmd nfc                         приоритет NFC-оплаты (Mir Pay / SberPay)
+op16.cmd linkwin                     исправить работу Link to Windows
+op16.cmd roles                       назначить Google Телефон / SMS / Chrome
+op16.cmd deeptesting [-Apply]        проверить/вернуть службы Deep Testing
+op16.cmd locale [-Package a -Lang ru-RU -Apply]  язык приложений (Android 13+)
+op16.cmd net [-Dns host] [-NoScan] [-Apply]      Private DNS и фоновый поиск
+op16.cmd pair [-Address ip:port -Code 123456]    беспроводной ADB (Wi-Fi)
+op16.cmd perms [-Package a] [-Revoke -Apply]     аудит и отзыв опасных разрешений
+op16.cmd post-ota [-Apply]                       проверка возврата пакетов после OTA
+op16.cmd apps [-Install id1,id2] [-RefreshPack]  каталог и загрузка APK с GitHub
+op16.cmd replace [-Id gboard,chrome] [-Apply]    замена CN на Global APK
+op16.cmd rootpatch [-Apply] [-Remove] [-Status]  сборка/прошивка Root-патча (нужен su)
+op16.cmd reboot [-Soft | -Full]                  Soft Reboot (zygote) или полный ребут
 op16.cmd search                      поиск по точкам (ColorOS)
 op16.cmd power                       отключить Breeno с кнопки (ColorOS)
 op16.cmd circle                      Circle to Search
@@ -235,6 +249,12 @@ tests\               тесты на имитации adb
 
 Проверяйте сеть перед отправкой: TRC-20 и ERC-20 — разные сети, при ошибке деньги
 не вернуть. Подробности — `docs\DONATE.md`.
+
+## Благодарности и сторонние проекты
+
+* [Tsifrokayf/ColorOS-Globalizer](https://github.com/Tsifrokayf/ColorOS-Globalizer) — индекс и релизы Global ColorOS 17 APK, методика bind-mount XML-патчей для Wear OS / GMS / Discover.
+* [Sulisong/OnePlus16-Jailbreak](https://github.com/Sulisong/OnePlus16-Jailbreak) — справочные материалы по временному root на OnePlus 16 (PYB110).
+* [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku), [samolego/Canta](https://github.com/samolego/Canta), [ImranR98/Obtainium](https://github.com/ImranR98/Obtainium), [localsend/localsend](https://github.com/localsend/localsend), [JingMatrix/LSPosed](https://github.com/JingMatrix/LSPosed), [luckyzyx/LuckyTool](https://github.com/luckyzyx/LuckyTool) — внешние приложения, скачиваемые по запросу пользователя напрямую из официальных релизов.
 
 ## Лицензия
 

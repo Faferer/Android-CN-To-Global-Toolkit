@@ -1,5 +1,18 @@
 ﻿# scan.ps1 - чтение состояния телефона и построение таблицы пакетов.
 
+function Get-SecondaryUsers {
+    $out = Invoke-Sh 'pm list users' -AllowFail
+    $users = New-Object System.Collections.Generic.List[string]
+    foreach ($line in ($out -split "`r?`n")) {
+        if ($line -match 'UserInfo\{(\d+):([^:}]+):') {
+            $id = [int]$Matches[1]
+            $name = $Matches[2].Trim()
+            if ($id -ne 0) { $users.Add("$name (#$id)") }
+        }
+    }
+    return $users.ToArray()
+}
+
 function Invoke-Scan {
     param(
         [switch]$Quiet,
@@ -78,10 +91,18 @@ function Invoke-Scan {
         $tier = ''
         $recommend = '0'
         $note = ''
+        $breaks = ''
+        $alt = ''
+        $method = ''
+        $verifiedOn = ''
         if ($csvRow) {
             $tier = [string]$csvRow.tier
             if ($csvRow.PSObject.Properties['recommend']) { $recommend = [string]$csvRow.recommend }
             $note = [string]$csvRow.note
+            if ($csvRow.PSObject.Properties['breaks']) { $breaks = [string]$csvRow.breaks }
+            if ($csvRow.PSObject.Properties['alt']) { $alt = [string]$csvRow.alt }
+            if ($csvRow.PSObject.Properties['method']) { $method = [string]$csvRow.method }
+            if ($csvRow.PSObject.Properties['verified_on']) { $verifiedOn = [string]$csvRow.verified_on }
         } elseif ($script:CleanPackages.ContainsKey($p)) {
             $tier = '2'
             $recommend = '1'
@@ -116,6 +137,10 @@ function Invoke-Scan {
             Tier       = $tier
             Recommend  = $recommend
             Note       = $note
+            Breaks     = $breaks
+            Alt        = $alt
+            Method     = $method
+            VerifiedOn = $verifiedOn
             Grant      = $perm[$p]
             Cats       = $(if ($channels -and $channels.ContainsKey($p)) { $channels[$p] } else { @{} })
             Power      = $(if ($p -eq 'com.heytap.speechassist') { $power } else { $null })
@@ -124,6 +149,21 @@ function Invoke-Scan {
 
     $script:ScanRows = $rows
     $script:ScanProps = $props
+    $script:SecondaryUsers = @(Get-SecondaryUsers)
+    $script:OtaChanged = ''
+    if ($script:DeviceHash -and $props['ro.build.display.id']) {
+        $buildFile = Join-Path $script:DataDir ('last-build-' + $script:DeviceHash + '.txt')
+        $curBuild = [string]$props['ro.build.display.id']
+        if (Test-Path -LiteralPath $buildFile) {
+            try {
+                $prevBuild = (Get-Content -LiteralPath $buildFile -Raw -Encoding UTF8).Trim()
+                if ($prevBuild -and $prevBuild -ne $curBuild) {
+                    $script:OtaChanged = ($prevBuild + ' -> ' + $curBuild)
+                }
+            } catch { }
+        }
+        try { Set-Content -LiteralPath $buildFile -Value $curBuild -Encoding UTF8 } catch { }
+    }
 
     if ($Save) {
         $file = Join-Path $script:ReportsDir ('scan-' + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss') + '.json')
@@ -142,6 +182,12 @@ function Invoke-Scan {
         Say ('  Android: ' + $props['ro.build.version.release'] + '   Ядро: ' + (Invoke-Sh 'uname -r').Trim())
         Write-DeviceProfile $profile
         Say ('  Пакетов: ' + $total + '   В профиле: ' + $inst + '   Предзагрузка: ' + $pre + '   Кандидатов: ' + $opt)
+        if ($script:SecondaryUsers -and $script:SecondaryUsers.Count -gt 0) {
+            Warn ('  Доп. профили / клоны: ' + ($script:SecondaryUsers -join ', ') + ' (пакеты могут оставаться там)')
+        }
+        if ($script:OtaChanged) {
+            Warn ('  Обнаружено обновление прошивки: ' + $script:OtaChanged + '. Проверьте возврат пакетов: .\op16.ps1 post-ota')
+        }
     }
     return $rows
 }

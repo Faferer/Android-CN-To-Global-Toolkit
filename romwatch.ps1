@@ -1,20 +1,22 @@
 ﻿<#
-  romwatch.ps1 - следит за появлением кастомных прошивок под OnePlus 16 (PYB110).
+  romwatch.ps1 - поиск кастомных прошивок (LineageOS, crDroid, Evolution X и др.)
+  для подключённого устройства или указанной модели.
 
-  .\romwatch.ps1            проверить сейчас
-  .\romwatch.ps1 -Test      тестовое уведомление
-  .\romwatch.ps1 -Register  ежедневная проверка в 12:00
-  .\romwatch.ps1 -Unregister убрать задачу
-  .\romwatch.ps1 -List      что уже найдено
-
-  Состояние: logs\romwatch-state.json, журнал: logs\romwatch.log
+  .\romwatch.ps1                                 проверить для OnePlus 16 (PYB110)
+  .\romwatch.ps1 -Model "2211133G" -Device fuxi  проверить для конкретной модели
+  .\romwatch.ps1 -Register                       ежедневная проверка в 12:00
+  .\romwatch.ps1 -Unregister                     убрать задачу
+  .\romwatch.ps1 -List                           что уже найдено
 #>
 
 param(
     [switch]$Register,
     [switch]$Unregister,
     [switch]$Test,
-    [switch]$List
+    [switch]$List,
+    [string]$Model = '',
+    [string]$Device = '',
+    [string]$Family = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -31,7 +33,7 @@ $Aumid     = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powe
 if (-not (Test-Path $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir | Out-Null }
 
 function Say  ($m) { Write-Host $m }
-function Ok   ($m) { Write-Host "  [new]  $m" -ForegroundColor Green }
+function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
 function Info ($m) { Write-Host "  $m" }
 
 function Show-Toast {
@@ -67,7 +69,21 @@ function Add-Log ($line) {
 }
 
 $Noise  = '(?i)case|glass|skin|wallpaper|theme|charger|cable|battery|holder|film|protector|magsafe|jailbreak|exploit|cve-|kernelsu|sukisu|finasu|bakasu|magisk|droidspaces'
-$Romish = '(?i)\brom\b|lineage|crdroid|evolution|rising|derp|nameless|aosp|gsi|recovery|twrp|orangefox|ofox|device.?tree|vendor|kernel'
+$Romish = '(?i)\brom\b|lineage|crdroid|evolution|rising|derp|nameless|aosp|gsi|recovery|twrp|orangefox|ofox|device.?tree|vendor|kernel|hyperos|xiaomi\.eu'
+
+$targetLabel = 'OnePlus 16 (PYB110)'
+$terms = @('PYB110', 'oneplus 16')
+if ($Model -or $Device) {
+    $targetLabel = (@($Family, $Model, $Device) | Where-Object { $_ -and $_ -ne 'Другое' }) -join ' '
+    $rawTerms = New-Object System.Collections.Generic.List[string]
+    foreach ($t in @($Device, $Model)) {
+        $clean = ([string]$t).Trim()
+        if ($clean.Length -ge 3 -and -not $rawTerms.Contains($clean)) { $rawTerms.Add($clean) }
+    }
+    if ($rawTerms.Count -gt 0) { $terms = $rawTerms.ToArray() }
+}
+
+$termRx = '(?i)' + (($terms | ForEach-Object { [regex]::Escape($_) -replace '\\ ', '[ _-]?' }) -join '|')
 
 $script:SourcesOk = 0
 $script:SourcesFailed = 0
@@ -75,11 +91,18 @@ $script:PageHashes = @{}
 
 function Get-GitHubItems {
     $out = @()
-    $queries = @('PYB110', 'oneplus+16+rom', 'oneplus16+kernel')
-    foreach ($q in $queries) {
-        $url = "https://api.github.com/search/repositories?q=$q&sort=updated&order=desc&per_page=40"
+    $queries = New-Object System.Collections.Generic.List[string]
+    foreach ($t in $terms) {
+        $q = [uri]::EscapeDataString($t)
+        $queries.Add($q + '+rom')
+        $queries.Add($q + '+lineage')
+        $queries.Add($q + '+crdroid')
+    }
+    $seenIds = @{}
+    foreach ($q in ($queries | Select-Object -First 4)) {
+        $url = "https://api.github.com/search/repositories?q=$q&sort=stars&order=desc&per_page=25"
         try {
-            $r = Invoke-RestMethod -Uri $url -Headers @{ 'User-Agent' = 'op16-toolkit'; 'Accept' = 'application/vnd.github+json' } -TimeoutSec 30
+            $r = Invoke-RestMethod -Uri $url -Headers @{ 'User-Agent' = 'op16-toolkit'; 'Accept' = 'application/vnd.github+json' } -TimeoutSec 25
             $script:SourcesOk++
         } catch {
             Info ("GitHub недоступен: " + $_.Exception.Message)
@@ -88,17 +111,20 @@ function Get-GitHubItems {
         }
         foreach ($item in $r.items) {
             $text = "$($item.full_name) $($item.description)"
-            if ($text -notmatch '(?i)pyb110|oneplus[ _-]?16') { continue }
+            if ($text -notmatch $termRx) { continue }
             if ($text -match $Noise) { continue }
             if ($text -notmatch $Romish) { continue }
+            $id = 'gh:' + $item.full_name
+            if ($seenIds.ContainsKey($id)) { continue }
+            $seenIds[$id] = $true
             $out += [pscustomobject]@{
-                id    = 'gh:' + $item.full_name
-                title = $item.full_name
+                id    = $id
+                title = $item.full_name + ' (' + $item.stargazers_count + '★)'
                 desc  = $item.description
                 url   = $item.html_url
             }
         }
-        Start-Sleep -Milliseconds 400
+        Start-Sleep -Milliseconds 300
     }
     return $out
 }
@@ -106,7 +132,7 @@ function Get-GitHubItems {
 function Get-PageHit {
     param([string]$Name, [string]$Url)
     try {
-        $r = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 30 -Headers @{ 'User-Agent' = 'Mozilla/5.0' }
+        $r = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 25 -Headers @{ 'User-Agent' = 'Mozilla/5.0' }
         $script:SourcesOk++
     } catch {
         Info ("$Name недоступен: " + $_.Exception.Message)
@@ -121,11 +147,11 @@ function Get-PageHit {
     }
     $hash = ([BitConverter]::ToString($bytes)).Replace('-', '').ToLowerInvariant().Substring(0, 12)
     $script:PageHashes["page:$Name"] = $hash
-    if ($r.Content -match '(?i)pyb110|oneplus\s*16') {
+    if ($r.Content -match $termRx) {
         return @([pscustomobject]@{
-            id    = "page:$Name"
-            title = "${Name}: страница устройств упоминает OnePlus 16"
-            desc  = 'Страница поддерживаемых устройств содержит OnePlus 16'
+            id    = "page:${Name}:" + ($terms[0].ToLowerInvariant())
+            title = "${Name}: устройство найдено в списке поддерживаемых ($targetLabel)"
+            desc  = 'Официальная страница поддерживаемых устройств упоминает ' + ($terms -join ' / ')
             url   = $Url
         })
     }
@@ -141,16 +167,18 @@ function Get-AllItems {
 }
 
 if ($Test) {
-    $shown = Show-Toast 'OnePlus 16: проверка' 'Уведомления romwatch работают.'
+    $shown = Show-Toast 'ROM Watch: проверка' 'Уведомления romwatch работают.'
     if ($shown) { Say 'Тестовое уведомление отправлено.' } else { Say 'Тост не сработал, будет только запись в журнал.' }
     return
 }
 
 if ($List) {
+    Say ("Устройство: $targetLabel")
     $state = Get-State
-    $props = @($state.PSObject.Properties)
-    if ($props.Count -eq 0) { Say 'Пока ничего не найдено.'; return }
-    foreach ($p in $props) { Say ("  " + $p.Value + "  " + $p.Name) }
+    $props = @($state.PSObject.Properties | Where-Object { $_.Name -notlike '*:hash' })
+    if ($props.Count -eq 0) { Say 'Пока ничего не найдено (запустите «Проверить сейчас»).'; return }
+    Say ('Найденные ранее записи (' + $props.Count + '):')
+    foreach ($p in $props) { Info ("[" + $p.Value + "] " + $p.Name) }
     return
 }
 
@@ -160,23 +188,24 @@ if ($Register) {
     $trigger = New-ScheduledTaskTrigger -Daily -At '12:00'
     $set     = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopOnIdleEnd -ExecutionTimeLimit (New-TimeSpan -Minutes 15)
     Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $set `
-        -Description 'Проверка появления кастомных прошивок для OnePlus 16 (PYB110)' -Force | Out-Null
-    Say "Задача '$TaskName' создана: ежедневно в 12:00."
-    Say ('Проверить: schtasks /query /tn "' + $TaskName + '"')
+        -Description 'Ежедневная проверка кастомных прошивок' -Force | Out-Null
+    Ok "Задача '$TaskName' создана: ежедневно в 12:00."
+    Info ('Проверить: schtasks /query /tn "' + $TaskName + '"')
     return
 }
 
 if ($Unregister) {
-    try { Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false } catch { Say 'Задача не найдена.' }
-    Say "Задача '$TaskName' удалена."
+    try { Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false } catch { Say 'Задача не найдена.'; return }
+    Ok "Задача '$TaskName' удалена."
     return
 }
 
+Say ("Поиск кастомных прошивок для: $targetLabel (запросы: " + ($terms -join ', ') + ')')
 $state = Get-State
-$items = Get-AllItems
+$items = @(Get-AllItems)
 
 if ($script:SourcesOk -eq 0) {
-    Say 'Не удалось проверить ни один источник. Состояние не менялось.'
+    Say 'Не удалось проверить ни один источник (GitHub / crDroid / LineageOS). Проверьте интернет.'
     return
 }
 
@@ -191,21 +220,27 @@ foreach ($kv in $script:PageHashes.GetEnumerator()) {
     $state | Add-Member -NotePropertyName ($kv.Key + ':hash') -NotePropertyValue $kv.Value -Force
 }
 
-if (-not $new) {
-    Say ("Проверено " + (Get-Date -Format 'dd.MM.yyyy HH:mm') + ": нового нет.")
+Say ("Проверено источников: $($script:SourcesOk), найдено совпадений: $($items.Count), новых: $($new.Count)")
+if ($items.Count -eq 0) {
+    Info "Для $targetLabel ничего не найдено по коду ($($terms -join ', '))."
+    Info "Попробуйте проверить вручную (нужно кодовое имя устройства, например fuxi для Xiaomi 13):"
+    Info '  - https://wiki.lineageos.org/devices/'
+    Info '  - https://crdroid.net/devices'
+    Info '  - https://xdaforums.com/'
 } else {
-    Say ("Новое (" + $new.Count + "):")
-    foreach ($i in $new) {
-        Ok $i.title
-        if ($i.desc) { Info $i.desc }
-        Info $i.url
-        Add-Log ($i.title + " | " + $i.url)
+    foreach ($i in ($items | Select-Object -First 15)) {
+        $tag = if ($new -contains $i) { '[NEW] ' } else { '' }
+        Ok ($tag + $i.title + ' — ' + $i.url)
+        if ($i.desc) { Info ('      ' + $i.desc) }
     }
-    $titles = @($new | ForEach-Object { $_.title })
-    $body = if ($titles.Count -eq 1) { $titles[0] } else { "$($titles.Count) новых: " + (($titles | Select-Object -First 3) -join '; ') }
-    [void](Show-Toast 'OnePlus 16: прошивки' $body)
+    if ($new.Count -gt 0) {
+        foreach ($i in $new) { Add-Log ($i.title + ' | ' + $i.url) }
+        $titles = @($new | ForEach-Object { $_.title })
+        $body = if ($titles.Count -eq 1) { $titles[0] } else { "$($titles.Count) новых: " + (($titles | Select-Object -First 3) -join '; ') }
+        [void](Show-Toast "Прошивки: $targetLabel" $body)
+    }
 }
 if ($script:SourcesFailed -gt 0) {
-    Say ("Часть источников недоступна: " + $script:SourcesFailed + ". Проверьте интернет.")
+    Say ("Часть источников недоступна: " + $script:SourcesFailed)
 }
 Save-State $state

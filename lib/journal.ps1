@@ -18,7 +18,17 @@ function Get-SnapshotDir {
 function Get-ToolSettingKeys {
     return @(
         'global supportIndicatorEntryMenu',
-        'secure speech_assist_power_wakeup'
+        'secure speech_assist_power_wakeup',
+        'global package_verifier_enable',
+        'global verifier_verify_adb_installs',
+        'secure oplus_app_install_check',
+        'secure nfc_payment_foreground',
+        'system oplus_customize_ad_switch',
+        'secure ad_switch',
+        'global private_dns_mode',
+        'global private_dns_specifier',
+        'global wifi_scan_always_enabled',
+        'global ble_scan_always_enabled'
     )
 }
 
