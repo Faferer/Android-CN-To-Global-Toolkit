@@ -1,0 +1,21 @@
+name: tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: Тесты на имитации adb
+    runs-on: windows-latest
+    steps:
+      - name: Получить исходники
+        uses: actions/checkout@v4
+
+      - name: Прогнать тесты
+        shell: pwsh
+        env:
+          OP16_SKIP_GUI_TEST: '1'
+        run: ./tests/run-tests.ps1

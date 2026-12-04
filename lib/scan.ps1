@@ -5,20 +5,34 @@ function Invoke-Scan {
         [switch]$Quiet,
         [switch]$Save
     )
-    if (-not $script:Serial) { Select-Device | Out-Null }
+    if (-not $script:Serial) { Select-Device -Serial $script:OptSerial | Out-Null }
     Assert-OwnerProfile
 
     if (-not $Quiet) { Write-Ui 'Читаю свойства телефона…' 'info' }
     $props = Get-PropMap
     $profile = Get-DeviceProfile -Props $props
-    $script:DeviceProfile = $profile
 
     if (-not $Quiet) { Write-Ui 'Читаю списки пакетов…' 'info' }
     $installed = Get-PackageSet
     $system    = Get-PackageSet @('-s', '-u')
     $disabled  = Get-PackageSet @('-d')
+    $third     = Get-PackageSet @('-3')
     $paths     = Get-PackagePaths
     $launch    = Get-Launchable
+
+    # Уточнение региона Xiaomi по наличию китайского магазина приложений.
+    if ($profile.IsXiaomi -and -not $profile.IsCn -and $installed.ContainsKey('com.xiaomi.market')) {
+        $profile.Region = 'cn'
+        $profile.IsCn = $true
+    }
+    $script:DeviceProfile = $profile
+
+    $sdk = 0
+    [void][int]::TryParse([string]$props['ro.build.version.sdk'], [ref]$sdk)
+    $script:UninstallRestricted = ($sdk -ge 37)
+    if ($script:UninstallRestricted -and -not $Quiet) {
+        Write-Ui 'Android 17: системные пакеты можно только отключать, удаление требует root.' 'warn'
+    }
 
     if (-not $Quiet) { Write-Ui 'Читаю разрешения уведомлений…' 'info' }
     $perm = Get-NotificationPermissions
@@ -27,9 +41,12 @@ function Invoke-Scan {
 
     if (-not $Quiet) { Write-Ui 'Проверяю роли и клавиатуру…' 'info' }
     $keep = Get-KeepMap -Props $props -Launch $launch
-    $power = Get-PowerBinding
+    $hard = Get-HardBlockMap -Profile $profile
+    $patterns = @(Get-FamilyHardBlockPatterns -Profile $profile)
+    $power = $null
+    if ($profile.RomFamily -eq 'coloros') { $power = Get-PowerBinding }
 
-    $csv = @(Get-CsvRows)
+    $csv = @(Get-CsvRows -Profile $profile)
     $csvMap = @{}
     foreach ($r in $csv) { if ($r.package) { $csvMap[$r.package] = $r } }
 
@@ -47,15 +64,16 @@ function Invoke-Scan {
     foreach ($p in ($all.Keys | Sort-Object)) {
         $csvRow = $csvMap[$p]
         $factoryPath = $paths[$p]
+        $preload = ($factoryPath -and $factoryPath -match '^/my_preload/del-app/')
         $optional = $false
         if ($csvRow) { $optional = $true }
         if ($script:CleanPackages.ContainsKey($p)) { $optional = $true }
-        if ($factoryPath -and $factoryPath -match '^/my_preload/del-app/' -and -not $system.ContainsKey($p)) { $optional = $true }
+        if ($preload -and -not $system.ContainsKey($p)) { $optional = $true }
 
         $name = $p
-        if ($names.ContainsKey($p) -and $names[$p]) { $name = $names[$p] }
-        elseif ($csvRow -and $csvRow.note) { $name = $csvRow.note }
+        if ($csvRow -and $csvRow.note) { $name = $csvRow.note }
         elseif ($script:CleanPackages.ContainsKey($p)) { $name = $script:CleanPackages[$p] }
+        elseif ($names.ContainsKey($p) -and $names[$p]) { $name = $names[$p] }
 
         $tier = ''
         $recommend = '0'
@@ -70,6 +88,18 @@ function Invoke-Scan {
             $note = $script:CleanPackages[$p]
         }
 
+        $hardReason = $hard[$p]
+        if (-not $hardReason -and $patterns.Count -gt 0) {
+            foreach ($pat in $patterns) {
+                if ($p -match $pat) { $hardReason = 'Системный пакет прошивки: трогать нельзя'; break }
+            }
+        }
+
+        $keepReason = $keep[$p]
+        if (-not $keepReason -and $optional -and $third.ContainsKey($p) -and -not $preload) {
+            $keepReason = 'Установлено пользователем — только вручную'
+        }
+
         $rows[$p] = [pscustomobject]@{
             Package    = $p
             Name       = $name
@@ -77,14 +107,17 @@ function Invoke-Scan {
             Installed  = $installed.ContainsKey($p)
             Disabled   = $disabled.ContainsKey($p)
             Factory    = $factoryPath
+            Preload    = [bool]$preload
+            UserApp    = $third.ContainsKey($p)
             Launchable = $launch.ContainsKey($p)
-            Keep       = $keep[$p]
+            Keep       = $keepReason
+            HardBlock  = $hardReason
             Optional   = $optional
             Tier       = $tier
             Recommend  = $recommend
             Note       = $note
             Grant      = $perm[$p]
-            Cats       = $(if ($channels.ContainsKey($p)) { $channels[$p] } else { @{} })
+            Cats       = $(if ($channels -and $channels.ContainsKey($p)) { $channels[$p] } else { @{} })
             Power      = $(if ($p -eq 'com.heytap.speechassist') { $power } else { $null })
         }
     }
@@ -94,7 +127,7 @@ function Invoke-Scan {
 
     if ($Save) {
         $file = Join-Path $script:ReportsDir ('scan-' + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss') + '.json')
-        $export = @($rows.Values | Select-Object Package, Name, System, Installed, Disabled, Factory, Launchable, Keep, Optional, Tier, Recommend, Grant, Note)
+        $export = @($rows.Values | Select-Object Package, Name, System, Installed, Disabled, Preload, UserApp, Launchable, Keep, HardBlock, Optional, Tier, Recommend, Grant, Note)
         ($export | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $file -Encoding UTF8
         Ok ('Снимок сохранён: ' + $file)
     }
@@ -103,12 +136,12 @@ function Invoke-Scan {
         $total = $rows.Count
         $inst = @($rows.Values | Where-Object Installed).Count
         $opt = @($rows.Values | Where-Object Optional).Count
-        $fac = @($rows.Values | Where-Object { $_.Factory }).Count
+        $pre = @($rows.Values | Where-Object Preload).Count
         Say ''
         Say ('  Модель: ' + $props['ro.product.model'] + '   Сборка: ' + $props['ro.build.display.id'])
         Say ('  Android: ' + $props['ro.build.version.release'] + '   Ядро: ' + (Invoke-Sh 'uname -r').Trim())
         Write-DeviceProfile $profile
-        Say ('  Пакетов: ' + $total + '   В профиле: ' + $inst + '   Заводских: ' + $fac + '   Кандидатов: ' + $opt)
+        Say ('  Пакетов: ' + $total + '   В профиле: ' + $inst + '   Предзагрузка: ' + $pre + '   Кандидатов: ' + $opt)
     }
     return $rows
 }

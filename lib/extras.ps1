@@ -11,7 +11,7 @@ function Invoke-Check {
     Head 'Устройство'
     Say ('  Модель:          ' + $props['ro.product.model'] + '  (' + $props['ro.product.device'] + ')')
     Say ('  Сборка:          ' + $props['ro.build.display.id'])
-    Say ('  ColorOS:         ' + $props['ro.build.version.oplusrom'] + '  ' + $props['ro.build.version.opporom'])
+    Say ('  Прошивка:        ' + (Format-DeviceProfile $profile))
     Say ('  Android:         ' + $props['ro.build.version.release'] + '  (SDK ' + $props['ro.build.version.sdk'] + ')')
     Say ('  Патч:            ' + $props['ro.build.version.security_patch'])
     Say ('  Ядро:            ' + (Invoke-Sh 'uname -r').Trim())
@@ -19,7 +19,17 @@ function Invoke-Check {
     Say ('  Загрузчик:       verifiedbootstate=' + $props['ro.boot.verifiedbootstate'] + '  flash.locked=' + $props['ro.boot.flash.locked'])
     Say ('  ADB:             ' + ((Invoke-Adb @('version')) -split "`r?`n")[0])
     Say ('  Семейство:       ' + $profile.Family)
+    Say ('  Регион:          ' + $(if ($profile.Region) { $profile.Region.ToUpperInvariant() } else { 'не определён' }))
     Say ('  Поддержка:       ' + $profile.LevelLabel + ' — ' + $profile.Detail)
+    $feat = Get-FeatureSupport -Profile $profile
+    $on = New-Object System.Collections.Generic.List[string]
+    if ($feat.Notifications) { $on.Add('уведомления') }
+    if ($feat.Battery) { $on.Add('батарея') }
+    if ($feat.PowerButton) { $on.Add('кнопка питания') }
+    if ($feat.SearchDots) { $on.Add('поиск по точкам') }
+    if ($feat.Ads) { $on.Add('реклама') }
+    if ($feat.Autostart) { $on.Add('автозапуск') }
+    Say ('  Доступно:        ' + $(if ($on.Count -gt 0) { $on -join ', ' } else { 'только анализ и APK' }))
 
     Head 'Права'
     $su = (Invoke-Sh 'command -v su || which su || echo none').Trim()
@@ -47,10 +57,11 @@ function Invoke-PlanCli {
         [switch]$All,
         [string[]]$Packages,
         [switch]$Freeze,
-        [switch]$Force
+        [switch]$Force,
+        [switch]$Remove
     )
     Invoke-Scan | Out-Null
-    $steps = @(Get-PlanSteps -Tiers $Tiers -Recommend:$Recommend -All:$All -Packages $Packages -Freeze:$Freeze -Force:$Force)
+    $steps = @(Get-PlanSteps -Tiers $Tiers -Recommend:$Recommend -All:$All -Packages $Packages -Freeze:$Freeze -Force:$Force -Remove:$Remove)
     if ($steps.Count -eq 0) { Warn 'По этим условиям нечего делать.'; return }
     Head ('План: ' + $steps.Count + ' действий')
     foreach ($s in $steps) {
@@ -68,13 +79,14 @@ function Invoke-DebloatCli {
         [string[]]$Packages,
         [switch]$Freeze,
         [switch]$Force,
+        [switch]$Remove,
         [switch]$Apply,
         [switch]$Yes,
-        [switch]$Fallback
+        [bool]$Fallback = $true
     )
     Invoke-Scan | Out-Null
-    $steps = @(Get-PlanSteps -Tiers $Tiers -Recommend:$Recommend -All:$All -Packages $Packages -Freeze:$Freeze -Force:$Force)
-    Invoke-DebloatPlan -Steps $steps -Apply:$Apply -Yes:$Yes -Fallback:$Fallback
+    $steps = @(Get-PlanSteps -Tiers $Tiers -Recommend:$Recommend -All:$All -Packages $Packages -Freeze:$Freeze -Force:$Force -Remove:$Remove)
+    Invoke-DebloatPlan -Steps $steps -Apply:$Apply -Yes:$Yes -Fallback:$Fallback -Reason 'debloat'
 }
 
 function Invoke-NotifyCli {
@@ -97,6 +109,9 @@ function Invoke-NotifyCli {
     }
     if ($targets.Count -eq 0) { Warn 'Нет подходящих приложений.'; return }
     Head ('Уведомления: ' + $targets.Count + ' приложений')
+    $snap = $null
+    try { $snap = New-RestorePoint -Reason 'notify' -Packages @($targets) } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
+    $channels = Get-NotificationChannels
     $failed = 0
     foreach ($p in ($targets | Sort-Object -Unique)) {
         try {
@@ -107,14 +122,15 @@ function Invoke-NotifyCli {
                 if ($perm[$p] -ne $true) { throw 'Разрешение не подтвердилось.' }
                 Invoke-Sh 'input keyevent 3' | Out-Null
                 Ok ('Разрешение выдано: ' + $p)
-            } else { Enable-AppNotifications -Package $p }
+            } else { Enable-AppNotifications -Package $p -Channels $channels }
         } catch {
             $failed++
-            Bad ($p + ' — ' + $_.Exception.Message)
+            Bad ($p + ' — ' + (Format-AdbError $_.Exception.Message))
         }
     }
     Say ''
     if ($failed -eq 0) { Ok 'Готово.' } else { Warn ('Не удалось: ' + $failed + '. Смотрите журнал.') }
+    if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
 }
 
 function Invoke-BatteryCli {
@@ -138,14 +154,21 @@ function Invoke-BatteryCli {
 
 function Enable-Gms {
     Ensure-Device
+    $profile = Get-DeviceProfile
     $installed = Get-PackageSet
     $disabled = Get-PackageSet @('-d')
     Head 'Сервисы Google'
-    foreach ($g in @('com.google.android.gms', 'com.google.android.gsf')) {
-        if ($disabled.ContainsKey($g)) { Ok ($g + ' -> ' + (Invoke-Sh ('pm enable ' + $g)).Trim()) }
-        elseif ($installed.ContainsKey($g)) { Ok ($g + ' уже включён') }
-        else { Bad ($g + ' отсутствует в системе') }
+    $steps = @()
+    foreach ($g in @('com.google.android.gms', 'com.google.android.gsf', 'com.android.vending')) {
+        if ($disabled.ContainsKey($g)) {
+            $steps += [pscustomobject]@{ Package = $g; Action = 'Restore'; Name = $g; Note = 'включить' }
+        } elseif ($installed.ContainsKey($g)) {
+            Ok ($g + ' уже включён')
+        } else {
+            Bad ($g + ' отсутствует в системе')
+        }
     }
+    if ($steps.Count -gt 0) { Invoke-DebloatPlan -Steps $steps -Apply -Yes -Reason 'gms' }
     if (-not $installed.ContainsKey('com.android.vending')) {
         Warn 'Play Store не установлен'
         Say '  Поставьте APK: .\op16.ps1 install  (файлы в apks\)'
@@ -154,9 +177,15 @@ function Enable-Gms {
     }
     Say ''
     Say '  Дальше на телефоне:'
-    Say '   1. Настройки -> поиск «Google» -> «Базовые сервисы Google» -> включить.'
-    Say '   2. Открыть Play Store и войти в аккаунт.'
-    Say '   3. Play Store -> аватар -> Настройки -> «Сертификация Play Защиты».'
+    if ($profile.IsXiaomi) {
+        Say '   1. Настройки -> Аккаунты и синхронизация -> Базовые сервисы Google -> включить.'
+        Say '   2. Открыть Play Store и войти в аккаунт.'
+        Say '   3. Play Store -> аватар -> Настройки -> «Сертификация Play Защиты».'
+    } else {
+        Say '   1. Настройки -> поиск «Google» -> «Базовые сервисы Google» -> включить.'
+        Say '   2. Открыть Play Store и войти в аккаунт.'
+        Say '   3. Play Store -> аватар -> Настройки -> «Сертификация Play Защиты».'
+    }
 }
 
 function Install-Apks {
@@ -166,16 +195,24 @@ function Install-Apks {
     if ($single.Count -eq 0 -and $dirs.Count -eq 0) { Warn ('В папке ' + $script:ApkDir + ' нет APK.'); return }
     Head 'Установка APK'
     foreach ($a in $single) {
-        $out = Invoke-Adb -Arguments @('install', '-r', '-d', $a.FullName) -AllowFail
-        if ($out -match 'Success') { Ok $a.Name } else { Warn ($a.Name + ' -> ' + $out) }
+        try {
+            $out = Invoke-Adb -Arguments @('-s', $script:Serial, 'install', '-r', '-d', $a.FullName) -Timeout 300
+            if ($out -match 'Success') { Ok $a.Name } else { Warn ($a.Name + ' -> ' + $out) }
+        } catch {
+            Warn ($a.Name + ' -> ' + (Format-AdbError $_.Exception.Message))
+        }
     }
     foreach ($d in $dirs) {
         $parts = @(Get-ChildItem -LiteralPath $d.FullName -Filter '*.apk' -File -ErrorAction SilentlyContinue)
         if ($parts.Count -eq 0) { continue }
-        $cmdArgs = @('install-multiple', '-r')
+        $cmdArgs = @('-s', $script:Serial, 'install-multiple', '-r')
         foreach ($p in $parts) { $cmdArgs += $p.FullName }
-        $out = Invoke-Adb -Arguments $cmdArgs -AllowFail
-        if ($out -match 'Success') { Ok ($d.Name + ' (split, ' + $parts.Count + ' файлов)') } else { Warn ($d.Name + ' -> ' + $out) }
+        try {
+            $out = Invoke-Adb -Arguments $cmdArgs -Timeout 300
+            if ($out -match 'Success') { Ok ($d.Name + ' (split, ' + $parts.Count + ' файлов)') } else { Warn ($d.Name + ' -> ' + $out) }
+        } catch {
+            Warn ($d.Name + ' -> ' + (Format-AdbError $_.Exception.Message))
+        }
     }
 }
 
@@ -193,10 +230,33 @@ function Show-WearInfo {
     }
     if ($present.Count -eq 0) { Warn 'Huawei Health, Wear OS и OHealth не найдены.' }
 
-    foreach ($p in $present) {
-        Invoke-Sh ('cmd deviceidle whitelist +' + $p) -AllowFail | Out-Null
-        Invoke-Sh ('cmd appops set ' + $p + ' RUN_ANY_IN_BACKGROUND allow') -AllowFail | Out-Null
-        Invoke-Sh ('cmd appops set ' + $p + ' WAKE_LOCK allow') -AllowFail | Out-Null
+    $apply = $false
+    if ($script:GuiActive) {
+        $ans = [Windows.Forms.MessageBox]::Show(
+            ('Найдено приложений: ' + $present.Count + '. Снять ограничения батареи и добавить в белый список?'),
+            'Часы', 'YesNo', 'Question')
+        $apply = ($ans -eq 'Yes')
+    } else {
+        $ans = Read-Host 'Снять ограничения батареи для найденных приложений? Введите yes'
+        $apply = ($ans -eq 'yes')
+    }
+
+    if ($apply) {
+        $snap = $null
+        try { $snap = New-RestorePoint -Reason 'wear' -Packages $present } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
+        foreach ($p in $present) {
+            try {
+                Set-ToolDeviceIdle -Package $p
+                Set-ToolAppOps -Package $p -Op 'RUN_ANY_IN_BACKGROUND' -Mode 'allow'
+                Set-ToolAppOps -Package $p -Op 'WAKE_LOCK' -Mode 'allow'
+                Ok ($p + ' — ограничения сняты')
+            } catch {
+                Bad ($p + ' — ' + (Format-AdbError $_.Exception.Message))
+            }
+        }
+        if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+    } else {
+        Say 'Ограничения батареи не менялись.'
     }
 
     if ($present | Where-Object { $_ -like 'com.huawei.*' }) {
@@ -246,15 +306,89 @@ function Show-CircleInfo {
     Ok 'Открыл настройки помощника на телефоне.'
 }
 
+function Invoke-Ads {
+    param(
+        [switch]$Apply,
+        [switch]$Remove
+    )
+    Ensure-Device
+    $profile = Get-DeviceProfile
+    if (-not $profile.IsXiaomi) {
+        Warn 'Команда применима только к прошивкам Xiaomi (HyperOS и MIUI).'
+        return
+    }
+    Head 'Реклама и аналитика'
+    Say '  Сначала попробуйте убрать рекламу без отключения пакетов:'
+    Say '   1. Настройки -> Пароли и безопасность -> Авторизация и отзыв: выключите msa и MiuiDaemon.'
+    Say '   2. Настройки -> Пароли и безопасность -> Конфиденциальность -> Рекламные сервисы:'
+    Say '      выключите персональные рекомендации.'
+    Say '   3. В приложениях «Безопасность», «Проводник», «Темы», «Загрузки» выключите рекомендации.'
+    if (-not $Apply) {
+        Say ''
+        Say '  Отключить рекламные пакеты: .\op16.ps1 ads -Apply'
+        Say '  Удалить их: .\op16.ps1 ads -Apply -Remove'
+        return
+    }
+    $rows = $script:ScanRows
+    if (-not $rows) { $rows = Invoke-Scan -Quiet }
+    $targets = @('com.miui.msa.global', 'com.miui.systemAdSolution', 'com.miui.analytics')
+    $steps = @()
+    foreach ($p in $targets) {
+        $row = $rows[$p]
+        if (-not $row) { continue }
+        if (-not $row.Installed -or $row.Disabled) { continue }
+        if ($row.HardBlock) { continue }
+        $steps += [pscustomobject]@{
+            Package = $p
+            Action  = $(if ($Remove) { 'Remove' } else { 'Disable' })
+            Name    = $row.Name
+            Note    = 'реклама и аналитика'
+        }
+    }
+    if ($steps.Count -eq 0) { Ok 'Рекламные пакеты уже отключены или отсутствуют.'; return }
+    Invoke-DebloatPlan -Steps $steps -Apply -Yes -Reason 'ads'
+}
+
+function Invoke-Autostart {
+    Ensure-Device
+    $profile = Get-DeviceProfile
+    if (-not $profile.IsXiaomi) {
+        Warn 'Команда применима только к прошивкам Xiaomi (HyperOS и MIUI).'
+        return
+    }
+    Head 'Автозапуск'
+    Say '  Xiaomi не даёт выдать автозапуск через adb: этим управляет приложение «Безопасность».'
+    Say '  Откройте список на телефоне и включите нужные приложения вручную.'
+    $out = Invoke-Adb -Arguments @('-s', $script:Serial, 'shell', 'am', 'start', '-n',
+        'com.miui.securitycenter/com.miui.permcenter.autostart.AutoStartManagementActivity') -AllowFail
+    if ($out -match 'Status: ok|Starting: Intent') {
+        Ok 'Экран автозапуска открыт на телефоне.'
+    } else {
+        Warn 'Не удалось открыть экран автозапуска.'
+        Say '  Путь вручную: Настройки -> Приложения -> Настройки приложений -> Автозапуск.'
+    }
+    Say ''
+    Say '  Чтобы уведомления приходили вовремя, для мессенджеров additionally:'
+    Say '   - Настройки -> Приложения -> приложение -> Батарея -> Без ограничений.'
+    Say '   - Настройки -> Уведомления -> Фильтр уведомлений: не ограничивать.'
+}
+
 function Enable-Search {
     Ensure-Device
+    $profile = Get-DeviceProfile
+    $feat = Get-FeatureSupport -Profile $profile
+    if (-not $feat.SearchDots) {
+        Warn 'Поиск по точкам есть только на ColorOS, OxygenOS и Realme UI.'
+        Say '  На этой прошивке включите поиск вручную: Настройки -> Рабочий стол -> Глобальный поиск.'
+        return
+    }
     Head 'Поиск по точкам'
     $old = (Invoke-Sh 'settings get global supportIndicatorEntryMenu').Trim()
+    $snap = $null
+    try { $snap = New-RestorePoint -Reason 'search' } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
     try {
-        if ($old -ne '1') {
-            Invoke-Sh 'settings put global supportIndicatorEntryMenu 1' | Out-Null
-            Invoke-Sh 'am force-stop com.android.launcher' -AllowFail | Out-Null
-        }
+        Set-ToolSetting -Namespace 'global' -Key 'supportIndicatorEntryMenu' -Value '1'
+        Invoke-Sh 'am force-stop com.android.launcher' -AllowFail | Out-Null
         Invoke-Sh 'input keyevent 3' | Out-Null
         Start-Sleep -Milliseconds 500
         $xml = Get-UiXml
@@ -267,26 +401,33 @@ function Enable-Search {
         Invoke-Sh 'input keyevent 3' | Out-Null
         if (-not $ok) { throw 'Нажатие на точки не открыло поиск.' }
         Ok 'Поиск открывается нажатием на точки.'
+        if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
     } catch {
-        if ($old -ne '1') {
-            if ($old -eq 'null' -or -not $old) { Invoke-Sh 'settings delete global supportIndicatorEntryMenu' -AllowFail | Out-Null }
-            else { Invoke-Sh ('settings put global supportIndicatorEntryMenu ' + $old) -AllowFail | Out-Null }
-        }
+        if ($old -eq 'null' -or -not $old) { Invoke-Sh 'settings delete global supportIndicatorEntryMenu' -AllowFail | Out-Null }
+        else { Invoke-Sh ('settings put global supportIndicatorEntryMenu ' + $old) -AllowFail | Out-Null }
         throw
     }
 }
 
 function Disable-PowerAssistant {
     Ensure-Device
+    $profile = Get-DeviceProfile
+    $feat = Get-FeatureSupport -Profile $profile
+    if (-not $feat.PowerButton) {
+        Warn 'Привязка кнопки питания к Breeno есть только на ColorOS, OxygenOS и Realme UI.'
+        Say '  На Xiaomi: Настройки -> Дополнительные настройки -> Кнопки -> Долгое нажатие кнопки питания.'
+        return
+    }
     Head 'Кнопка питания'
     $flag = (Invoke-Sh 'settings get secure speech_assist_power_wakeup').Trim()
     if ($flag -notin @('0', '1')) { throw 'Эта сборка не подтверждает привязку кнопки питания к Breeno.' }
     $feature = Get-OplusFeatureXml
     if ($feature -notmatch 'name="oplus\.software\.speech_assist_for_breeno"') { throw 'В feature-XML нет привязки Breeno к кнопке питания.' }
-    if ($flag -ne '0') { Invoke-Sh 'settings put secure speech_assist_power_wakeup 0' | Out-Null }
-    $now = (Invoke-Sh 'settings get secure speech_assist_power_wakeup').Trim()
-    if ($now -ne '0') { throw 'Выключение вызова Breeno не подтвердилось.' }
+    $snap = $null
+    try { $snap = New-RestorePoint -Reason 'power' } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
+    Set-ToolSetting -Namespace 'secure' -Key 'speech_assist_power_wakeup' -Value '0'
     Ok 'Долгое удержание кнопки питания больше не вызывает Breeno.'
+    if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
 }
 
 function Show-RootInfo {
@@ -379,9 +520,9 @@ function New-Report {
     $lines.Add('su: ' + (Invoke-Sh 'command -v su || echo none').Trim())
     $lines.Add('')
     $lines.Add('Последние записи журнала:')
-    if (Test-Path -LiteralPath $script:JournalFile) {
-        $tail = @(Get-Content -LiteralPath $script:JournalFile -Encoding UTF8 -Tail 40)
-        foreach ($l in $tail) { $lines.Add($l) }
+    $entries = @(Get-JournalEntries)
+    if ($entries.Count -gt 0) {
+        foreach ($j in ($entries | Select-Object -Last 40)) { $lines.Add(($j | ConvertTo-Json -Compress)) }
     } else { $lines.Add('  журнал пуст') }
     $lines | Set-Content -LiteralPath $file -Encoding UTF8
     Ok ('Отчёт сохранён: ' + $file)

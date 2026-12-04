@@ -69,6 +69,10 @@ function Add-Log ($line) {
 $Noise  = '(?i)case|glass|skin|wallpaper|theme|charger|cable|battery|holder|film|protector|magsafe|jailbreak|exploit|cve-|kernelsu|sukisu|finasu|bakasu|magisk|droidspaces'
 $Romish = '(?i)\brom\b|lineage|crdroid|evolution|rising|derp|nameless|aosp|gsi|recovery|twrp|orangefox|ofox|device.?tree|vendor|kernel'
 
+$script:SourcesOk = 0
+$script:SourcesFailed = 0
+$script:PageHashes = @{}
+
 function Get-GitHubItems {
     $out = @()
     $queries = @('PYB110', 'oneplus+16+rom', 'oneplus16+kernel')
@@ -76,8 +80,10 @@ function Get-GitHubItems {
         $url = "https://api.github.com/search/repositories?q=$q&sort=updated&order=desc&per_page=40"
         try {
             $r = Invoke-RestMethod -Uri $url -Headers @{ 'User-Agent' = 'op16-toolkit'; 'Accept' = 'application/vnd.github+json' } -TimeoutSec 30
+            $script:SourcesOk++
         } catch {
             Info ("GitHub недоступен: " + $_.Exception.Message)
+            $script:SourcesFailed++
             continue
         }
         foreach ($item in $r.items) {
@@ -101,14 +107,24 @@ function Get-PageHit {
     param([string]$Name, [string]$Url)
     try {
         $r = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 30 -Headers @{ 'User-Agent' = 'Mozilla/5.0' }
+        $script:SourcesOk++
     } catch {
         Info ("$Name недоступен: " + $_.Exception.Message)
+        $script:SourcesFailed++
         return @()
     }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes([string]$r.Content))
+    } finally {
+        $sha.Dispose()
+    }
+    $hash = ([BitConverter]::ToString($bytes)).Replace('-', '').ToLowerInvariant().Substring(0, 12)
+    $script:PageHashes["page:$Name"] = $hash
     if ($r.Content -match '(?i)pyb110|oneplus\s*16') {
         return @([pscustomobject]@{
             id    = "page:$Name"
-            title = "${Name}: появился OnePlus 16 (PYB110)"
+            title = "${Name}: страница устройств упоминает OnePlus 16"
             desc  = 'Страница поддерживаемых устройств содержит OnePlus 16'
             url   = $Url
         })
@@ -158,12 +174,21 @@ if ($Unregister) {
 
 $state = Get-State
 $items = Get-AllItems
+
+if ($script:SourcesOk -eq 0) {
+    Say 'Не удалось проверить ни один источник. Состояние не менялось.'
+    return
+}
+
 $new = @()
 foreach ($i in $items) {
     if (-not $state.PSObject.Properties[$i.id]) {
         $new += $i
         $state | Add-Member -NotePropertyName $i.id -NotePropertyValue (Get-Date -Format 'yyyy-MM-dd') -Force
     }
+}
+foreach ($kv in $script:PageHashes.GetEnumerator()) {
+    $state | Add-Member -NotePropertyName ($kv.Key + ':hash') -NotePropertyValue $kv.Value -Force
 }
 
 if (-not $new) {
@@ -179,5 +204,8 @@ if (-not $new) {
     $titles = @($new | ForEach-Object { $_.title })
     $body = if ($titles.Count -eq 1) { $titles[0] } else { "$($titles.Count) новых: " + (($titles | Select-Object -First 3) -join '; ') }
     [void](Show-Toast 'OnePlus 16: прошивки' $body)
+}
+if ($script:SourcesFailed -gt 0) {
+    Say ("Часть источников недоступна: " + $script:SourcesFailed + ". Проверьте интернет.")
 }
 Save-State $state

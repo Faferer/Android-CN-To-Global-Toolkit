@@ -1,0 +1,59 @@
+﻿package,tier,recommend,family,region,note
+com.miui.analytics,1,1,xiaomi,,Аналитика Xiaomi
+com.miui.bugreport,1,1,xiaomi,,Отправка отчётов об ошибках
+com.miui.miservice,1,1,xiaomi,,Службы и обратная связь Xiaomi
+com.miui.android.fashiongallery,1,1,xiaomi,,Карусель обоев на экране блокировки
+com.mi.globalminusscreen,1,1,xiaomi,,App Vault — панель слева от рабочего стола
+com.miui.videoplayer,1,1,xiaomi,,Mi Видео
+com.miui.player,1,1,xiaomi,,Mi Музыка
+com.miui.yellowpage,1,1,xiaomi,,Жёлтые страницы — определитель номера
+com.xiaomi.mtb,1,1,xiaomi,,Отладочные инструменты базовой полосы
+com.miui.vsimcore,1,1,xiaomi,,Виртуальная SIM
+com.miui.touchassistant,1,1,xiaomi,,Плавающая кнопка
+com.miui.audiomonitor,2,0,xiaomi,,Запись голосовых вызовов — отключайте, только если не нужна
+com.miui.extraphoto,2,0,xiaomi,,Дополнительные эффекты камеры — назначение на разных сборках отличается
+com.miui.phrase,1,1,xiaomi,,Быстрые фразы
+com.miui.cit,1,1,xiaomi,,Инженерное меню
+com.miui.hybrid,1,1,xiaomi,cn,Быстрые приложения (Quick Apps)
+com.miui.hybrid.accessory,1,1,xiaomi,cn,Аксессуар быстрых приложений
+com.miui.systemAdSolution,1,1,xiaomi,cn,Системная реклама
+com.mobiletools.systemhelper,1,1,xiaomi,cn,Скрытый клиент управления устройством
+com.xiaomi.registration,1,1,xiaomi,cn,Авторегистрация у оператора
+com.miui.msa.global,2,0,xiaomi,,MSA — главный рекламный сервис: сначала отзовите в настройках
+com.miui.daemon,2,0,xiaomi,,MiuiDaemon — сбор данных об использовании
+com.xiaomi.mipicks,2,0,xiaomi,,GetApps — через него обновляются системные приложения
+com.xiaomi.market,2,0,xiaomi,cn,Магазин приложений Xiaomi — нужен для установки Play
+com.mi.globalbrowser,2,0,xiaomi,,Браузер Mi
+com.miui.weather2,2,0,xiaomi,,Погода — пропадут виджеты и погода на экране блокировки
+com.miui.gallery,2,0,xiaomi,,Галерея — ломается предпросмотр скриншотов
+com.miui.cleaner,2,0,xiaomi,,Очистка — перестаёт работать плитка в «Безопасности»
+com.xiaomi.joyose,2,0,xiaomi,,Joyose — игровые и тепловые профили
+com.mi.android.globalFileexplorer,2,0,xiaomi,,Проводник — без него нельзя ставить свои мелодии и темы
+com.miui.cloudservice,2,0,xiaomi,,Облако Xiaomi — синхронизация фото и контактов
+com.miui.cloudbackup,2,0,xiaomi,,Резервная копия в облако Xiaomi
+com.miui.calculator,2,0,xiaomi,,Калькулятор
+com.miui.notes,2,0,xiaomi,,Заметки
+com.miui.compass,2,0,xiaomi,,Компас
+com.xiaomi.calendar,2,0,xiaomi,,Календарь
+com.xiaomi.scanner,2,0,xiaomi,,Сканер документов и QR
+com.miui.screenrecorder,2,0,xiaomi,,Запись экрана
+com.miui.screenshot,2,0,xiaomi,,Скриншоты
+com.miui.mediaeditor,2,0,xiaomi,,Редактор фото и видео
+com.miui.aod,2,0,xiaomi,,Always On Display
+com.miui.misound,2,0,xiaomi,,Звуковые эффекты MIUI
+com.miui.qr,2,0,xiaomi,,Сканер QR-кодов
+com.xiaomi.smarthome,2,0,xiaomi,,Mi Home — умный дом
+com.mi.healthglobal,2,0,xiaomi,,Mi Fitness — часы и браслеты
+com.xiaomi.aiservice,2,0,xiaomi,,ИИ-сервис Xiaomi
+com.xiaomi.aiasst.vision,2,0,xiaomi,,Визуальный ИИ-ассистент
+com.xiaomi.continuity.sdkapp,2,0,xiaomi,,Продолжение работы на ПК
+com.xiaomi.mi_connect.service,2,0,xiaomi,,Связь с устройствами Xiaomi
+com.xiaomi.entitlement.o2,2,0,xiaomi,,Права оператора связи
+com.xiaomi.ugd,2,0,xiaomi,,Обновление драйвера GPU
+com.xiaomi.simactivate.service,2,0,xiaomi,,Активация SIM — может отправлять SMS за границу
+com.xiaomi.trustservice,2,0,xiaomi,,MiTrustService — проверьте отпечаток и разблокировку по лицу
+com.miui.euicc,2,0,xiaomi,,eSIM
+com.miui.cotaservice,2,0,xiaomi,,Обновление настроек оператора
+com.miui.backup,2,0,xiaomi,,Резервное копирование
+com.miui.mishare.connectivity,2,0,xiaomi,,Mi Share — передача файлов
+com.xiaomi.mirror,2,0,xiaomi,,MIUI+ — связь с ПК и буфер обмена

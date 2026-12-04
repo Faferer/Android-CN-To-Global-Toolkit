@@ -13,10 +13,15 @@ function Get-UiXml {
     param([string[]]$Packages)
     $tmp = '/data/local/tmp/op16-' + [guid]::NewGuid().ToString('N') + '.xml'
     try {
-        Invoke-Sh ("uiautomator dump " + $tmp) -AllowFail | Out-Null
+        $dump = Invoke-Sh ("uiautomator dump " + $tmp) -AllowFail
+        if ($dump -match 'null root node|ERROR') {
+            throw 'телефон не отдал разметку экрана (uiautomator)'
+        }
         $text = Invoke-Sh ("cat " + $tmp) -AllowFail
-        if (-not $text) { throw 'Не удалось прочитать интерфейс (uiautomator).' }
-        try { [xml]$xml = $text } catch { throw 'UI-дамп не является корректным XML.' }
+        if (-not $text -or $text -notmatch '<hierarchy') {
+            throw 'не удалось прочитать интерфейс (uiautomator)'
+        }
+        try { [xml]$xml = $text } catch { throw 'UI-дамп не является корректным XML' }
     } finally {
         Invoke-Sh ("rm -f " + $tmp) -AllowFail | Out-Null
     }
@@ -28,6 +33,16 @@ function Get-UiXml {
         if (-not $found) { throw 'Телефон сменил экран. Разблокируйте его и повторите.' }
     }
     return $xml
+}
+
+function Grant-NotificationPermission {
+    param([string]$Package)
+    Invoke-Sh ('pm grant ' + $Package + ' android.permission.POST_NOTIFICATIONS') -AllowFail | Out-Null
+}
+
+function Revoke-NotificationPermission {
+    param([string]$Package)
+    Invoke-Sh ('pm revoke ' + $Package + ' android.permission.POST_NOTIFICATIONS') -AllowFail | Out-Null
 }
 
 function Get-NodeText {
@@ -155,75 +170,117 @@ function Set-NotificationScreen {
         [string]$Channel,
         [switch]$Mute
     )
-    Open-NotificationScreen -Package $Package -Channel $Channel
-    for ($attempt = 0; $attempt -lt 10; $attempt++) {
-        $xml = Get-UiXml -Packages @('com.oplus.notificationmanager', 'com.coloros.notificationmanager', 'com.android.settings')
-        $state = Get-ScreenState -Xml $xml
-        $desired = if ($Mute) {
-            [ordered]@{ allow = $false }
-        } else {
-            [ordered]@{ allow = $true; silent = $false; sound = $true; vibrate = $true; banner = $true; lock = $true }
-        }
-        $changed = $false
-        foreach ($key in $desired.Keys) {
-            if (-not $state.ContainsKey($key)) {
-                if ($key -eq 'allow') { throw 'На экране нет переключателя «Разрешить уведомления».' }
-                continue
+    try {
+        Open-NotificationScreen -Package $Package -Channel $Channel
+        for ($attempt = 0; $attempt -lt 10; $attempt++) {
+            $xml = Get-UiXml -Packages @('com.oplus.notificationmanager', 'com.coloros.notificationmanager', 'com.miui.securitycenter', 'com.android.settings')
+            $state = Get-ScreenState -Xml $xml
+            $desired = if ($Mute) {
+                [ordered]@{ allow = $false }
+            } else {
+                [ordered]@{ allow = $true; silent = $false; sound = $true; vibrate = $true; banner = $true; lock = $true }
             }
-            if ($state[$key].Value -eq $desired[$key]) { continue }
-            $node = $state[$key].Node
-            if ($key -eq 'sound' -and ([string]$node.GetAttribute('resource-id')) -eq 'android:id/title') {
+            $changed = $false
+            foreach ($key in $desired.Keys) {
+                if (-not $state.ContainsKey($key)) {
+                    if ($key -eq 'allow') { throw 'На экране нет переключателя «Разрешить уведомления».' }
+                    continue
+                }
+                if ($state[$key].Value -eq $desired[$key]) { continue }
+                $node = $state[$key].Node
+                if ($key -eq 'sound' -and ([string]$node.GetAttribute('resource-id')) -eq 'android:id/title') {
+                    Tap-UiNode -Node $node
+                    $sys = Find-UiNode -Xml (Get-UiXml -Packages @('com.android.settings')) -Labels @('Как в системе', 'System default', '跟随系统')
+                    if ($sys) {
+                        Tap-UiNode -Node $sys
+                        $changed = $true
+                        break
+                    }
+                    Invoke-Sh 'input keyevent 4' -AllowFail | Out-Null
+                    Start-Sleep -Milliseconds 250
+                    continue
+                }
                 Tap-UiNode -Node $node
-                $sys = Find-UiNode -Xml (Get-UiXml -Packages @('com.android.settings')) -Labels @('Как в системе', 'System default', '跟随系统')
-                if ($sys) { Tap-UiNode -Node $sys }
                 $changed = $true
                 break
             }
-            Tap-UiNode -Node $node
-            $changed = $true
-            break
+            if (-not $changed) { return }
+            Start-Sleep -Milliseconds 250
         }
-        if (-not $changed) { return }
-        Start-Sleep -Milliseconds 250
+        throw 'Телефон не сохранил настройку уведомлений.'
+    } finally {
+        Invoke-Sh 'input keyevent 3' -AllowFail | Out-Null
     }
-    throw 'ColorOS не сохранила настройку уведомлений.'
 }
 
 function Enable-AppNotifications {
-    param([string]$Package)
+    param(
+        [string]$Package,
+        $Channels = $null
+    )
+    if (-not (Test-PackageName $Package)) { throw 'Недопустимое имя пакета.' }
     Write-Ui ('Уведомления: ' + $Package) 'info'
-    Set-NotificationScreen -Package $Package
+    $before = $(if ((Get-NotificationPermissions)[$Package] -eq $true) { 'true' } else { 'false' })
+    $uiOk = $true
+    $uiErr = ''
+    try { Set-NotificationScreen -Package $Package } catch { $uiOk = $false; $uiErr = $_.Exception.Message }
     $perm = Get-NotificationPermissions
-    if ($perm[$Package] -ne $true) { throw 'Android не подтвердил разрешение уведомлений.' }
-
-    $channels = (Get-NotificationChannels)[$Package]
-    if ($channels -and $channels.Count -gt 0) {
-        $i = 0
-        foreach ($id in @($channels.Keys)) {
-            $i++
-            Write-Ui ("  канал $i из $($channels.Count): $id") 'info'
-            Set-NotificationScreen -Package $Package -Channel $id
-        }
-        $after = (Get-NotificationChannels)[$Package]
-        $bad = @()
-        foreach ($id in @($channels.Keys)) {
-            if (-not $after[$id]) { $bad += $id }
-        }
-        if ($bad.Count -gt 0) { throw ('Не подтверждены каналы: ' + ($bad -join ', ')) }
-    } else {
-        Write-Ui '  каналов пока нет — запустите приложение и повторите.' 'warn'
+    if ($perm[$Package] -ne $true) {
+        Grant-NotificationPermission -Package $Package
+        $perm = Get-NotificationPermissions
+        if ($perm[$Package] -ne $true) { throw 'Android не подтвердил разрешение уведомлений.' }
     }
-    Invoke-Sh 'input keyevent 3' | Out-Null
+
+    if (-not $uiOk) {
+        Warn ('  экран уведомлений не читается: ' + $uiErr)
+        Warn '  разрешение выдано, но каналы настройте вручную: Настройки -> Приложения -> приложение -> Уведомления.'
+    } else {
+        if ($null -eq $Channels) { $Channels = Get-NotificationChannels }
+        if ($null -eq $Channels) { throw 'Не удалось прочитать каналы уведомлений (dumpsys notification).' }
+        $channels = $Channels[$Package]
+        if ($channels -and $channels.Count -gt 0) {
+            $i = 0
+            foreach ($id in @($channels.Keys)) {
+                $i++
+                Write-Ui ("  канал $i из $($channels.Count): $id") 'info'
+                Set-NotificationScreen -Package $Package -Channel $id
+            }
+            $after = Get-NotificationChannels
+            if ($null -eq $after) { throw 'Не удалось перечитать каналы уведомлений.' }
+            $bad = @()
+            foreach ($id in @($channels.Keys)) {
+                if (-not $after[$Package] -or -not $after[$Package][$id]) { $bad += $id }
+            }
+            if ($bad.Count -gt 0) {
+                Warn ('  каналы не подтверждены (приложение само ограничивает их важность): ' + ($bad -join ', '))
+            }
+        } else {
+            Write-Ui '  каналов пока нет — запустите приложение и повторите.' 'warn'
+        }
+    }
+    Write-Journal 'notify' $Package 'Notify' 'ok' '' 'allow' $before 'true'
     Ok ('Уведомления включены: ' + $Package)
 }
 
 function Mute-AppNotifications {
     param([string]$Package)
+    if (-not (Test-PackageName $Package)) { throw 'Недопустимое имя пакета.' }
     Write-Ui ('Выключаю уведомления: ' + $Package) 'info'
-    Set-NotificationScreen -Package $Package -Mute
+    $before = $(if ((Get-NotificationPermissions)[$Package] -eq $true) { 'true' } else { 'false' })
+    $uiOk = $true
+    $uiErr = ''
+    try { Set-NotificationScreen -Package $Package -Mute } catch { $uiOk = $false; $uiErr = $_.Exception.Message }
     $perm = Get-NotificationPermissions
-    if ($perm[$Package] -ne $false) { throw 'Android не подтвердил запрет уведомлений.' }
-    Invoke-Sh 'input keyevent 3' | Out-Null
+    if ($perm[$Package] -ne $false) {
+        Revoke-NotificationPermission -Package $Package
+        $perm = Get-NotificationPermissions
+        if ($perm[$Package] -ne $false) { throw 'Android не подтвердил запрет уведомлений.' }
+    }
+    if (-not $uiOk) {
+        Warn ('  экран уведомлений не читается: ' + $uiErr)
+        Warn '  разрешение отозвано, каналы при необходимости выключите вручную.'
+    }
+    Write-Journal 'notify' $Package 'Notify' 'ok' '' 'allow' $before 'false'
     Ok ('Уведомления выключены: ' + $Package)
 }
 

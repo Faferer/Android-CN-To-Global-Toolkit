@@ -4,3 +4,4 @@ reports/
 dist/
 *.zip
 tests/fake-adb/state.json
+tests/.tmp/

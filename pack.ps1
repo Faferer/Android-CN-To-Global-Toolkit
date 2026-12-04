@@ -28,9 +28,9 @@ New-Item -ItemType Directory -Path $Stage -Force | Out-Null
 
 $items = @(
     'Start.cmd', 'op16.cmd', 'op16.ps1', 'romwatch.ps1', 'pack.ps1',
-    'packages.csv', 'names.json', 'README.md', 'LICENSE', 'VERSION'
+    'packages.csv', 'packages-xiaomi.csv', 'names.json', 'README.md', 'LICENSE', 'VERSION'
 )
-$dirs = @('lib', 'docs', 'tools', 'apks')
+$dirs = @('lib', 'docs', 'tools', 'apks', 'profiles')
 
 foreach ($f in $items) {
     $src = Join-Path $Root $f
@@ -44,14 +44,35 @@ foreach ($d in $dirs) {
     if (-not (Test-Path -LiteralPath $src)) { throw ('Нет папки ' + $d) }
     $dst = Join-Path $Stage $d
     New-Item -ItemType Directory -Path $dst -Force | Out-Null
-    Get-ChildItem -LiteralPath $src -File | ForEach-Object {
-        Copy-Item -LiteralPath $_.FullName -Destination $dst -Force
+    Get-ChildItem -LiteralPath $src -Recurse -File | ForEach-Object {
+        $rel = $_.FullName.Substring($src.Length).TrimStart('\')
+        $target = Join-Path $dst $rel
+        $targetDir = Split-Path $target -Parent
+        if (-not (Test-Path -LiteralPath $targetDir)) { New-Item -ItemType Directory -Path $targetDir -Force | Out-Null }
+        Copy-Item -LiteralPath $_.FullName -Destination $target -Force
     }
     Ok ($d + '\')
 }
 
+# Все модули, которые подключает точка входа, должны быть в сборке.
+$entry = Get-Content -LiteralPath (Join-Path $Stage 'op16.ps1') -Raw -Encoding UTF8
+foreach ($m in [regex]::Matches($entry, "lib\\([A-Za-z0-9_\-]+\.ps1)")) {
+    $p = Join-Path $Stage ('lib\' + $m.Groups[1].Value)
+    if (-not (Test-Path -LiteralPath $p)) { throw ('В сборке нет модуля ' + $m.Groups[1].Value) }
+}
+Ok 'модули на месте'
+
+# Тесты перед упаковкой.
+$tests = Join-Path $Root 'tests\run-tests.ps1'
+if (Test-Path -LiteralPath $tests) {
+    Say 'Прогоняю тесты…'
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $tests | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Тесты не прошли, упаковка отменена.' }
+    Ok 'тесты пройдены'
+}
+
 # Проверка: в архив не должны попасть журналы и снимки.
-foreach ($bad in @('logs', 'data', 'reports', 'dist', 'tests')) {
+foreach ($bad in @('logs', 'data', 'reports', 'dist', 'tests', '.git')) {
     if (Test-Path -LiteralPath (Join-Path $Stage $bad)) { throw ('В сборку попала папка ' + $bad) }
 }
 

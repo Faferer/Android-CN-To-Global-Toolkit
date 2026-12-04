@@ -4,9 +4,9 @@
 $ErrorActionPreference = 'Stop'
 
 function Initialize-Paths {
-    $script:LogsDir    = Join-Path $script:Root 'logs'
-    $script:DataDir    = Join-Path $script:Root 'data'
-    $script:ReportsDir = Join-Path $script:Root 'reports'
+    $script:LogsDir    = $(if ($env:OP16_LOGS_DIR) { $env:OP16_LOGS_DIR } else { Join-Path $script:Root 'logs' })
+    $script:DataDir    = $(if ($env:OP16_DATA_DIR) { $env:OP16_DATA_DIR } else { Join-Path $script:Root 'data' })
+    $script:ReportsDir = $(if ($env:OP16_REPORTS_DIR) { $env:OP16_REPORTS_DIR } else { Join-Path $script:Root 'reports' })
     $script:ApkDir     = Join-Path $script:Root 'apks'
     $script:ToolsDir   = Join-Path $script:Root 'tools'
     foreach ($d in @($script:LogsDir, $script:DataDir, $script:ReportsDir, $script:ApkDir)) {
@@ -122,7 +122,7 @@ function Invoke-Adb {
     $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
     if ($script:AdbPath -match '\.(cmd|bat)$') {
         $psi.FileName = $env:ComSpec
-        $psi.Arguments = '/d /s /c ""' + $script:AdbPath + '" ' + $argString + '"'
+        $psi.Arguments = '/d /s /c ""' + ($script:AdbPath -replace '"', '') + '" ' + $argString + '"'
     } else {
         $psi.FileName = $script:AdbPath
         $psi.Arguments = $argString
@@ -134,16 +134,18 @@ function Invoke-Adb {
     $errTask = $p.StandardError.ReadToEndAsync()
     if (-not $p.WaitForExit($Timeout * 1000)) {
         try { $p.Kill() } catch { }
+        try { $p.Dispose() } catch { }
         throw ("adb не ответил за $Timeout с: " + ($Arguments -join ' '))
     }
     $out = $outTask.Result
     $err = $errTask.Result
     $code = $p.ExitCode
     $p.Dispose()
-    if ($code -ne 0 -and -not $AllowFail) {
+    if ($code -ne 0) {
         $msg = @($err.Trim(), $out.Trim()) | Where-Object { $_ }
         if (-not $msg) { $msg = @("код $code") }
-        throw ('adb: ' + ($msg -join ' '))
+        if (-not $AllowFail) { throw ('adb: ' + ($msg -join ' ')) }
+        if (-not $out.Trim() -and $err.Trim()) { return $err.TrimEnd("`r", "`n") }
     }
     return $out.TrimEnd("`r", "`n")
 }
@@ -235,7 +237,7 @@ function Get-PackageSet {
         if ($t -match '^package:(.+)$') {
             $p = $Matches[1]
             if ($p -match '^(.+?)=([^=]+)$') { $p = $Matches[2] }
-            $set[$p] = $true
+            if (Test-PackageName $p) { $set[$p] = $true }
         }
     }
     return $set
@@ -246,7 +248,9 @@ function Get-PackagePaths {
     $map = @{}
     foreach ($line in ($out -split "`r?`n")) {
         $t = $line.Trim()
-        if ($t -match '^package:(.+?)=([^=]+)$') { $map[$Matches[2]] = $Matches[1] }
+        if ($t -match '^package:(.+?)=([^=]+)$') {
+            if (Test-PackageName $Matches[2]) { $map[$Matches[2]] = $Matches[1] }
+        }
     }
     return $map
 }
@@ -285,7 +289,8 @@ function Get-NotificationPermissions {
 }
 
 function Get-NotificationChannels {
-    $text = Invoke-Sh 'dumpsys notification'
+    $text = Invoke-Sh 'dumpsys notification' -AllowFail
+    if (-not $text) { return $null }
     $result = @{}
     $pkg = $null
     foreach ($line in ($text -split "`r?`n")) {
@@ -296,7 +301,9 @@ function Get-NotificationChannels {
         }
         if ($pkg -and $line -notmatch 'mDeleted=true' -and $line -match "NotificationChannel\{mId='(.*?)', mName=") {
             $id = $Matches[1]
-            $working = ($line -match 'mImportance=[45]\b' -and $line -match 'mVibrationEnabled=true' -and $line -match 'mSound=(?!null)[^,]+')
+            $importance = 0
+            if ($line -match 'mImportance=(\d+)') { $importance = [int]$Matches[1] }
+            $working = ($importance -ge 3)
             if (-not $result.ContainsKey($pkg)) { $result[$pkg] = @{} }
             $result[$pkg][$id] = $working
         }
@@ -318,24 +325,28 @@ function Get-AppNames {
                 foreach ($p in $json.PSObject.Properties) { $script:Names[$p.Name] = [string]$p.Value }
             } catch { }
         }
+        try {
+            foreach ($kv in (Get-CommunityMap -Kind 'names').GetEnumerator()) { $script:Names[$kv.Key] = $kv.Value }
+        } catch { }
     }
     $names = @{}
     foreach ($kv in $script:Names.GetEnumerator()) { $names[$kv.Key] = $kv.Value }
     if (-not $Props) { $Props = Get-PropMap }
-    $unknown = @($Packages | Where-Object { $_ -and -not $names.ContainsKey($_) } | Sort-Object -Unique)
-    if ($unknown.Count -eq 0) { return $names }
-
-    $revision = Get-ShortHash (($Props['ro.build.fingerprint'] + '|' + $Props['ro.build.display.id'] + '|' + (($unknown) -join ',')))
+    $revision = Get-ShortHash ($Props['ro.build.fingerprint'] + '|' + $Props['ro.build.display.id'])
     $cacheFile = Join-Path $script:DataDir ('labels-' + $script:DeviceHash + '.json')
     if (Test-Path -LiteralPath $cacheFile) {
         try {
             $saved = Get-Content -LiteralPath $cacheFile -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($saved.revision -eq $revision -and $saved.names) {
-                foreach ($p in $saved.names.PSObject.Properties) { $names[$p.Name] = [string]$p.Value }
-                return $names
+            if ($saved.names) {
+                foreach ($p in $saved.names.PSObject.Properties) {
+                    if (-not $names.ContainsKey($p.Name)) { $names[$p.Name] = [string]$p.Value }
+                }
             }
         } catch { }
     }
+
+    $unknown = @($Packages | Where-Object { $_ -and (Test-PackageName $_) -and -not $names.ContainsKey($_) } | Sort-Object -Unique)
+    if ($unknown.Count -eq 0) { return $names }
 
     for ($start = 0; $start -lt $unknown.Count; $start += 20) {
         $batch = @($unknown[$start..([Math]::Min($start + 19, $unknown.Count - 1))])
@@ -359,7 +370,7 @@ function Get-AppNames {
     }
     try {
         $save = [ordered]@{ revision = $revision; names = @{} }
-        foreach ($p in $unknown) { if ($names.ContainsKey($p)) { $save.names[$p] = $names[$p] } }
+        foreach ($p in $Packages) { if ($p -and $names.ContainsKey($p)) { $save.names[$p] = $names[$p] } }
         ($save | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $cacheFile -Encoding UTF8
     } catch { }
     return $names
@@ -402,7 +413,10 @@ function Write-Journal {
         [string]$Package,
         [string]$Action,
         [string]$Result,
-        [string]$ErrorText
+        [string]$ErrorText,
+        [string]$Key,
+        [string]$Before,
+        [string]$After
     )
     if (-not $script:JournalFile) { Initialize-Paths }
     $obj = [ordered]@{
@@ -414,6 +428,9 @@ function Write-Journal {
         result  = $Result
         error   = $ErrorText
     }
+    if ($Key)    { $obj['key'] = $Key }
+    if ($Before -ne $null -and $Before -ne '') { $obj['before'] = $Before }
+    if ($After -ne $null -and $After -ne '')   { $obj['after'] = $After }
     $line = ($obj | ConvertTo-Json -Compress)
     try {
         [IO.File]::AppendAllText($script:JournalFile, $line + "`r`n", (New-Object Text.UTF8Encoding($false)))
@@ -433,12 +450,43 @@ function Enter-DeviceLock {
 function Format-Action {
     param([string]$Action)
     switch ($Action) {
-        'Remove'  { 'Убрать' }
-        'Disable' { 'Отключить' }
-        'Restore' { 'Вернуть' }
-        'Notify'  { 'Включить' }
-        'Mute'    { 'Выключить' }
-        'Battery' { 'Без ограничений' }
-        default   { $Action }
+        'Remove'     { 'Убрать' }
+        'Disable'    { 'Отключить' }
+        'Restore'    { 'Вернуть' }
+        'Notify'     { 'Уведомления' }
+        'Mute'       { 'Выключить' }
+        'Battery'    { 'Без ограничений' }
+        'Setting'    { 'Настройка' }
+        'AppOps'     { 'AppOps' }
+        'DeviceIdle' { 'Белый список' }
+        default      { $Action }
     }
+}
+
+function Test-PackageName {
+    param([string]$Name)
+    if (-not $Name) { return $false }
+    return ($Name -match '^[A-Za-z0-9_.]+$')
+}
+
+function Format-AdbError {
+    param([string]$Text)
+    $t = [string]$Text
+    if (-not $t) { return $t }
+    if ($t -match 'only root can delete system app') {
+        return 'Android 17 запрещает удалять системные приложения без root. Пакет можно только отключить.'
+    }
+    if ($t -match 'Cannot disable system packages') {
+        return 'Прошивка запрещает отключать системные приложения. Без root пакет не убрать: помогает Canta + Shizuku на самом телефоне.'
+    }
+    if ($t -match 'DELETE_FAILED_INTERNAL_ERROR') {
+        return 'Прошивка защищает этот пакет от удаления.'
+    }
+    if ($t -match 'INJECT_EVENTS') {
+        return 'Телефон отклоняет нажатия. На Xiaomi включите «Отладка по USB (настройки безопасности)» в параметрах разработчика.'
+    }
+    if ($t -match 'INSTALL_FAILED_USER_RESTRICTED') {
+        return 'Установка отклонена: включите «Установка через USB» в параметрах разработчика и подтвердите установку на экране.'
+    }
+    return $t
 }

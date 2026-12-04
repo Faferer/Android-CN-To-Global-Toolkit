@@ -1,4 +1,4 @@
-﻿# device.ps1 - определение модели, прошивки и уровня поддержки.
+﻿# device.ps1 - определение модели, прошивки, региона и уровня поддержки.
 # Работает на любом Android: уровень зависит от семейства и прошивки.
 
 $script:TestedModels = @{
@@ -15,6 +15,61 @@ $script:DeviceQuirks = @(
     }
 )
 
+$script:OplusHardBlock = @{
+    'com.android.launcher'   = 'Рабочий стол'
+    'com.coloros.launcher'   = 'Рабочий стол ColorOS'
+    'com.oplus.launcher'     = 'Рабочий стол OPlus'
+    'com.heytap.launcher'    = 'Рабочий стол HeyTap'
+    'com.coloros.safecenter' = 'Центр безопасности ColorOS'
+}
+
+# Пакеты Xiaomi, которые нельзя трогать ни при каких условиях.
+$script:XiaomiHardBlock = @{
+    'com.miui.securitycenter'         = 'Центр безопасности: без него нет управления приложениями и батареей'
+    'com.miui.securitycore'            = 'Ядро безопасности: второе пространство и клоны приложений'
+    'com.miui.securityadd'             = 'Дополнение безопасности: известны бутлупы'
+    'com.lbe.security.miui'            = 'Менеджер разрешений: приложения падают при запросе прав'
+    'com.miui.home'                    = 'Рабочий стол: жесты и недавние приложения ломаются'
+    'com.miui.powerkeeper'             = 'Управление батареей: без него ломается фоновая работа'
+    'com.xiaomi.powerchecker'          = 'Нужен для работы PowerKeeper'
+    'com.xiaomi.xmsf'                  = 'Xiaomi Service Framework: ломается половина системных приложений'
+    'com.xiaomi.xmsfkeeper'            = 'Хранитель сервисного фреймворка'
+    'com.xiaomi.account'               = 'Аккаунт Xiaomi: риск потерять доступ к телефону'
+    'com.xiaomi.finddevice'            = 'Поиск устройства: ломает сброс и вход в аккаунт'
+    'com.miui.micloudsync'             = 'Ядро синхронизации облака Xiaomi'
+    'com.miui.guardprovider'           = 'Проверка устанавливаемых приложений: установка APK ломается'
+    'com.miui.global.packageinstaller' = 'Установщик пакетов: без него не ставятся приложения'
+    'com.miui.core'                    = 'Общий код MIUI: ломает поиск в настройках'
+    'com.miui.core.internal.services'  = 'Службы ядра MIUI'
+    'com.miui.system'                  = 'Системный пакет MIUI'
+    'com.miui.rom'                     = 'Пакет прошивки MIUI'
+    'com.miui.notification'            = 'Системные уведомления MIUI'
+    'com.miui.accessibility'           = 'Специальные возможности MIUI'
+    'com.miui.autoui.ext'              = 'Расширение системного интерфейса'
+    'com.miui.miwallpaper'             = 'Служба обоев: без неё чёрный экран и долгая загрузка'
+    'com.android.updater'              = 'Обновление системы: известны бутлупы даже при заморозке'
+    'com.xiaomi.discover'              = 'Обновление системных приложений'
+    'com.android.thememanager'         = 'Темы: ломает выбор обоев и мелодий'
+    'com.google.android.setupwizard'   = 'Мастер настройки: риск бутлупа после сброса'
+    'com.android.provision'            = 'Мастер настройки'
+    'com.google.android.partnersetup'  = 'Мастер настройки'
+    'com.xiaomi.phone'                 = 'Телефония Xiaomi'
+    'com.xiaomi.incallui'              = 'Экран вызова'
+    'com.xiaomi.bluetooth'             = 'Bluetooth Xiaomi'
+}
+
+$script:XiaomiHardBlockPatterns = @(
+    '\.overlay$',
+    '^com\.miui\.systemui',
+    '^com\.miui\.settings\.rro',
+    '^com\.miui\.permissioncontroller',
+    '^com\.miui\.safetycenter',
+    '^com\.miui\.phone\.carriers',
+    '^com\.miui\.miwallpaper',
+    '^com\.xiaomi\.phone',
+    '^com\.xiaomi\.bluetooth'
+)
+
 function Get-DeviceProfile {
     param($Props)
     if (-not $Props) { $Props = Get-PropMap }
@@ -27,9 +82,14 @@ function Get-DeviceProfile {
     $fingerprint = [string]$Props['ro.build.fingerprint']
     $incremental = [string]$Props['ro.build.version.incremental']
 
-    $rom = [string]$Props['ro.build.version.oplusrom']
-    if (-not $rom) { $rom = [string]$Props['ro.build.version.opporom'] }
-    if (-not $rom) { $rom = [string]$Props['ro.build.version.realmeui'] }
+    $oplusRom = [string]$Props['ro.build.version.oplusrom']
+    if (-not $oplusRom) { $oplusRom = [string]$Props['ro.build.version.opporom'] }
+    if (-not $oplusRom) { $oplusRom = [string]$Props['ro.build.version.realmeui'] }
+
+    $miOsName = [string]$Props['ro.mi.os.version.name']
+    $miOsCode = [string]$Props['ro.mi.os.version.code']
+    $miuiName = [string]$Props['ro.miui.ui.version.name']
+    $miRegion = [string]$Props['ro.miui.build.region']
 
     $brandText = (@(
         [string]$Props['ro.product.brand'],
@@ -42,24 +102,41 @@ function Get-DeviceProfile {
     if ($brandText -match '(?i)oneplus') { $family = 'OnePlus' }
     elseif ($brandText -match '(?i)realme') { $family = 'realme' }
     elseif ($brandText -match '(?i)oppo|heytap') { $family = 'OPPO' }
+    elseif ($brandText -match '(?i)xiaomi|redmi|poco') { $family = 'Xiaomi' }
 
+    $romFamily = 'aosp'
     $romName = ''
     $romVersion = ''
-    if ($rom) {
-        $rom = $rom.Trim()
-        if ($rom -match '^(.*?)\s+([\d.].*)$') {
+    if ($oplusRom) {
+        $romFamily = 'coloros'
+        $r = $oplusRom.Trim()
+        if ($r -match '^(.*?)\s+([\d.].*)$') {
             $romName = $Matches[1].Trim()
             $romVersion = $Matches[2].Trim()
         } else {
-            $romName = $rom
+            $romName = $r
         }
+    } elseif ($miOsName) {
+        $romFamily = 'hyperos'
+        $romName = 'HyperOS'
+        $romVersion = ($miOsName -replace '^OS', '')
+        if (-not $romVersion) { $romVersion = $miOsCode }
+    } elseif ($miuiName) {
+        $romFamily = 'miui'
+        $romName = 'MIUI'
+        $romVersion = $miuiName
     }
-
-    $isColorOs = ($romName -match '(?i)coloros|oxygenos|realme\s*ui') -or
-                 ($rom -match '(?i)coloros|oxygenos|realme\s*ui')
 
     $customHint = ($build + ' ' + $fingerprint + ' ' + $incremental) -match
                   '(?i)lineage|crdroid|pixelos|evolution|aosp|arrow|rising|havoc|paranoid|derp'
+    if ($customHint) { $romFamily = 'custom' }
+
+    # Регион прошивки: у Xiaomi есть явное свойство, у ColorOS — признак CN в номере сборки.
+    $region = ''
+    if ($miRegion) { $region = $miRegion.ToLowerInvariant() }
+    elseif ($build -match '\(CN\d+\)' -or $fingerprint -match '(?i)/CN') { $region = 'cn' }
+    elseif ($incremental -match '(?i)CN[A-Z]{2}$') { $region = 'cn' }
+    $isCn = ($region -eq 'cn')
 
     if ($customHint) {
         $level = 'custom'
@@ -69,14 +146,18 @@ function Get-DeviceProfile {
         $level = 'tested'
         $levelLabel = 'Проверено'
         $detail = 'Полная поддержка: списки и экраны проверены на этой модели.'
-    } elseif ($isColorOs -or ($family -ne 'Другое' -and $rom)) {
+    } elseif ($romFamily -eq 'coloros') {
         $level = 'compatible'
         $levelLabel = 'Совместимо'
         $detail = 'Списки ColorOS применимы. Экраны уведомлений и батареи могут отличаться — проверяйте результат.'
+    } elseif ($romFamily -in @('hyperos', 'miui')) {
+        $level = 'compatible'
+        $levelLabel = 'Совместимо'
+        $detail = 'Списки HyperOS/MIUI применимы. Экраны и автозапуск могут отличаться — проверяйте результат. Функции ColorOS недоступны.'
     } else {
         $level = 'unknown'
         $levelLabel = 'Не проверено'
-        $detail = 'Модель не проверена. Анализ и установка APK безопасны, очистку делайте вручную.'
+        $detail = 'Прошивка не распознана. Анализ и установка APK безопасны, очистку делайте вручную.'
     }
 
     return [pscustomobject]@{
@@ -86,15 +167,20 @@ function Get-DeviceProfile {
         Build       = $build
         Android     = $android
         Sdk         = $sdk
-        Rom         = $rom
+        Rom         = $oplusRom
+        RomFamily   = $romFamily
         RomName     = $romName
         RomVersion  = $romVersion
+        Region      = $region
+        IsCn        = $isCn
+        IsXiaomi    = ($romFamily -in @('hyperos', 'miui'))
         Fingerprint = $fingerprint
-        IsColorOs   = $isColorOs
+        IsColorOs   = ($romFamily -eq 'coloros')
         IsTested    = ($level -eq 'tested')
         Level       = $level
         LevelLabel  = $levelLabel
         Detail      = $detail
+        CsvFamily   = $(if ($romFamily -eq 'coloros') { 'oplus' } elseif ($romFamily -in @('hyperos', 'miui')) { 'xiaomi' } else { '' })
     }
 }
 
@@ -106,10 +192,68 @@ function Format-DeviceProfile {
     if ($Profile.Model) { $parts.Add($Profile.Model) }
     if ($Profile.RomName) {
         $rom = ($Profile.RomName + ' ' + $Profile.RomVersion).Trim()
+        if ($Profile.Region) { $rom += ' (' + $Profile.Region.ToUpperInvariant() + ')' }
         $parts.Add($rom)
     }
     if ($Profile.Android) { $parts.Add('Android ' + $Profile.Android) }
     return ($parts -join ' · ')
+}
+
+function Get-FeatureSupport {
+    param($Profile)
+    $f = [ordered]@{
+        Debloat       = $true
+        Notifications = $false
+        Battery       = $false
+        PowerButton   = $false
+        SearchDots    = $false
+        Ads           = $false
+        Autostart     = $false
+        Gms           = $true
+        Wear          = $true
+    }
+    if (-not $Profile) { return $f }
+    switch ($Profile.RomFamily) {
+        'coloros' {
+            $f.Notifications = $true
+            $f.Battery = $true
+            $f.PowerButton = $true
+            $f.SearchDots = $true
+        }
+        'hyperos' {
+            $f.Notifications = $true
+            $f.Battery = $true
+            $f.Ads = $true
+            $f.Autostart = $true
+        }
+        'miui' {
+            $f.Notifications = $true
+            $f.Battery = $true
+            $f.Ads = $true
+            $f.Autostart = $true
+        }
+    }
+    return $f
+}
+
+function Get-FamilyHardBlock {
+    param($Profile)
+    $map = @{}
+    if (-not $Profile) { return $map }
+    if ($Profile.RomFamily -eq 'coloros' -or $Profile.Family -in @('OnePlus', 'OPPO', 'realme')) {
+        foreach ($kv in $script:OplusHardBlock.GetEnumerator()) { $map[$kv.Key] = $kv.Value }
+    }
+    if ($Profile.RomFamily -in @('hyperos', 'miui')) {
+        foreach ($kv in $script:XiaomiHardBlock.GetEnumerator()) { $map[$kv.Key] = $kv.Value }
+    }
+    return $map
+}
+
+function Get-FamilyHardBlockPatterns {
+    param($Profile)
+    if (-not $Profile) { return @() }
+    if ($Profile.RomFamily -in @('hyperos', 'miui')) { return $script:XiaomiHardBlockPatterns }
+    return @()
 }
 
 function Get-DeviceQuirks {

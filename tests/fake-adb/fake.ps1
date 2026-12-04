@@ -1,11 +1,16 @@
 ﻿# fake.ps1 - имитация adb для проверки логики без телефона.
 # Состояние хранится в state.json рядом с этим файлом; удалите его для сброса.
+# Вариант устройства: переменная OP16_FAKE_DEVICE (oppo, lineage, hyperos, hyperos-eea, blocked).
+# Количество устройств: OP16_FAKE_DEVICES=2.
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 
 $StateFile = Join-Path $PSScriptRoot 'state.json'
+$Variant = [string]$env:OP16_FAKE_DEVICE
+$DeviceCount = 1
+if ($env:OP16_FAKE_DEVICES) { [void][int]::TryParse($env:OP16_FAKE_DEVICES, [ref]$DeviceCount) }
 
-$all = @(
+$ColorOsAll = @(
     'com.heytap.browser', 'com.heytap.music', 'com.heytap.video', 'com.heytap.news',
     'com.heytap.pictorial', 'com.heytap.market', 'com.heytap.cloud', 'com.heytap.vip',
     'com.heytap.quicksearchbox', 'com.oppo.quicksearchbox', 'com.iflytek.inputmethod',
@@ -14,18 +19,88 @@ $all = @(
     'com.eg.android.AlipayGphone', 'com.tencent.mm', 'com.tencent.mtt',
     'com.google.android.gms', 'com.google.android.gsf', 'com.android.vending',
     'com.google.android.googlequicksearchbox', 'org.telegram.messenger', 'ru.rostel',
-    'com.android.launcher', 'com.oplus.account', 'com.example.game'
+    'com.android.launcher', 'com.oplus.account', 'com.example.game', 'com.android.systemui',
+    'com.android.settings', 'com.android.phone', 'com.heytap.speechassist'
 )
-$system = @(
+$ColorOsSystem = @(
     'com.heytap.browser', 'com.heytap.music', 'com.heytap.video', 'com.heytap.news',
     'com.heytap.pictorial', 'com.heytap.market', 'com.heytap.cloud', 'com.heytap.vip',
     'com.heytap.quicksearchbox', 'com.oppo.quicksearchbox', 'com.iflytek.inputmethod',
     'com.coloros.alarmclock', 'com.coloros.calculator', 'com.coloros.weather2',
     'com.coloros.karaoke', 'com.oplus.ocar', 'com.oplus.cardigitalkey',
     'com.google.android.gms', 'com.google.android.gsf', 'com.android.vending',
-    'com.google.android.googlequicksearchbox', 'com.android.launcher', 'com.oplus.account'
+    'com.google.android.googlequicksearchbox', 'com.android.launcher', 'com.oplus.account',
+    'com.android.systemui', 'com.android.settings', 'com.android.phone', 'com.heytap.speechassist'
 )
-$thirdParty = @('com.example.game', 'org.telegram.messenger', 'ru.rostel')
+$ColorOsThird = @('com.example.game', 'org.telegram.messenger', 'ru.rostel', 'com.tencent.mtt', 'com.eg.android.AlipayGphone', 'com.tencent.mm')
+
+$XiaomiAll = @(
+    'com.miui.analytics', 'com.miui.bugreport', 'com.miui.miservice', 'com.miui.android.fashiongallery',
+    'com.mi.globalminusscreen', 'com.miui.videoplayer', 'com.miui.player', 'com.miui.yellowpage',
+    'com.xiaomi.mtb', 'com.miui.vsimcore', 'com.miui.touchassistant', 'com.miui.audiomonitor',
+    'com.miui.extraphoto', 'com.miui.phrase', 'com.miui.cit', 'com.miui.msa.global', 'com.miui.daemon',
+    'com.xiaomi.mipicks', 'com.mi.globalbrowser', 'com.miui.weather2', 'com.miui.gallery',
+    'com.miui.cleaner', 'com.xiaomi.joyose', 'com.mi.android.globalFileexplorer', 'com.miui.cloudservice',
+    'com.miui.cloudbackup', 'com.miui.calculator', 'com.miui.notes', 'com.miui.compass',
+    'com.xiaomi.calendar', 'com.xiaomi.scanner', 'com.miui.screenrecorder', 'com.miui.screenshot',
+    'com.miui.mediaeditor', 'com.miui.aod', 'com.miui.misound', 'com.miui.qr', 'com.xiaomi.smarthome',
+    'com.mi.healthglobal', 'com.xiaomi.aiservice', 'com.xiaomi.aiasst.vision', 'com.xiaomi.continuity.sdkapp',
+    'com.xiaomi.mi_connect.service', 'com.xiaomi.entitlement.o2', 'com.xiaomi.ugd',
+    'com.xiaomi.simactivate.service', 'com.xiaomi.trustservice', 'com.miui.euicc', 'com.miui.cotaservice',
+    'com.miui.backup', 'com.miui.mishare.connectivity', 'com.xiaomi.mirror', 'com.miui.systemAdSolution',
+    'com.miui.securitycenter', 'com.miui.securitycore', 'com.miui.securityadd', 'com.lbe.security.miui',
+    'com.miui.home', 'com.miui.powerkeeper', 'com.xiaomi.xmsf', 'com.xiaomi.xmsfkeeper',
+    'com.xiaomi.account', 'com.xiaomi.finddevice', 'com.miui.micloudsync', 'com.miui.guardprovider',
+    'com.miui.global.packageinstaller', 'com.miui.core', 'com.miui.system', 'com.miui.rom',
+    'com.miui.miwallpaper', 'com.miui.miwallpaper.overlay.customize', 'com.android.updater',
+    'com.xiaomi.discover', 'com.android.thememanager', 'com.google.android.setupwizard',
+    'com.android.provision', 'com.google.android.partnersetup', 'com.xiaomi.phone', 'com.xiaomi.incallui',
+    'com.xiaomi.bluetooth', 'com.android.systemui', 'com.android.settings', 'com.android.phone',
+    'com.google.android.gms', 'com.google.android.gsf', 'com.android.vending',
+    'com.google.android.googlequicksearchbox', 'com.xiaomi.market', 'com.taobao.taobao',
+    'com.taobao.idlefish', 'org.telegram.messenger', 'com.example.game', 'com.android.launcher'
+)
+$XiaomiSystem = @(
+    'com.miui.analytics', 'com.miui.bugreport', 'com.miui.miservice', 'com.miui.android.fashiongallery',
+    'com.mi.globalminusscreen', 'com.miui.videoplayer', 'com.miui.player', 'com.miui.yellowpage',
+    'com.xiaomi.mtb', 'com.miui.vsimcore', 'com.miui.touchassistant', 'com.miui.audiomonitor',
+    'com.miui.extraphoto', 'com.miui.phrase', 'com.miui.cit', 'com.miui.msa.global', 'com.miui.daemon',
+    'com.xiaomi.mipicks', 'com.mi.globalbrowser', 'com.miui.weather2', 'com.miui.gallery',
+    'com.miui.cleaner', 'com.xiaomi.joyose', 'com.mi.android.globalFileexplorer', 'com.miui.cloudservice',
+    'com.miui.cloudbackup', 'com.miui.calculator', 'com.miui.notes', 'com.miui.compass',
+    'com.xiaomi.calendar', 'com.xiaomi.scanner', 'com.miui.screenrecorder', 'com.miui.screenshot',
+    'com.miui.mediaeditor', 'com.miui.aod', 'com.miui.misound', 'com.miui.qr', 'com.xiaomi.smarthome',
+    'com.mi.healthglobal', 'com.xiaomi.aiservice', 'com.xiaomi.aiasst.vision', 'com.xiaomi.continuity.sdkapp',
+    'com.xiaomi.mi_connect.service', 'com.xiaomi.entitlement.o2', 'com.xiaomi.ugd',
+    'com.xiaomi.simactivate.service', 'com.xiaomi.trustservice', 'com.miui.euicc', 'com.miui.cotaservice',
+    'com.miui.backup', 'com.miui.mishare.connectivity', 'com.xiaomi.mirror',
+    'com.miui.securitycenter', 'com.miui.securitycore', 'com.miui.securityadd', 'com.lbe.security.miui',
+    'com.miui.home', 'com.miui.powerkeeper', 'com.xiaomi.xmsf', 'com.xiaomi.xmsfkeeper',
+    'com.xiaomi.account', 'com.xiaomi.finddevice', 'com.miui.micloudsync', 'com.miui.guardprovider',
+    'com.miui.global.packageinstaller', 'com.miui.core', 'com.miui.system', 'com.miui.rom',
+    'com.miui.miwallpaper', 'com.miui.miwallpaper.overlay.customize', 'com.android.updater',
+    'com.xiaomi.discover', 'com.android.thememanager', 'com.google.android.setupwizard',
+    'com.android.provision', 'com.google.android.partnersetup', 'com.xiaomi.phone', 'com.xiaomi.incallui',
+    'com.xiaomi.bluetooth', 'com.android.systemui', 'com.android.settings', 'com.android.phone',
+    'com.google.android.gms', 'com.google.android.gsf', 'com.android.vending',
+    'com.google.android.googlequicksearchbox', 'com.android.launcher'
+)
+$XiaomiThird = @('com.xiaomi.market', 'com.taobao.taobao', 'com.taobao.idlefish', 'org.telegram.messenger', 'com.example.game')
+
+if ($Variant -in @('hyperos', 'hyperos-eea')) {
+    $all = $XiaomiAll
+    $system = $XiaomiSystem
+    $thirdParty = $XiaomiThird
+    if ($Variant -eq 'hyperos-eea') {
+        $all = @($all | Where-Object { $_ -ne 'com.xiaomi.market' })
+        $system = @($system | Where-Object { $_ -ne 'com.xiaomi.market' })
+        $thirdParty = @($thirdParty | Where-Object { $_ -ne 'com.xiaomi.market' })
+    }
+} else {
+    $all = $ColorOsAll
+    $system = $ColorOsSystem
+    $thirdParty = $ColorOsThird
+}
 
 # --- состояние ---
 $state = $null
@@ -34,65 +109,115 @@ if (Test-Path -LiteralPath $StateFile) {
 }
 if (-not $state) {
     $state = [pscustomobject]@{
-        removed  = @('com.heytap.video')
-        disabled = @('com.heytap.news')
-        notif    = [pscustomobject]@{}
-        lastPkg  = ''
-        power    = 1
-        search   = 0
+        removed     = @('com.heytap.video')
+        disabled    = @('com.heytap.news')
+        notif       = [pscustomobject]@{}
+        lastPkg     = ''
+        lastIntent  = ''
+        power       = 1
+        search      = 0
+        appops      = [pscustomobject]@{}
+        idle        = @()
+        unrestricted = [pscustomobject]@{}
+        user        = '0'
     }
 }
-if (-not $state.PSObject.Properties['notif'])  { $state | Add-Member -NotePropertyName notif -NotePropertyValue ([pscustomobject]@{}) -Force }
-if (-not $state.PSObject.Properties['lastPkg']) { $state | Add-Member -NotePropertyName lastPkg -NotePropertyValue '' -Force }
-if (-not $state.PSObject.Properties['power'])   { $state | Add-Member -NotePropertyName power -NotePropertyValue 1 -Force }
-if (-not $state.PSObject.Properties['search'])  { $state | Add-Member -NotePropertyName search -NotePropertyValue 0 -Force }
+foreach ($prop in @('notif', 'appops', 'unrestricted')) {
+    if (-not $state.PSObject.Properties[$prop]) { $state | Add-Member -NotePropertyName $prop -NotePropertyValue ([pscustomobject]@{}) -Force }
+}
+foreach ($prop in @('lastPkg', 'lastIntent', 'user')) {
+    if (-not $state.PSObject.Properties[$prop]) { $state | Add-Member -NotePropertyName $prop -NotePropertyValue '' -Force }
+}
+foreach ($prop in @('power', 'search')) {
+    if (-not $state.PSObject.Properties[$prop]) { $state | Add-Member -NotePropertyName $prop -NotePropertyValue 0 -Force }
+}
+if (-not $state.PSObject.Properties['idle']) { $state | Add-Member -NotePropertyName idle -NotePropertyValue @() -Force }
+if (-not $state.PSObject.Properties['removed']) { $state | Add-Member -NotePropertyName removed -NotePropertyValue @() -Force }
+if (-not $state.PSObject.Properties['disabled']) { $state | Add-Member -NotePropertyName disabled -NotePropertyValue @() -Force }
 
 $removed  = @($state.removed)
 $disabled = @($state.disabled)
 
 function Save-State {
-    ($state | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $StateFile -Encoding UTF8
+    ($state | ConvertTo-Json -Depth 8) | Set-Content -LiteralPath $StateFile -Encoding UTF8
 }
 
 function Get-FakeProps {
-    $variant = [string]$env:OP16_FAKE_DEVICE
-    if ($variant -eq 'oppo') {
-        return @{
-            'ro.product.brand' = 'OPPO'; 'ro.product.manufacturer' = 'OPPO'
-            'ro.product.model' = 'CPH2581'; 'ro.product.device' = 'OP5D2B'
-            'ro.build.display.id' = 'CPH2581_15.0.0.1(EX01)'
-            'ro.build.version.oplusrom' = 'ColorOS 15.0'; 'ro.build.version.opporom' = 'ColorOS 15.0'
-            'ro.build.version.release' = '15'; 'ro.build.version.sdk' = '35'
-            'ro.build.version.security_patch' = '2026-10-01'
-            'ro.boot.slot_suffix' = '_a'; 'ro.boot.verifiedbootstate' = 'green'; 'ro.boot.flash.locked' = '1'
-            'ro.build.fingerprint' = 'OPPO/CPH2581/OP5D2B:15/AP3A.240617.008/1:user/release-keys'
-            'ro.build.version.incremental' = '1'
-            'persist.sys.locale' = 'ru-RU'
+    switch ($Variant) {
+        'oppo' {
+            return @{
+                'ro.product.brand' = 'OPPO'; 'ro.product.manufacturer' = 'OPPO'
+                'ro.product.model' = 'CPH2581'; 'ro.product.device' = 'OP5D2B'
+                'ro.build.display.id' = 'CPH2581_15.0.0.1(EX01)'
+                'ro.build.version.oplusrom' = 'ColorOS 15.0'; 'ro.build.version.opporom' = 'ColorOS 15.0'
+                'ro.build.version.release' = '15'; 'ro.build.version.sdk' = '35'
+                'ro.build.version.security_patch' = '2026-10-01'
+                'ro.boot.slot_suffix' = '_a'; 'ro.boot.verifiedbootstate' = 'green'; 'ro.boot.flash.locked' = '1'
+                'ro.build.fingerprint' = 'OPPO/CPH2581/OP5D2B:15/AP3A.240617.008/1:user/release-keys'
+                'ro.build.version.incremental' = '1'
+                'persist.sys.locale' = 'ru-RU'
+            }
         }
-    }
-    if ($variant -eq 'lineage') {
-        return @{
-            'ro.product.brand' = 'OnePlus'; 'ro.product.manufacturer' = 'OnePlus'
-            'ro.product.model' = 'PYB110'; 'ro.product.device' = 'OP16'
-            'ro.build.display.id' = 'lineage-23.0-20261101-UNOFFICIAL-OP16'
-            'ro.build.version.release' = '16'; 'ro.build.version.sdk' = '36'
-            'ro.build.version.security_patch' = '2026-11-01'
-            'ro.build.fingerprint' = 'OnePlus/lineage_OP16/OP16:16/BQ2A.230505.002/1:userdebug/test-keys'
-            'ro.build.version.incremental' = 'lineage'
-            'persist.sys.locale' = 'ru-RU'
+        'lineage' {
+            return @{
+                'ro.product.brand' = 'OnePlus'; 'ro.product.manufacturer' = 'OnePlus'
+                'ro.product.model' = 'PYB110'; 'ro.product.device' = 'OP16'
+                'ro.build.display.id' = 'lineage-23.0-20261101-UNOFFICIAL-OP16'
+                'ro.build.version.release' = '16'; 'ro.build.version.sdk' = '36'
+                'ro.build.version.security_patch' = '2026-11-01'
+                'ro.build.fingerprint' = 'OnePlus/lineage_OP16/OP16:16/BQ2A.230505.002/1:userdebug/test-keys'
+                'ro.build.version.incremental' = 'lineage'
+                'persist.sys.locale' = 'ru-RU'
+            }
         }
-    }
-    return @{
-        'ro.product.brand' = 'OnePlus'; 'ro.product.manufacturer' = 'OnePlus'
-        'ro.product.model' = 'PYB110'; 'ro.product.device' = 'OP16'
-        'ro.build.display.id' = 'PYB110_17.0.1.201(CN01)'
-        'ro.build.version.oplusrom' = 'ColorOS 17.0'; 'ro.build.version.opporom' = 'ColorOS 17.0'
-        'ro.build.version.release' = '17'; 'ro.build.version.sdk' = '37'
-        'ro.build.version.security_patch' = '2026-11-01'
-        'ro.boot.slot_suffix' = '_a'; 'ro.boot.verifiedbootstate' = 'green'; 'ro.boot.flash.locked' = '1'
-        'ro.build.fingerprint' = 'OnePlus/PYB110/OP16:17/TP1A.221005.002/1:user/release-keys'
-        'ro.build.version.incremental' = '1'
-        'persist.sys.locale' = 'ru-RU'
+        'hyperos' {
+            return @{
+                'ro.product.brand' = 'Xiaomi'; 'ro.product.manufacturer' = 'Xiaomi'
+                'ro.product.model' = '2210132C'; 'ro.product.device' = 'nuwa'
+                'ro.build.display.id' = 'BP2A.250605.031.A3'
+                'ro.mi.os.version.name' = 'OS3.0'; 'ro.mi.os.version.code' = '3'
+                'ro.mi.os.version.incremental' = 'OS3.0.304.0.WMBCNXM'
+                'ro.miui.ui.version.name' = 'V816'; 'ro.miui.ui.version.code' = '816'
+                'ro.miui.build.region' = 'cn'
+                'ro.build.version.release' = '16'; 'ro.build.version.sdk' = '36'
+                'ro.build.version.security_patch' = '2026-10-01'
+                'ro.boot.slot_suffix' = '_a'; 'ro.boot.verifiedbootstate' = 'green'; 'ro.boot.flash.locked' = '1'
+                'ro.build.fingerprint' = 'Xiaomi/nuwa/nuwa:16/BP2A.250605.031.A3/OS3.0.304.0.WMBCNXM:user/release-keys'
+                'ro.build.version.incremental' = 'OS3.0.304.0.WMBCNXM'
+                'ro.product.locale' = 'zh-CN'
+            }
+        }
+        'hyperos-eea' {
+            return @{
+                'ro.product.brand' = 'Xiaomi'; 'ro.product.manufacturer' = 'Xiaomi'
+                'ro.product.model' = '2210132G'; 'ro.product.device' = 'nuwa'
+                'ro.build.display.id' = 'BP2A.250605.031.A3'
+                'ro.mi.os.version.name' = 'OS3.0'; 'ro.mi.os.version.code' = '3'
+                'ro.mi.os.version.incremental' = 'OS3.0.304.0.WMBEUXM'
+                'ro.miui.ui.version.name' = 'V816'; 'ro.miui.ui.version.code' = '816'
+                'ro.miui.build.region' = 'eea'
+                'ro.build.version.release' = '16'; 'ro.build.version.sdk' = '36'
+                'ro.build.version.security_patch' = '2026-10-01'
+                'ro.boot.slot_suffix' = '_a'; 'ro.boot.verifiedbootstate' = 'orange'; 'ro.boot.flash.locked' = '0'
+                'ro.build.fingerprint' = 'Xiaomi/nuwa_eea/nuwa:16/BP2A.250605.031.A3/OS3.0.304.0.WMBEUXM:user/release-keys'
+                'ro.build.version.incremental' = 'OS3.0.304.0.WMBEUXM'
+                'ro.product.locale' = 'en-GB'
+            }
+        }
+        default {
+            return @{
+                'ro.product.brand' = 'OnePlus'; 'ro.product.manufacturer' = 'OnePlus'
+                'ro.product.model' = 'PYB110'; 'ro.product.device' = 'OP16'
+                'ro.build.display.id' = 'PYB110_17.0.1.201(CN01)'
+                'ro.build.version.oplusrom' = 'ColorOS 17.0'; 'ro.build.version.opporom' = 'ColorOS 17.0'
+                'ro.build.version.release' = '17'; 'ro.build.version.sdk' = '37'
+                'ro.build.version.security_patch' = '2026-11-01'
+                'ro.boot.slot_suffix' = '_a'; 'ro.boot.verifiedbootstate' = 'green'; 'ro.boot.flash.locked' = '1'
+                'ro.build.fingerprint' = 'OnePlus/PYB110/OP16:17/TP1A.221005.002/1:user/release-keys'
+                'ro.build.version.incremental' = '1'
+                'persist.sys.locale' = 'ru-RU'
+            }
+        }
     }
 }
 
@@ -104,6 +229,12 @@ function Get-NotifState([string]$Pkg) {
         return $fresh
     }
     return $n.Value
+}
+
+function Get-AppOpsState([string]$Key) {
+    $n = $state.appops.PSObject.Properties[$Key]
+    if (-not $n) { return 'default' }
+    return [string]$n.Value
 }
 
 $installed = @($all | Where-Object { $removed -notcontains $_ })
@@ -119,17 +250,24 @@ foreach ($p in $all) {
     } elseif ($p -in $system) {
         $paths[$p] = '/system/app/' + $p + '/base.apk'
     } else {
-        $paths[$p] = '/data/app/' + $p + '/base.apk'
+        $paths[$p] = '/data/app/~~x==' + $p + '-1==/base.apk'
     }
 }
 
-$line = ($args -join ' ')
+$argv = @($args)
+if ($argv.Count -ge 2 -and $argv[0] -eq '-s') { $argv = @($argv[2..($argv.Count - 1)]) }
+$line = ($argv -join ' ')
 $cmd = ''
 if ($line -match 'shell\s+(.+)$') { $cmd = $Matches[1] }
+
+$blocked = ($Variant -eq 'blocked')
 
 if ($line -match '^devices') {
     Write-Output 'List of devices attached'
     Write-Output ("FAKE123`tdevice product:OP16 model:PYB110 device:OP16 transport_id:1")
+    if ($DeviceCount -gt 1) {
+        Write-Output ("FAKE456`tdevice product:OP16 model:PYB110 device:OP16 transport_id:2")
+    }
     return
 }
 if ($line -match '^version') {
@@ -137,12 +275,46 @@ if ($line -match '^version') {
     Write-Output 'Version 35.0.2-12147458'
     return
 }
+if ($line -match '^pull\s+(\S+)\s+(.+)$') {
+    $remote = $Matches[1]
+    $local = $Matches[2].Trim('"')
+    try {
+        if (-not (Test-Path -LiteralPath $local)) { New-Item -ItemType Directory -Path $local -Force | Out-Null }
+        $name = Split-Path $remote -Leaf
+        $sub = Join-Path $local $name
+        if (-not (Test-Path -LiteralPath $sub)) { New-Item -ItemType Directory -Path $sub -Force | Out-Null }
+        $target = Join-Path $sub 'base.apk'
+        if (-not (Test-Path -LiteralPath $target)) { Set-Content -LiteralPath $target -Value 'fake-apk' -Encoding UTF8 }
+        Write-Output ('/data/local/tmp/' + $name + ': 1 file pulled.')
+    } catch { }
+    return
+}
+if ($line -match '^install-multiple') {
+    foreach ($a in $argv) {
+        if ($a -like '*.apk') {
+            $pkg = [IO.Path]::GetFileNameWithoutExtension($a)
+            if ($removed -contains $pkg) { $state.removed = @($removed | Where-Object { $_ -ne $pkg }) }
+        }
+    }
+    Save-State
+    Write-Output 'Success'
+    return
+}
+if ($line -match '^install\s') {
+    $apk = @($argv | Where-Object { $_ -like '*.apk' }) | Select-Object -First 1
+    if ($apk) {
+        $pkg = [IO.Path]::GetFileNameWithoutExtension($apk)
+        if ($removed -contains $pkg) { $state.removed = @($removed | Where-Object { $_ -ne $pkg }) }
+        Save-State
+    }
+    Write-Output 'Success'
+    return
+}
 if (-not $cmd) { return }
 
 if ($cmd -match '^getprop\s+(\S+)$') {
-    $key = $Matches[1]
     $props = Get-FakeProps
-    Write-Output $props[$key]
+    Write-Output $props[$Matches[1]]
     return
 }
 if ($cmd -eq 'getprop') {
@@ -162,9 +334,14 @@ if ($cmd -match '^settings put (\S+) supportIndicatorEntryMenu (\S+)') { $state.
 if ($cmd -match '^settings delete (\S+) supportIndicatorEntryMenu') { $state.search = -1; Save-State; return }
 if ($cmd -match '^settings put (\S+) speech_assist_power_wakeup (\S+)') { $state.power = [int]$Matches[2]; Save-State; return }
 if ($cmd -match '^settings (put|delete)') { return }
-if ($cmd -match '^am get-current-user') { Write-Output '0'; return }
+if ($cmd -match '^am get-current-user') { Write-Output ([string]$state.user); return }
 if ($cmd -match '^uname -r') { Write-Output '6.18.21-android17-5-gf957accaf563-ab15926176-4k'; return }
 
+if ($cmd -match '^pm path\s+(\S+)$') {
+    $p = $Matches[1]
+    if ($paths.ContainsKey($p) -and $removed -notcontains $p) { Write-Output ('package:' + $paths[$p]) }
+    return
+}
 if ($cmd -match '^pm list packages -f -u') {
     foreach ($p in $all) { Write-Output ('package:' + $paths[$p] + '=' + $p) }
     return
@@ -206,11 +383,14 @@ if ($cmd -match '^dumpsys package packages') {
         Write-Output ('Package [' + $p + '] (abc):')
         Write-Output '  User 0:'
         Write-Output ('    android.permission.POST_NOTIFICATIONS: granted=' + $grant)
+        Write-Output '  User 1:'
+        Write-Output '    android.permission.POST_NOTIFICATIONS: granted=false'
     }
     Write-Output 'Hidden system packages:'
     return
 }
 if ($cmd -match '^dumpsys notification') {
+    if ($env:OP16_FAKE_EMPTY_NOTIF -eq '1') { return }
     foreach ($p in $all) {
         $ns = Get-NotifState $p
         $imp = if ($ns.allow) { 4 } else { 0 }
@@ -229,8 +409,37 @@ if ($cmd -match '^dumpsys batterystats') {
     return
 }
 
+if ($cmd -match '^cmd appops get\s+(\S+)\s+(\S+)$') {
+    $key = $Matches[1] + '|' + $Matches[2]
+    Write-Output ($Matches[2] + ': ' + (Get-AppOpsState $key))
+    return
+}
+if ($cmd -match '^cmd appops set\s+(\S+)\s+(\S+)\s+(\S+)$') {
+    $key = $Matches[1] + '|' + $Matches[2]
+    $state.appops | Add-Member -NotePropertyName $key -NotePropertyValue $Matches[3] -Force
+    Save-State
+    return
+}
+if ($cmd -match '^cmd deviceidle whitelist\s+([+-])(\S+)$') {
+    $sign = $Matches[1]
+    $p = $Matches[2]
+    $idle = @($state.idle)
+    if ($sign -eq '+') { if ($idle -notcontains $p) { $state.idle = @($idle + $p) } }
+    else { $state.idle = @($idle | Where-Object { $_ -ne $p }) }
+    Save-State
+    return
+}
+if ($cmd -match '^cmd deviceidle whitelist\s*$') {
+    foreach ($p in @($state.idle)) { Write-Output ('user,' + $p + ',10123') }
+    return
+}
+
 if ($cmd -match '^pm uninstall[^\s]*\s+.*?([A-Za-z0-9_.]+)\s*$') {
     $p = $Matches[1]
+    if ($blocked -and $system -contains $p) {
+        Write-Output 'Failure [only root can delete system app for a particular user]'
+        return
+    }
     if ($removed -notcontains $p) { $state.removed = @($removed + $p) }
     Save-State
     Write-Output 'Success'
@@ -238,6 +447,10 @@ if ($cmd -match '^pm uninstall[^\s]*\s+.*?([A-Za-z0-9_.]+)\s*$') {
 }
 if ($cmd -match '^pm disable-user[^\s]*\s+.*?([A-Za-z0-9_.]+)\s*$') {
     $p = $Matches[1]
+    if ($blocked -and $system -contains $p) {
+        Write-Output 'java.lang.SecurityException: Cannot disable system packages'
+        return
+    }
     if ($disabled -notcontains $p) { $state.disabled = @($disabled + $p) }
     Save-State
     Write-Output 'Package new state: disabled-user'
@@ -252,6 +465,10 @@ if ($cmd -match '^pm enable[^\s]*\s+.*?([A-Za-z0-9_.]+)\s*$') {
 }
 if ($cmd -match '^cmd package install-existing[^\s]*\s+.*?([A-Za-z0-9_.]+)\s*$') {
     $p = $Matches[1]
+    if ($all -notcontains $p) {
+        Write-Output ("Package " + $p + " does not exist")
+        return
+    }
     $state.removed = @($removed | Where-Object { $_ -ne $p })
     Save-State
     Write-Output 'Package installed for user: 0'
@@ -261,17 +478,42 @@ if ($cmd -match '^cmd package install-existing[^\s]*\s+.*?([A-Za-z0-9_.]+)\s*$')
 if ($cmd -match '^am start') {
     if ($cmd -match 'APP_PACKAGE\s+(\S+)') {
         $state.lastPkg = $Matches[1]
-        Save-State
+        $state.lastIntent = 'notify'
+    } elseif ($cmd -match 'VIEW_ADVANCED_POWER_USAGE_DETAIL') {
+        if ($cmd -match 'package:(\S+)') { $state.lastPkg = $Matches[1] }
+        $state.lastIntent = 'battery'
+    } else {
+        $state.lastIntent = 'other'
     }
+    Save-State
     Write-Output 'Starting: Intent'
     Write-Output 'Status: ok'
-    Write-Output 'Activity: com.oplus.notificationmanager/.NotificationSettingsActivity'
+    Write-Output 'Activity: com.android.settings/.Settings$AppNotificationSettingsActivity'
     return
 }
 if ($cmd -match '^uiautomator dump') { Write-Output 'UI hierchary dumped to: /data/local/tmp/x.xml'; return }
 if ($cmd -match '^cat .*/data/local/tmp/') {
     $pkg = [string]$state.lastPkg
     if (-not $pkg) { $pkg = 'com.android.settings' }
+    if ([string]$state.lastIntent -eq 'battery') {
+        $u = $false
+        $n = $state.unrestricted.PSObject.Properties[$pkg]
+        if ($n) { $u = [bool]$n.Value }
+        $uc = if ($u) { 'true' } else { 'false' }
+        $xml = @"
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.android.settings" bounds="[0,0][1080,2400]">
+    <node index="0" text="Использование батареи" resource-id="android:id/title" class="android.widget.TextView" package="com.android.settings" bounds="[40,400][1040,520]" />
+    <node index="1" text="Без ограничений" resource-id="android:id/title" class="android.widget.TextView" package="com.android.settings" bounds="[40,600][1040,720]">
+      <node index="0" text="" resource-id="android:id/checkbox" class="android.widget.CheckBox" package="com.android.settings" checked="$uc" bounds="[900,650][980,710]" />
+    </node>
+  </node>
+</hierarchy>
+"@
+        Write-Output $xml
+        return
+    }
     $ns = Get-NotifState $pkg
     $a = if ($ns.allow) { 'true' } else { 'false' }
     $b = if ($ns.banner) { 'true' } else { 'false' }
@@ -301,11 +543,21 @@ if ($cmd -match '^input tap (\d+) (\d+)') {
     $x = [int]$Matches[1]; $y = [int]$Matches[2]
     $pkg = [string]$state.lastPkg
     if ($pkg) {
-        $ns = Get-NotifState $pkg
-        if ([Math]::Abs($x - 940) -lt 70 -and [Math]::Abs($y - 460) -lt 70) { $ns.allow = -not $ns.allow }
-        elseif ([Math]::Abs($x - 540) -lt 70 -and [Math]::Abs($y - 610) -lt 70) { $ns.banner = -not $ns.banner }
-        elseif ([Math]::Abs($x - 540) -lt 70 -and [Math]::Abs($y - 730) -lt 70) { $ns.lock = -not $ns.lock }
-        Save-State
+        if ([string]$state.lastIntent -eq 'battery') {
+            if ([Math]::Abs($x - 940) -lt 70 -and [Math]::Abs($y - 680) -lt 70) {
+                $cur = $false
+                $n = $state.unrestricted.PSObject.Properties[$pkg]
+                if ($n) { $cur = [bool]$n.Value }
+                $state.unrestricted | Add-Member -NotePropertyName $pkg -NotePropertyValue (-not $cur) -Force
+                Save-State
+            }
+        } else {
+            $ns = Get-NotifState $pkg
+            if ([Math]::Abs($x - 940) -lt 70 -and [Math]::Abs($y - 460) -lt 70) { $ns.allow = -not $ns.allow }
+            elseif ([Math]::Abs($x - 540) -lt 70 -and [Math]::Abs($y - 610) -lt 70) { $ns.banner = -not $ns.banner }
+            elseif ([Math]::Abs($x - 540) -lt 70 -and [Math]::Abs($y - 730) -lt 70) { $ns.lock = -not $ns.lock }
+            Save-State
+        }
     }
     return
 }
@@ -313,5 +565,14 @@ if ($cmd -match '^input ') { return }
 if ($cmd -match '^rm ') { return }
 if ($cmd -match '^command -v su') { Write-Output 'none'; return }
 if ($cmd -match '^pm list packages moe.shizuku') { return }
-if ($cmd -match '^cmd deviceidle whitelist') { return }
-if ($cmd -match '^cmd appops set') { return }
+if ($cmd -match '^for p in') {
+    $names = @()
+    foreach ($tok in ($cmd -split '\s+')) {
+        if ($tok -match '^[A-Za-z0-9_.]+$' -and $tok -notin @('for', 'p', 'in', 'do', 'echo', 'done', 'cmd', 'overlay', 'lookup')) { $names += $tok }
+    }
+    foreach ($p in $names) {
+        Write-Output $p
+        Write-Output ('Название ' + $p)
+    }
+    return
+}
