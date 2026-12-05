@@ -797,24 +797,33 @@ function Get-MultiVendorUnlockStatus {
     $oemAlw = (Invoke-Sh 'getprop sys.oem_unlock_allowed' -AllowFail).Trim()
     $vbState = (Invoke-Sh 'getprop ro.boot.verifiedbootstate' -AllowFail).Trim()
     $locked = (Invoke-Sh 'getprop ro.boot.flash.locked' -AllowFail).Trim()
+    $knoxBit = (Invoke-Sh 'getprop ro.boot.warranty_bit' -AllowFail).Trim()
+    $cscCode = ([string]$prof.Region).ToUpperInvariant()
     $arbInfo = if ($prof.Family -eq 'OnePlus') { Get-OnePlusArbStatus -Profile $prof } else { $null }
 
     $svcs = @()
     $guideUrl = 'https://www.xdaforums.com/'
     $brandRule = ''
+    $verdict = ''
+    $verdictLevel = 'Warn'
+    $isUnlockedNow = ($locked -eq '0' -or $vbState -eq 'orange')
 
     if ($prof.Family -eq 'OnePlus' -or $prof.IsColorOs -or $prof.Family -in @('OPPO', 'realme')) {
         if ($prof.Family -eq 'OnePlus' -and -not $prof.IsCn) {
             $brandRule = 'OnePlus (Global/IN/EU): Deep Testing не нужен — включите OEM Unlock и используйте fastboot flashing unlock. Перед откатом проверяйте индекс ARB!'
             $guideUrl = 'https://oparb.pages.dev/'
+            $verdict = if ($oemAlw -eq '1') { 'Готов к разблокировке: OEM Unlock уже разрешён -> fastboot flashing unlock' } else { 'Официально разблокируем через fastboot (включите «Заводская разблокировка» в настройках разработчика)' }
+            $verdictLevel = 'Ok'
         } elseif ($prof.Family -eq 'realme') {
             $brandRule = 'realme (CN/Global): заявка подаётся через Deep Testing (проверьте наличие квот для вашей модели), + 12 служб аккаунта/OTA.'
             $guideUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
             $svcs = $script:DeepTestingServices
+            $verdict = 'Зависит от серверных квот Deep Testing realme (по ADB одобрение сервера проверить нельзя)'
         } else {
             $brandRule = 'OnePlus / OPPO (CN): для разблокировки нужны китайский HeyTap/OPPO аккаунт и приложение Deep Testing (+ 12 системных служб). НЕ обновляйте OTA, если ждёте Temp-Root или смену ARB!'
             $guideUrl = 'https://github.com/Sulisong/OnePlus16-Jailbreak'
             $svcs = $script:DeepTestingServices
+            $verdict = 'Зависит от одобрения CN Deep Testing / аккаунта HeyTap (60+ дней; серверный статус по ADB не виден)'
         }
         if ($arbInfo) { $brandRule += "`r`nARB (" + $arbInfo.ModelKey + '): ' + $arbInfo.StatusText }
     } elseif ($prof.IsXiaomi -or $prof.Family -eq 'Xiaomi') {
@@ -827,25 +836,49 @@ function Get-MultiVendorUnlockStatus {
             @{ Package = 'com.xiaomi.finddevice';    Note = 'Поиск устройства (обязателен для Mi Unlock)' }
             @{ Package = 'com.android.updater';      Note = 'Системные обновления' }
         )
+        $verdict = 'Зависит от сервера Xiaomi / квот Mi Community и таймера ожидания (72–168 ч; по ADB не определить)'
     } elseif ($prof.Family -eq 'vivo / iQOO') {
         $brandRule = 'vivo / iQOO (OriginOS / FuntouchOS): официальная разблокировка загрузчика ЗАКРЫТА производителем. Используйте настройку без root (Shizuku + наш тулкит) и не обновляйте OTA без нужды.'
         $guideUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
+        $verdict = 'ЗАКРЫТО производителем: официальная разблокировка bootloader отсутствует'
+        $verdictLevel = 'Bad'
     } elseif ($prof.Family -eq 'Honor') {
         $brandRule = 'Honor (MagicOS): официальная разблокировка загрузчика ЗАКРЫТА производителем. Ориентируйтесь на ADB / Shizuku + точечную очистку рекламы без root.'
         $guideUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
+        $verdict = 'ЗАКРЫТО производителем: Honor не выдаёт коды разблокировки'
+        $verdictLevel = 'Bad'
     } elseif ($prof.Family -eq 'Samsung') {
-        $brandRule = 'Samsung Galaxy: разблокировка необратимо прожигает Knox e-fuse (0x1 — Samsung Pass/Protected Folder отключатся навсегда), а на CN/HK/US моделях OEM Unlock часто заблокирован.'
+        $knoxNote = if ($knoxBit -eq '1') { ' | Knox e-fuse УЖЕ 0x1!' } elseif ($knoxBit -eq '0') { ' | Knox сейчас 0x0 (чистый)' } else { '' }
+        $brandRule = 'Samsung Galaxy: разблокировка необратимо прожигает Knox e-fuse (0x1 — Samsung Pass/Protected Folder отключатся навсегда), а на CN/HK/US моделях OEM Unlock часто заблокирован.' + $knoxNote
         $guideUrl = 'https://www.xdaforums.com/'
+        if ($oemSup -eq '0' -or $cscCode -in @('CHC', 'CHN', 'TGY', 'ATT', 'VZW', 'TMO', 'SPR', 'XAA', 'U1')) {
+            $verdict = "Заблокировано на регионе ($cscCode) или ro.oem_unlock_supported=0 — тумблер OEM Unlock недоступен"
+            $verdictLevel = 'Bad'
+        } else {
+            $verdict = "Возможен unlock через Download Mode (CSC: $cscCode$knoxNote), НО необратимо сожжёт Knox 0x1!"
+        }
     } elseif ($prof.Family -eq 'Nothing' -or $prof.Family -eq 'Google Pixel' -or $prof.Family -eq 'Motorola') {
         $hint = if ($prof.Family -eq 'Motorola') { ' + код разблокировки на портале Motorola (fastboot oem unlock CODE)' } else { '' }
         $brandRule = ($prof.Family + ': официальная поддержка OEM Unlock в настройках разработчика -> fastboot flashing unlock' + $hint + '.')
         $guideUrl = 'https://developer.android.com/tools/releases/platform-tools'
+        $verdict = if ($oemSup -eq '0') { 'Заблокировано операторским загрузчиком (ro.oem_unlock_supported=0)' } else { 'Официально поддерживается (OEM Unlock -> fastboot)' }
+        $verdictLevel = if ($oemSup -eq '0') { 'Bad' } else { 'Ok' }
     } elseif ($prof.Model -match '^(NX\d+|M\d+|TB|ZUI)' -or $prof.Fingerprint -match '(?i)nubia|redmagic|meizu|lenovo') {
         $brandRule = 'RedMagic / Nubia / Meizu / Lenovo: большинство современных CN-версий ограничено по BL Unlock — проверяйте актуальный статус перед обновлением системы.'
         $guideUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
+        $verdict = 'Ограничено для большинства CN-версий — требуется проверка конкретной модели на XDA/4PDA'
     } else {
         $brandRule = ($prof.Family + ': ' + (T 'проверьте переключатель «Заводская разблокировка (OEM Unlock)» в параметрах разработчика и статус вашей модели в матрице 2026.'))
         $guideUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
+        $verdict = if ($oemSup -eq '0') { 'Вероятно заблокировано (ro.oem_unlock_supported=0)' } else { 'Проверьте наличие тумблера OEM Unlock вручную (точные квоты/политика OEM по ADB недоступны)' }
+    }
+
+    if ($isUnlockedNow) {
+        $verdict = 'ЗАГРУЗЧИК УЖЕ РАЗБЛОКИРОВАН (flash.locked=0 / verifiedbootstate=orange)'
+        $verdictLevel = 'Ok'
+    } elseif ($oemSup -eq '0' -and $verdictLevel -ne 'Bad') {
+        $verdict = 'Аппаратно/операторски заблокирован (ro.oem_unlock_supported=0)'
+        $verdictLevel = 'Bad'
     }
 
     $svcRows = foreach ($s in $svcs) {
@@ -858,13 +891,77 @@ function Get-MultiVendorUnlockStatus {
         Profile          = $prof
         OemSupported     = $oemSup
         OemAllowed       = $oemAlw
-        BootState        = $(if ($locked -eq '0' -or $vbState -eq 'orange') { 'Разблокирован' } else { 'Заблокирован' })
+        BootState        = $(if ($isUnlockedNow) { 'Разблокирован' } else { 'Заблокирован' })
+        Verdict          = $verdict
+        VerdictLevel     = $verdictLevel
         BrandRule        = $brandRule
         GuideUrl         = $guideUrl
         Arb              = $arbInfo
         Services         = @($svcRows)
         NeedsRestoreList = @($svcRows | Where-Object { $_.NeedsRestore } | ForEach-Object { $_.Package })
     }
+}
+
+function Get-AiUnlockPrompt {
+    $u = Get-MultiVendorUnlockStatus
+    $p = $u.Profile
+    $props = Get-PropMap
+    $kern = (Invoke-Sh 'uname -r' -AllowFail).Trim()
+    $abi = [string]$props['ro.product.cpu.abi']
+    $vb = [string]$props['ro.boot.verifiedbootstate']
+    $fl = [string]$props['ro.boot.flash.locked']
+    $knox = [string]$props['ro.boot.warranty_bit']
+    $su = (Invoke-Sh 'command -v su || echo none' -AllowFail).Trim()
+    $gki = if ($kern -match 'android(\d+)-(\d+\.\d+)') { "GKI Android $($Matches[1]) ($($Matches[2]))" } else { 'non-GKI / unknown' }
+    $arbTxt = if ($u.Arb) { $u.Arb.StatusText } else { 'N/A' }
+
+    if ((Get-Lang) -eq 'en') {
+        return @"
+Analyze bootloader unlocking and obtaining Root specifically for my Android device. Do NOT guess blindly — rely strictly on the hardware/firmware telemetry below and tell me honestly if anything is impossible or risky.
+
+=== DEVICE TELEMETRY (from Android CN-to-Global Toolkit) ===
+- Brand / Family: $($p.Family)
+- Model / Codename: $($p.Model) ($($p.Device))
+- Firmware / Build: $($p.RomName) $($p.RomVersion) | $($p.Build)
+- Region / CSC: $(if ($p.Region) { $p.Region.ToUpperInvariant() } else { 'unknown' }) (CN=$($p.IsCn))
+- Android / SDK / ABI: Android $($p.Android) (SDK $($p.Sdk)) | $abi
+- Kernel / GKI: $kern [$gki]
+- Bootloader props: State=$($u.BootState) | verifiedbootstate=$vb | flash.locked=$fl | ro.oem_unlock_supported=$($u.OemSupported) | sys.oem_unlock_allowed=$($u.OemAllowed)
+- Knox warranty_bit: $(if ($knox) { $knox } else { 'n/a' })
+- OnePlus ARB index: $arbTxt
+- Current su root: $su
+- Local verdict: $($u.Verdict)
+
+=== WHAT I NEED FROM YOU ===
+1. Bootloader unlock feasibility: Can this exact model + region actually be unlocked right now, or does it require OEM server queues (Deep Testing / Mi Community) or is it permanently locked?
+2. Exact Bootloader Unlock steps (including OEM-specific requirements, wait times, data wipe warnings, Knox e-fuse, or ARB anti-rollback warnings).
+3. Rooting guide tailored to this kernel ($kern): Should I patch `init_boot.img` (Magisk/KernelSU Next) or `boot.img` (APatch/LKM), which root manager fits best, and where do I safely extract the exact stock image from my firmware/payload.bin?
+4. Integrity & Banking trade-offs: What breaks (banking apps, Play Integrity, OTA updates) and when should I stick to Shizuku/ADB without root instead?
+"@
+    }
+
+    return @"
+Проанализируй возможность разблокировки загрузчика (Bootloader Unlock) и получения Root-прав именно для моего телефона. Не выдумывай наугад — опирайся строго на реальные данные устройства ниже и честно скажи, если на этой модели/регионе разблокировка закрыта или есть критические риски.
+
+=== ДАННЫЕ УСТРОЙСТВА (из Android CN-to-Global Toolkit) ===
+- Бренд / семейство: $($p.Family)
+- Модель / кодовое имя: $($p.Model) ($($p.Device))
+- Прошивка / сборка: $($p.RomName) $($p.RomVersion) | $($p.Build)
+- Регион / CSC: $(if ($p.Region) { $p.Region.ToUpperInvariant() } else { 'не определён' }) (CN=$($p.IsCn))
+- Android / SDK / ABI: Android $($p.Android) (SDK $($p.Sdk)) | $abi
+- Ядро / GKI: $kern [$gki]
+- Флаги загрузчика: Статус=$($u.BootState) | verifiedbootstate=$vb | flash.locked=$fl | ro.oem_unlock_supported=$($u.OemSupported) | sys.oem_unlock_allowed=$($u.OemAllowed)
+- Knox warranty_bit: $(if ($knox) { $knox } else { 'нет' })
+- Индекс ARB (OnePlus): $arbTxt
+- Текущий su root: $su
+- Предварительный вердикт тулкита: $($u.Verdict)
+
+=== ЧТО МНЕ НУЖНО ОБЪЯСНИТЬ ПОДРОБНО ===
+1. Реалистичность разблокировки: реально ли разблокировать загрузчик именно на этой модели и регионе сейчас, или требуются серверные квоты/заявки (Deep Testing / Mi Community) либо всё жёстко закрыто производителем?
+2. Пошаговая инструкция разблокировки Bootloader (точные действия на телефоне и ПК, предупреждения про полное стирание данных, Knox 0x1, проверку ARB перед откатом/OTA).
+3. Как получить Root под моё ядро ($kern): какой именно файл доставать и патчить (`init_boot.img` или `boot.img`), что лучше выбрать (KernelSU / KernelSU Next / APatch / Magisk), где взять точный образ (`payload.bin` моей сборки / GKI boot) и можно ли всё подготовить с ПК?
+4. Последствия для банков, NFC и OTA-обновлений (Play Integrity / Strong), и в каких случаях разумнее остаться на Shizuku + ADB без root.
+"@
 }
 
 function Invoke-RootOverlayRemove {

@@ -792,15 +792,66 @@ function Invoke-AppsCli {
                 Ok ('ПК-инструмент скачан: ' + $file)
                 $javaCmd = Get-Command javaw.exe -ErrorAction SilentlyContinue
                 if (-not $javaCmd) { $javaCmd = Get-Command java.exe -ErrorAction SilentlyContinue }
+                $javaVer = 0
                 if ($javaCmd) {
+                    $chkExe = (Get-Command java.exe -ErrorAction SilentlyContinue)
+                    $verExe = if ($chkExe) { $chkExe.Source } else { $javaCmd.Source }
+                    try {
+                        $vOut = (& $verExe -version 2>&1 | Out-String)
+                        if ($vOut -match 'version "(\d+)(?:\.(\d+))?') {
+                            $maj = [int]$Matches[1]
+                            if ($maj -eq 1 -and $Matches[2]) { $maj = [int]$Matches[2] }
+                            $javaVer = $maj
+                        }
+                    } catch { }
+                }
+                if ($javaCmd -and ($javaVer -eq 0 -or $javaVer -ge 21)) {
                     try {
                         Start-Process -FilePath $javaCmd.Source -ArgumentList @('-jar', $file) | Out-Null
-                        Ok 'Запущен через Java!'
+                        Ok ('Запущен через Java' + $(if ($javaVer -ge 21) { " $javaVer" } else { '' }) + '!')
                     } catch {
                         Say ('  Запуск вручную: java -jar "' + $file + '"')
                     }
                 } else {
-                    Warn 'Java 21+ (JRE) не найдена — откройте папку data\downloads и установите Eclipse Temurin / Java 21 для запуска .jar.'
+                    $whyJava = if ($javaVer -gt 0 -and $javaVer -lt 21) { "Обнаружена устаревшая Java $javaVer (требуется Java 21+)" } else { 'Java 21+ (JRE) не найдена на ПК' }
+                    Warn ($whyJava + ' — запускать .jar пока нечем.')
+                    $adoptPage = 'https://adoptium.net/temurin/releases/?version=21&os=windows&arch=x64&package=jre'
+                    $doJava = $true
+                    if ($script:GuiActive) {
+                        $ans = [Windows.Forms.MessageBox]::Show(
+                            (T ($whyJava + ".`r`n`r`nСкачать и запустить установщик официальной Eclipse Temurin Java 21 (JRE) сейчас?")),
+                            'Java 21+ (Eclipse Temurin)', 'YesNo', 'Question')
+                        $doJava = ($ans -eq 'Yes')
+                    }
+                    if ($doJava -and -not $env:OP16_OFFLINE_TEST) {
+                        try {
+                            Say '  Ищу актуальный установщик Eclipse Temurin JRE 21 (Adoptium API)...'
+                            $apiUrl = 'https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jre&os=windows&vendor=eclipse'
+                            $assets = Invoke-RestMethod -Uri $apiUrl -Headers @{ 'User-Agent' = 'android-cn-to-global-toolkit' } -TimeoutSec 20
+                            $msiUrl = ''
+                            foreach ($a in @($assets)) {
+                                $instLink = [string]$a.binary.installer.link
+                                if ($instLink -match '\.msi$') { $msiUrl = $instLink; break }
+                            }
+                            if ($msiUrl) {
+                                $msiPath = Join-Path (Get-DownloadsDir) 'EclipseTemurin-JRE21-x64.msi'
+                                Say ('  Скачиваю Java 21 JRE: ' + $msiUrl)
+                                Invoke-WebRequest -Uri $msiUrl -OutFile $msiPath -UseBasicParsing -TimeoutSec 180
+                                Ok ('Установщик Java 21 сохранён: ' + $msiPath)
+                                Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', ('"' + $msiPath + '"')) | Out-Null
+                                Ok 'Мастер установки Java 21 открыт! После завершения просто нажмите кнопку Morphe Desktop снова.'
+                            } else {
+                                Start-Process -FilePath $adoptPage | Out-Null
+                                Say ('  Открыта страница загрузки Java 21: ' + $adoptPage)
+                            }
+                        } catch {
+                            Warn ('Авто-скачивание Java 21 не удалось (' + $_.Exception.Message + ') — открываю сайт Adoptium в браузере...')
+                            try { Start-Process -FilePath $adoptPage | Out-Null } catch { }
+                            Say ('  Скачайте JRE 21 вручную: ' + $adoptPage)
+                        }
+                    } else {
+                        Say ('  Скачать Java 21 JRE (Windows x64 .msi): ' + $adoptPage)
+                    }
                 }
             } else {
                 [void](Install-LocalApkFile -ApkPath $file)

@@ -1071,7 +1071,7 @@ function Gui-ServiceGroup {
     $group.AutoSize = $true
     $group.AutoSizeMode = 'GrowAndShrink'
     $group.Padding = New-Object Windows.Forms.Padding(8)
-    $group.Margin = New-Object Windows.Forms.Padding(0, 0, 0, (S 10))
+    $group.Margin = New-Object Windows.Forms.Padding(0, 0, (S 12), (S 12))
     $group.BackColor = $theme.Panel
     $group.ForeColor = $theme.Text
     $group.Add_Paint({
@@ -1131,7 +1131,7 @@ function New-ServiceButton {
     $b.UseMnemonic = $false
     $b.UseCompatibleTextRendering = $true
     $b.Tag = 'wrapbtn'
-    $b.Width = (S 310)
+    $b.Width = (S 290)
     $b.Padding = New-Object Windows.Forms.Padding((S 10), (S 5), (S 10), (S 5))
     $b.Font = (New-UiFont -Size 9)
     $b.TextAlign = 'MiddleLeft'
@@ -2048,44 +2048,23 @@ public class Op16Dpi {
     $layRestore.Controls.Add((New-BorderWrap -Control $restoreGrid), 0, 1)
     $script:Gui.RestoreGrid = $restoreGrid
 
-    # --- Сервис (сбалансированная 2-колоночная сетка без дублей и пустого воздуха) ---
+    # --- Сервис (адаптивная сетка с переносом 1 / 2 / 3+ колонок при изменении ширины окна) ---
     $pageService = Add-GuiTab -Title 'Сервис'
     $serviceScroll = New-Object System.Windows.Forms.Panel
     $serviceScroll.AutoScroll = $true
     $serviceScroll.BackColor = $theme.Back
-    $serviceGrid = New-Object System.Windows.Forms.TableLayoutPanel
-    $serviceGrid.Location = New-Object Drawing.Point(0, 0)
+    $serviceGrid = New-Object System.Windows.Forms.FlowLayoutPanel
+    $serviceGrid.Dock = 'Top'
+    $serviceGrid.FlowDirection = 'LeftToRight'
+    $serviceGrid.WrapContents = $true
     $serviceGrid.AutoSize = $true
     $serviceGrid.AutoSizeMode = 'GrowAndShrink'
-    $serviceGrid.ColumnCount = 2
-    $serviceGrid.RowCount = 1
     $serviceGrid.BackColor = $theme.Back
-    [void]$serviceGrid.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::AutoSize)))
-    [void]$serviceGrid.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::AutoSize)))
     $serviceScroll.Controls.Add($serviceGrid)
     $serviceHost = New-DarkScrollHost -Control $serviceScroll -Theme $theme -BackRole 'back'
     $pageService.Controls.Add($serviceHost)
     Register-Themed -Control $serviceScroll -Role 'back'
     Register-Themed -Control $serviceGrid -Role 'back'
-
-    $colLeft = New-Object System.Windows.Forms.FlowLayoutPanel
-    $colLeft.FlowDirection = 'TopDown'
-    $colLeft.WrapContents = $false
-    $colLeft.AutoSize = $true
-    $colLeft.Padding = New-Object Windows.Forms.Padding(0, 0, (S 12), (S 8))
-    $colLeft.BackColor = $theme.Back
-    Register-Themed -Control $colLeft -Role 'back'
-
-    $colRight = New-Object System.Windows.Forms.FlowLayoutPanel
-    $colRight.FlowDirection = 'TopDown'
-    $colRight.WrapContents = $false
-    $colRight.AutoSize = $true
-    $colRight.Padding = New-Object Windows.Forms.Padding(0, 0, (S 4), (S 8))
-    $colRight.BackColor = $theme.Back
-    Register-Themed -Control $colRight -Role 'back'
-
-    $serviceGrid.Controls.Add($colLeft, 0, 0)
-    $serviceGrid.Controls.Add($colRight, 1, 0)
 
     $gGlobalize = Gui-ServiceGroup -Title 'Глобализация и антиреклама (без root)' -Buttons @(
         (New-ServiceButton 'Чеклист твиков глобализации (11 пунктов)' { Gui-GlobalizeChecklistDialog } -Accent -Hint 'Живой статус 11 твиков: показывает что уже применено, что не требуется на вашей прошивке, и срок действия каждого твика. [Постоянно / без root]'),
@@ -2097,9 +2076,20 @@ public class Op16Dpi {
         (New-ServiceButton 'Отключить рекламные пакеты (ads -Apply)' { Gui-Run 'Реклама' { Invoke-Ads -Apply; Gui-FillRestore } } -CapKey 'ads_sys' -Hint 'Жёстко отключает системные рекламные пакеты ColorOS и HyperOS / MIUI с точкой восстановления. Для Samsung и других оболочек используйте Умную рекламорезку или AdGuard DNS. [Постоянно]'),
         (New-ServiceButton 'Твики экрана, герцовки, анимаций и сети' { Gui-DisplayTweaksDialog } -Hint 'Автоматически определяет частоты матрицы (60/90/120/144 Гц), ускоряет анимации до 0.5x [Постоянно], убирает боковой экран и включает Wi-Fi ADB TCP/5555 [До перезагрузки].'),
         (New-ServiceButton 'Включить GMS и проверить Play Маркет' { Gui-Run 'GMS' { Enable-Gms } } -Hint 'Включает Google Mobile Services (oplus_gms_enable=1), добавляет GMS/Play Store/Android Auto в белый список Doze и проверяет наличие Play Маркета. [Постоянно]'),
-        (New-ServiceButton 'Morphe Desktop (патчер APK на ПК, Java 21+)' { Gui-Run 'Morphe Desktop' { Invoke-AppsCli -Ids @('morphe_desktop') } } -Hint 'Скачивает официальный morphe-desktop-all.jar с GitHub и запускает внешний десктоп-патчер на ПК (требуется Java 21+). На сам телефон ничего лишнего не ставит.')
+        (New-ServiceButton 'Morphe Desktop (патчер APK на ПК, Java 21+)' { Gui-Run 'Morphe Desktop' { Invoke-AppsCli -Ids @('morphe_desktop') } } -Hint 'Скачивает morphe-desktop-all.jar с GitHub. Если Java 21+ отсутствует, предлагает автоустановку Eclipse Temurin JRE 21 (.msi) или открывает сайт загрузки.')
     )
-    $colLeft.Controls.Add($gGlobalize)
+
+    $gApk = Gui-ServiceGroup -Title 'Программы, Shizuku и бэкапы (без root)' -Buttons @(
+        (New-ServiceButton 'Каталог приложений (FOSS / Izzy / GCam / Global)' { Gui-CatalogDialog } -Accent -Hint 'Магазин v6: 64+ проверенных программ + живой поиск по F-Droid, IzzyOnDroid (~1 400 APK), GitHub Releases, GCam Hub, APKMirror и Global Pack (288 APK).'),
+        (New-ServiceButton 'Shizuku: скачать и запустить по ADB  [До ребута]' { Gui-ShizukuDialog } -Accent -Hint 'Скачивает актуальный Shizuku с GitHub, ставит на телефон и запускает ADB-демон без root для Canta и системных утилит. ДЕЙСТВУЕТ ДО ПЕРЕЗАГРУЗКИ телефона — после ребута нажмите запуск снова.'),
+        (New-ServiceButton 'Установить .apk / .apks / .apkm / .xapk (Анализ -> Установка)' { Gui-ApkAnalyzerDialog } -Hint 'Выбирает .apk / .apks / .apkm / .xapk, проверяет права/подпись/версию и устанавливает с автообходом Streamed Install. Даже при предупреждениях установку не блокирует.'),
+        (New-ServiceButton 'Установить APK/бандлы из папки apks\' { Gui-Run 'Установка APK' { Install-Apks } } -Hint 'Пакетно устанавливает все .apk / .apks / .apkm / .xapk файлы из папки apks\ внутри тулкита.'),
+        (New-ServiceButton 'Неиспользуемые приложения (Last Used)' { Gui-UnusedAppsDialog } -Hint 'Читает статистику запусков (dumpsys usagestats) и сортирует «Никогда не открывалось» и самые старые программы сверху для безопасного удаления/отключения с бэкапом APK.'),
+        (New-ServiceButton 'Перенос с телефона на телефон (APK / данные)' { Gui-TransferDialog } -Hint 'Метод 1 (без root): перенос сторонних APK, Split-APK и OBB с защитой от дублей. Метод 2 (с root su на обоих телефонах): перенос данных /data/data (также вынесен на вкладку Root).'),
+        (New-ServiceButton 'Мастер первого запуска (из коробки)' { Gui-SetupWizardDialog } -Hint 'Пошаговый сценарий для нового телефона из коробки: точка восстановления -> деблоат -> безопасная глобализация -> базовые программы -> мессенджеры.'),
+        (New-ServiceButton 'Быстрый бэкап DCIM / Фото на ПК (ADB)' { Gui-MediaBackupDialog } -Hint 'Копирует фото, видео и документы (DCIM, Pictures, Documents, Download) с телефона на ПК по кабелю, пропуская уже сохранённые совпадения («дозаливка»).'),
+        (New-ServiceButton 'Аудит разрешений / Проверка после OTA' { Gui-Run 'Аудит и OTA' { Invoke-PermsCli; Invoke-PostOtaCli } } -Hint 'Показывает выданные опасные разрешения (камера, микрофон, геолокация, SMS) и проверяет, не восстановило ли обновление системы (OTA) ранее убранные пакеты.')
+    )
 
     $gOemFeatures = Gui-ServiceGroup -Title 'Прошивки и системные роли Android' -Buttons @(
         (New-ServiceButton 'HyperOS / MIUI: открыть экран автозапуска' { Gui-Run 'Автозапуск' { Invoke-Autostart } } -CapKey 'xiaomi' -Hint 'Только для Xiaomi / Redmi / POCO: открывает скрытый экран «Автозапуск», чтобы мессенджеры и будильники не убивались в фоне. [Постоянно после включения на экране]'),
@@ -2112,7 +2102,6 @@ public class Op16Dpi {
         (New-ServiceButton 'CN ColorOS Пуш-буст (фон GMS + анти-заморозка)' { Gui-CnPushBoostDialog } -Hint 'Без установки сторонних APK: снимает Doze/фон для GMS и сторонних программ, отключает use_freezer и phantom_procs, а также показывает чеклист Clone Phone / замочка / Gmail. [Постоянно, проверить после OTA]'),
         (New-ServiceButton 'Часы (Huawei / Wear OS / OHealth)' { Gui-Run 'Часы' { Show-WearInfo } } -Hint 'Проверяет установленные приложения умных часов и даёт рекомендации по снятию ограничений фона и уведомлений, чтобы часы не отваливались. [Инфо]')
     )
-    $colLeft.Controls.Add($gOemFeatures)
 
     $gNetLocale = Gui-ServiceGroup -Title 'Сеть, Wi-Fi ADB и ввод с ПК' -Buttons @(
         (New-ServiceButton 'Проверить локали приложений (Android 13+)' { Gui-Run 'Язык приложений' { Invoke-LocaleCli } } -Hint 'Показывает и позволяет задавать индивидуальный язык интерфейса для отдельных приложений (cmd locale, Android 13+ / SDK 33+). [Постоянно]'),
@@ -2124,29 +2113,6 @@ public class Op16Dpi {
         (New-ServiceButton 'Подключить по Wi-Fi (ADB pair)  [До ребута]' { Gui-PairDialog } -Hint 'Сопряжение и подключение к ADB по Wi-Fi без кабеля (Android 11+). Сессия сбрасывается после перезагрузки телефона. [До перезагрузки]'),
         (New-ServiceButton 'Ввод текста с ПК и скриншот экрана' { Gui-RemoteInputDialog } -Hint 'Позволяет быстро печатать пароли, ссылки и команды с клавиатуры ПК прямо в активное поле на телефоне и делать PNG-скриншот экрана в папку отчётов. [Однократно]')
     )
-    $colLeft.Controls.Add($gNetLocale)
-
-    $gApk = Gui-ServiceGroup -Title 'Программы, Shizuku и бэкапы (без root)' -Buttons @(
-        (New-ServiceButton 'Каталог приложений (FOSS / Izzy / GCam / Global)' { Gui-CatalogDialog } -Accent -Hint 'Магазин v6: 64+ проверенных программ + живой поиск по F-Droid, IzzyOnDroid (~1 400 APK), GitHub Releases, GCam Hub, APKMirror и Global Pack (288 APK).'),
-        (New-ServiceButton 'Shizuku: скачать и запустить по ADB  [До ребута]' { Gui-ShizukuDialog } -Accent -Hint 'Скачивает актуальный Shizuku с GitHub, ставит на телефон и запускает ADB-демон без root для Canta и системных утилит. ДЕЙСТВУЕТ ДО ПЕРЕЗАГРУЗКИ телефона — после ребута нажмите запуск снова.'),
-        (New-ServiceButton 'Неиспользуемые приложения (Last Used)' { Gui-UnusedAppsDialog } -Hint 'Читает статистику запусков (dumpsys usagestats) и сортирует «Никогда не открывалось» и самые старые программы сверху для безопасного удаления/отключения с бэкапом APK.'),
-        (New-ServiceButton 'Перенос с телефона на телефон (APK / данные)' { Gui-TransferDialog } -Hint 'Метод 1 (без root): перенос сторонних APK, Split-APK и OBB с защитой от дублей. Метод 2 (с root su на обоих телефонах): перенос данных /data/data (также вынесен на вкладку Root).'),
-        (New-ServiceButton 'Мастер первого запуска (из коробки)' { Gui-SetupWizardDialog } -Hint 'Пошаговый сценарий для нового телефона из коробки: точка восстановления -> деблоат -> безопасная глобализация -> базовые программы -> мессенджеры.'),
-        (New-ServiceButton 'Анализатор APK (права, подпись -> установить)' { Gui-ApkAnalyzerDialog } -Hint 'Разбирает .apk / .apks / .apkm / .xapk ДО установки: опасные права (SMS, Доступность), SHA-256 подписи, targetSdk и сравнение с версией на телефоне.'),
-        (New-ServiceButton 'Быстрый бэкап DCIM / Фото на ПК (ADB)' { Gui-MediaBackupDialog } -Hint 'Копирует фото, видео и документы (DCIM, Pictures, Documents, Download) с телефона на ПК по кабелю, пропуская уже сохранённые совпадения («дозаливка»).'),
-        (New-ServiceButton 'Установить .apk / .apks / .apkm / .xapk (файл)' {
-            $ofd = New-Object System.Windows.Forms.OpenFileDialog
-            $ofd.Multiselect = $true
-            $ofd.Filter = 'Android Packages (*.apk;*.apks;*.apkm;*.xapk;*.zip)|*.apk;*.apks;*.apkm;*.xapk;*.zip'
-            if ($ofd.ShowDialog($script:Gui.Form) -eq 'OK' -and $ofd.FileNames.Count -gt 0) {
-                $files = @($ofd.FileNames)
-                Gui-Run 'Установка пакета' { Install-Apks -Paths $files }
-            }
-        } -Hint 'Устанавливает одиночные APK и сплит-бандлы (.apks / .apkm / .xapk / .zip) с автообходом ошибок Streamed Install через временный push в /data/local/tmp/. [Постоянно]'),
-        (New-ServiceButton 'Установить APK/бандлы из папки apks\' { Gui-Run 'Установка APK' { Install-Apks } } -Hint 'Пакетно устанавливает все .apk / .apks / .apkm / .xapk файлы из папки apks\ внутри тулкита.'),
-        (New-ServiceButton 'Аудит разрешений / Проверка после OTA' { Gui-Run 'Аудит и OTA' { Invoke-PermsCli; Invoke-PostOtaCli } } -Hint 'Показывает выданные опасные разрешения (камера, микрофон, геолокация, SMS) и проверяет, не восстановило ли обновление системы (OTA) ранее убранные пакеты.')
-    )
-    $colRight.Controls.Add($gApk)
 
     $gReport = Gui-ServiceGroup -Title 'Поддержка, диагностика и прошивки' -Buttons @(
         (New-ServiceButton 'Собрать Support ZIP (для GitHub issue)' { Gui-Run 'Диагностика' { [void](New-SupportBundle) } } -Accent -Hint 'Собирает обезличенный ZIP-бандл (пропы прошивки, списки пакетов, журналы без личных данных) для добавления поддержки новой модели на GitHub.'),
@@ -2163,12 +2129,16 @@ public class Op16Dpi {
                 }
             }
         } -Hint 'Проверяет последний релиз Android-CN-To-Global-Toolkit на GitHub и сравнивает с текущей версией.'),
+        (New-ServiceButton 'История телефона и ROM watch (Показать / Скрыть)' { Gui-ToggleHistoryPane } -Hint 'Открывает или закрывает панель истории действий телефона и кастомных прошивок (ROM watch) под живым логом команд.'),
         (New-ServiceButton 'Проверить прошивки + Гайд (Unlock -> ROM)' { Gui-RomGuideDialog } -Hint 'Ищет кастомные прошивки под вашу модель и ведёт по маршруту: Этап 1 (разблокировка загрузчика и правила OEM / ARB) -> Этап 2 (пошаговая установка прошивки).'),
         (New-ServiceButton 'Разблокировка загрузчика, ARB и гайды Root' { Gui-UnlockPrepDialog } -Hint 'Дублирующая кнопка: проверяет состояние загрузчика, ARB OnePlus (oparb.pages.dev), Knox Samsung, гайд для вашего бренда и поиск на XDA по модели.'),
         (New-ServiceButton 'Получить Root / Temp-Root (гайды)' { Gui-RootGuideDialog } -Hint 'Дублирующая кнопка: открывает список гайдов KernelSU, APatch, Magisk, Temp-Root, Shizuku и поиск по вашей модели на XDA / 4PDA.'),
         (New-ServiceButton 'Открыть папку журнала / отчётов' { Start-Process -FilePath $script:ReportsDir } -Hint 'Открывает папку reports\ с текстовыми отчётами, скриншотами и Support ZIP.')
     )
-    $colRight.Controls.Add($gReport)
+
+    foreach ($sg in @($gGlobalize, $gApk, $gOemFeatures, $gNetLocale, $gReport)) {
+        $serviceGrid.Controls.Add($sg)
+    }
 
     # --- Вкладка Root (всё, что требует root (su), а также загрузчик / гайды) ---
     $pageRoot = Add-GuiTab -Title 'Root'
@@ -2212,10 +2182,20 @@ public class Op16Dpi {
     $rootQuickStrip.BackColor = $theme.Back
     Register-Themed -Control $rootQuickStrip -Role 'back'
     foreach ($rq in @(
-        @{ Text = 'Разблокировка + ARB'; W = 175; Acc = $true;  Click = { Gui-UnlockPrepDialog } },
-        @{ Text = 'Гайды Root / Temp-Root'; W = 195; Acc = $true; Click = { Gui-RootGuideDialog } },
-        @{ Text = 'Прошивки: Unlock -> ROM'; W = 190; Acc = $false; Click = { Gui-RomGuideDialog } },
-        @{ Text = 'Поиск гайда модели (XDA)'; W = 195; Acc = $false; Click = {
+        @{ Text = 'Разблокировка + ARB'; W = 160; Acc = $true;  Click = { Gui-UnlockPrepDialog } },
+        @{ Text = 'Гайды Root / Temp-Root'; W = 180; Acc = $true; Click = { Gui-RootGuideDialog } },
+        @{ Text = 'Прошивки: Unlock -> ROM'; W = 180; Acc = $false; Click = { Gui-RomGuideDialog } },
+        @{ Text = 'Промпт для ИИ (Root/Unlock)'; W = 215; Acc = $false; Click = {
+            Gui-Run 'Промпт для ИИ' {
+                $pr = Get-AiUnlockPrompt
+                try { [Windows.Forms.Clipboard]::SetText($pr) } catch { try { $pr | Set-Clipboard } catch { } }
+                Say ''
+                Say $pr
+                Ok 'Промпт с параметрами вашего телефона скопирован в буфер обмена! Вставьте его в ChatGPT / Gemini / Claude / DeepSeek.'
+                $null = Show-Msg (T 'Промпт с параметрами вашего телефона скопирован в буфер обмена! Вставьте его (Ctrl+V) в ChatGPT / Gemini / Claude / DeepSeek.'), (T 'Промпт для ИИ'), 'OK', 'Information'
+            }
+        } },
+        @{ Text = 'Поиск гайда модели (XDA)'; W = 185; Acc = $false; Click = {
             $qParts = @('bootloader unlock')
             if ($script:DeviceProfile) {
                 $qParts = @($script:DeviceProfile.Family, $script:DeviceProfile.Model, $script:DeviceProfile.Device, 'bootloader unlock') | Where-Object { $_ -and $_ -ne 'Другое' }
@@ -2241,39 +2221,17 @@ public class Op16Dpi {
     $rootScroll.AutoScroll = $true
     $rootScroll.BackColor = $theme.Back
     $rootGrid = New-Object System.Windows.Forms.FlowLayoutPanel
-    $rootGrid.Location = New-Object Drawing.Point(0, 0)
+    $rootGrid.Dock = 'Top'
     $rootGrid.FlowDirection = 'LeftToRight'
     $rootGrid.WrapContents = $true
     $rootGrid.AutoSize = $true
     $rootGrid.AutoSizeMode = 'GrowAndShrink'
     $rootGrid.BackColor = $theme.Back
     $rootScroll.Controls.Add($rootGrid)
-    $rootScroll.Add_SizeChanged({
-        try {
-            $w = [Math]::Max(320, ($rootScroll.ClientSize.Width - 6))
-            $rootGrid.MaximumSize = New-Object Drawing.Size($w, 0)
-        } catch { }
-    })
     $rootHost = New-DarkScrollHost -Control $rootScroll -Theme $theme -BackRole 'back'
     $rootLay.Controls.Add($rootHost, 0, 2)
     Register-Themed -Control $rootScroll -Role 'back'
     Register-Themed -Control $rootGrid -Role 'back'
-
-    $rootColLeft = New-Object System.Windows.Forms.FlowLayoutPanel
-    $rootColLeft.FlowDirection = 'TopDown'
-    $rootColLeft.WrapContents = $false
-    $rootColLeft.AutoSize = $true
-    $rootColLeft.Padding = New-Object Windows.Forms.Padding(0, 0, (S 12), (S 8))
-    $rootColLeft.BackColor = $theme.Back
-    Register-Themed -Control $rootColLeft -Role 'back'
-
-    $rootColRight = New-Object System.Windows.Forms.FlowLayoutPanel
-    $rootColRight.FlowDirection = 'TopDown'
-    $rootColRight.WrapContents = $false
-    $rootColRight.AutoSize = $true
-    $rootColRight.Padding = New-Object Windows.Forms.Padding(0, 0, (S 4), (S 8))
-    $rootColRight.BackColor = $theme.Back
-    Register-Themed -Control $rootColRight -Role 'back'
 
     # Важно: блок Разблокировки и Гайдов ставим ПЕРВЫМ, чтобы на любом экране/DPI он был виден сразу без прокрутки вправо.
     $gRootPrep = Gui-ServiceGroup -Title 'Загрузчик, ARB, получение Root и прошивка' -Buttons @(
@@ -2289,7 +2247,6 @@ public class Op16Dpi {
             else { Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @('-List') } }
         } -Hint 'Настраивает фоновое задание Планировщика Windows для уведомлений о новых кастомных ROM (единственная опциональная запись в систему) или показывает сохранённый список.')
     )
-    $rootColLeft.Controls.Add($gRootPrep)
 
     $gRootMods = Gui-ServiceGroup -Title 'Root-модификации системы (требуется su)' -Buttons @(
         (New-ServiceButton 'Конструктор Root-патча (Magisk / KernelSU / APatch)' { Gui-RootPatchDialog } -Accent -CapKey 'root' -Hint 'Собирает и (при наличии su) прошивает ZIP-модуль: Global GMS Unlock, Wear OS фикс, Google Discover слева (REGION_NAME=IN), Global Doze, Extended Desktop Mode, VoLTE/VoWiFi. Нарушает Play Integrity. [Только Root · Постоянно]'),
@@ -2303,12 +2260,11 @@ public class Op16Dpi {
         (New-ServiceButton 'Перенос с /data/data (Метод 2: Root на обоих тел.)' { Gui-TransferDialog } -CapKey 'root' -Hint 'Открывает мастер переноса для Метода 2 (полный перенос данных и кэша программ из /data/data). Требует root (su) и на старом, и на новом телефоне!'),
         (New-ServiceButton 'LSPosed-модули в Каталоге (нужен Zygisk + LSPosed)' { Gui-CatalogDialog } -Hint 'В Каталоге открывается группа LSPosed-модулей (ColorOSNotifyIcon, Sumi, MIUINativeNotifyIcon, C17 Statusbar, HyperIsland) — для их работы нужен Root + Zygisk + LSPosed.')
     )
-    $rootColRight.Controls.Add($gRootMods)
 
-    $rootGrid.Controls.Add($rootColLeft)
-    $rootGrid.Controls.Add($rootColRight)
+    $rootGrid.Controls.Add($gRootPrep)
+    $rootGrid.Controls.Add($gRootMods)
 
-    # --- Постоянный журнал справа ---
+    # --- Постоянный журнал справа (История / ROM watch сворачивается и закрывается) ---
     $rightPane = New-Object System.Windows.Forms.TableLayoutPanel
     $rightPane.Dock = 'Fill'
     $rightPane.Padding = New-Object Windows.Forms.Padding((S 6), 0, (S 6), 0)
@@ -2316,11 +2272,38 @@ public class Op16Dpi {
     $rightPane.RowCount = 5
     [void]$rightPane.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 36))))
     [void]$rightPane.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 20))))
-    [void]$rightPane.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 62)))
-    [void]$rightPane.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 20))))
-    [void]$rightPane.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 38)))
+    [void]$rightPane.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$rightPane.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, 0)))
+    [void]$rightPane.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 0)))
     $mainSplit.Panel2.Controls.Add($rightPane)
     Register-Themed -Control $rightPane -Role 'back'
+    $script:Gui.RightPane = $rightPane
+    $script:Gui.HistoryOpen = $false
+
+    function Gui-ToggleHistoryPane {
+        param([Nullable[bool]]$Show = $null)
+        if (-not $script:Gui -or -not $script:Gui.RightPane) { return }
+        $open = if ($null -ne $Show) { [bool]$Show } else { -not [bool]$script:Gui.HistoryOpen }
+        $script:Gui.HistoryOpen = $open
+        $rp = $script:Gui.RightPane
+        if ($open) {
+            $rp.RowStyles[2].Height = 62
+            $rp.RowStyles[3].Height = (S 24)
+            $rp.RowStyles[4].Height = 38
+            if ($script:Gui.HistHeaderBar) { $script:Gui.HistHeaderBar.Visible = $true }
+            if ($script:Gui.JournalWrap) { $script:Gui.JournalWrap.Visible = $true }
+            Gui-UpdateJournal
+        } else {
+            $rp.RowStyles[2].Height = 100
+            $rp.RowStyles[3].Height = 0
+            $rp.RowStyles[4].Height = 0
+            if ($script:Gui.HistHeaderBar) { $script:Gui.HistHeaderBar.Visible = $false }
+            if ($script:Gui.JournalWrap) { $script:Gui.JournalWrap.Visible = $false }
+        }
+        if ($script:Gui.HistoryBtn) {
+            Set-GuiText -Control $script:Gui.HistoryBtn -RuText $(if ($open) { 'Скрыть' } else { 'История' })
+        }
+    }
 
     $barRight = New-Object System.Windows.Forms.TableLayoutPanel
     $barRight.Dock = 'Fill'
@@ -2339,8 +2322,8 @@ public class Op16Dpi {
     $lblJournalTitle = New-Object System.Windows.Forms.Label
     $lblJournalTitle.Text = 'Живой журнал'
     $lblJournalTitle.AutoSize = $true
-    $lblJournalTitle.Font = (New-UiFont -Size 9.5 -Style Bold)
-    $lblJournalTitle.Margin = New-Object Windows.Forms.Padding(0, (S 8), (S 8), 0)
+    $lblJournalTitle.Font = (New-UiFont -Size 9 -Style Bold)
+    $lblJournalTitle.Margin = New-Object Windows.Forms.Padding(0, (S 8), (S 4), 0)
     $rightLeft.Controls.Add($lblJournalTitle)
     Register-Themed -Control $lblJournalTitle -Role 'label'
 
@@ -2349,9 +2332,9 @@ public class Op16Dpi {
     $logStatusBadge.UseMnemonic = $false
     $logStatusBadge.AutoSize = $false
     $logStatusBadge.AutoEllipsis = $true
-    $logStatusBadge.Size = New-Object Drawing.Size((S 140), (S 22))
+    $logStatusBadge.Size = New-Object Drawing.Size((S 132), (S 22))
     $logStatusBadge.TextAlign = 'MiddleCenter'
-    $logStatusBadge.Font = (New-UiFont -Size 8 -Style Bold)
+    $logStatusBadge.Font = (New-UiFont -Size 7.5 -Style Bold)
     $logStatusBadge.Margin = New-Object Windows.Forms.Padding(0, (S 6), 0, 0)
     $logStatusBadge.ForeColor = [Drawing.Color]::White
     $logStatusBadge.BackColor = $theme.Muted
@@ -2368,9 +2351,9 @@ public class Op16Dpi {
 
     $btnLogs = New-Object System.Windows.Forms.Button
     $btnLogs.Text = 'Папка'
-    $btnLogs.Width = (S 54)
+    $btnLogs.Width = (S 56)
     $btnLogs.Height = (S 24)
-    $btnLogs.Margin = New-Object Windows.Forms.Padding((S 3), (S 5), 0, 0)
+    $btnLogs.Margin = New-Object Windows.Forms.Padding((S 2), (S 5), 0, 0)
     $btnLogs.FlatStyle = 'Flat'
     $btnLogs.Add_Click({ Start-Process -FilePath $script:LogsDir })
     $rightBtns.Controls.Add($btnLogs)
@@ -2379,18 +2362,19 @@ public class Op16Dpi {
 
     $btnJournal = New-Object System.Windows.Forms.Button
     $btnJournal.Text = 'История'
-    $btnJournal.Width = (S 60)
+    $btnJournal.Width = (S 66)
     $btnJournal.Height = (S 24)
-    $btnJournal.Margin = New-Object Windows.Forms.Padding((S 3), (S 5), 0, 0)
+    $btnJournal.Margin = New-Object Windows.Forms.Padding((S 2), (S 5), 0, 0)
     $btnJournal.FlatStyle = 'Flat'
-    $btnJournal.Add_Click({ Gui-UpdateJournal })
+    $btnJournal.Add_Click({ Gui-ToggleHistoryPane })
     $rightBtns.Controls.Add($btnJournal)
     $script:Gui.Buttons.Add($btnJournal)
+    $script:Gui.HistoryBtn = $btnJournal
     Register-Themed -Control $btnJournal -Role 'button'
 
     $btnClearLog = New-Object System.Windows.Forms.Button
     $btnClearLog.Text = 'Очистить'
-    $btnClearLog.Width = (S 62)
+    $btnClearLog.Width = (S 70)
     $btnClearLog.Height = (S 24)
     $btnClearLog.Margin = New-Object Windows.Forms.Padding(0, (S 5), 0, 0)
     $btnClearLog.FlatStyle = 'Flat'
@@ -2425,12 +2409,34 @@ public class Op16Dpi {
     $script:Gui.LogBox = $logBox
     Register-Themed -Control $logBox -Role 'richbox'
 
+    $histHeaderBar = New-Object System.Windows.Forms.TableLayoutPanel
+    $histHeaderBar.Dock = 'Fill'
+    $histHeaderBar.ColumnCount = 2
+    $histHeaderBar.RowCount = 1
+    [void]$histHeaderBar.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$histHeaderBar.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::AutoSize)))
+    $histHeaderBar.Visible = $false
+    $rightPane.Controls.Add($histHeaderBar, 0, 3)
+    Register-Themed -Control $histHeaderBar -Role 'back'
+    $script:Gui.HistHeaderBar = $histHeaderBar
+
     $lblHist = New-Object System.Windows.Forms.Label
     $lblHist.Text = 'История телефона и ROM watch:'
-    $lblHist.AutoSize = $true
-    $lblHist.Margin = New-Object Windows.Forms.Padding(0, (S 4), 0, 0)
-    $rightPane.Controls.Add($lblHist, 0, 3)
+    $lblHist.Dock = 'Fill'
+    $lblHist.TextAlign = 'MiddleLeft'
+    $histHeaderBar.Controls.Add($lblHist, 0, 0)
     Register-Themed -Control $lblHist -Role 'dim'
+
+    $btnCloseHist = New-Object System.Windows.Forms.Button
+    $btnCloseHist.Text = '✕ Закрыть'
+    $btnCloseHist.Width = (S 76)
+    $btnCloseHist.Height = (S 20)
+    $btnCloseHist.FlatStyle = 'Flat'
+    $btnCloseHist.Margin = New-Object Windows.Forms.Padding(0, (S 2), 0, 0)
+    $btnCloseHist.Add_Click({ Gui-ToggleHistoryPane -Show $false })
+    $histHeaderBar.Controls.Add($btnCloseHist, 1, 0)
+    $script:Gui.Buttons.Add($btnCloseHist)
+    Register-Themed -Control $btnCloseHist -Role 'button'
 
     $journalBox = New-Object System.Windows.Forms.RichTextBox
     $journalBox.ReadOnly = $true
@@ -2440,7 +2446,10 @@ public class Op16Dpi {
     $journalBox.ScrollBars = 'Vertical'
     $journalBox.Font = (New-UiFont -Size 8.5 -Mono)
     $journalBox.Add_LinkClicked({ param($s, $e) try { if ($e.LinkText) { Start-Process -FilePath $e.LinkText } } catch { } })
-    $rightPane.Controls.Add((New-BorderWrap -Control $journalBox -InnerPadding (S 4)), 0, 4)
+    $journalWrap = New-BorderWrap -Control $journalBox -InnerPadding (S 4)
+    $journalWrap.Visible = $false
+    $rightPane.Controls.Add($journalWrap, 0, 4)
+    $script:Gui.JournalWrap = $journalWrap
     $script:Gui.JournalBox = $journalBox
     Register-Themed -Control $journalBox -Role 'richbox'
 

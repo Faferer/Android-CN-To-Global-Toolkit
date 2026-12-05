@@ -798,6 +798,27 @@ Test-Case 'v2.4.1: бэкап split-APK без чтения base.digests/oat (Pe
     }
 }
 
+Test-Case 'v2.5.0: вердикт разблокировки загрузчика (unlockprep), адаптивные Service/Root и скрытая история + EN' {
+    Reset-Fake
+    $uVivo = With-Device 'vivo' { Run @('unlockprep') }
+    $uLin  = With-Device 'lineage' { Run @('unlockprep') }
+    $uCn   = Run @('unlockprep')
+    $vOk = ($uVivo -match 'Вердикт:\s+ЗАКРЫТО') -and ($uLin -match 'Официально разблокируем') -and ($uCn -match 'Deep Testing')
+    $aiRu = Run @('unlockprep', '-AiPrompt')
+    $aiOk = ($aiRu -match 'PYB110') -and ($aiRu -match '6\.18\.21') -and ($aiRu -match 'init_boot\.img')
+
+    $env:OP16_LANG = 'en'
+    $enUl = With-Device 'vivo' { Run @('unlockprep') }
+    $aiEn = Run @('unlockprep', '-AiPrompt')
+    $env:OP16_LANG = 'ru'
+    $enOk = ($enUl -match 'Verdict:\s+LOCKED') -and ($aiEn -match 'init_boot\.img') -and (($enUl + $aiEn) -notmatch '\p{IsCyrillic}')
+
+    if (-not ($vOk -and $aiOk -and $enOk)) {
+        Write-Host ("DBG25 vOk=$vOk aiOk=$aiOk enOk=$enOk`nUVIVO=$uVivo`nULIN=$uLin`nUCN=$uCn`nAIRU=$aiRu`nENUL=$enUl")
+    }
+    return ($vOk -and $aiOk -and $enOk)
+}
+
 Write-Host ''
 Write-Host ('Пройдено: ' + $script:Pass + ', провалено: ' + $script:Fail)
 if ($script:Fail -gt 0) { exit 1 }

@@ -706,8 +706,8 @@ function Gui-ApkAnalyzerDialog {
             foreach ($pm in $inf.Permissions) { & $addL ('  • ' + $pm) $th.TextDim $false }
             $bInst.Enabled = $true
         } catch {
-            $box.Text = $_.Exception.Message
-            $bInst.Enabled = $false
+            $box.Text = ((T 'Не удалось разобрать манифест (') + $_.Exception.Message + (T ") — тем не менее пакет всё равно можно попробовать установить!"))
+            $bInst.Enabled = ($null -ne $script:PickedApkPath -and (Test-Path -LiteralPath $script:PickedApkPath))
         }
     }
 
@@ -927,13 +927,22 @@ function Gui-UnlockPrepDialog {
     $lay.Controls.Add($wrap, 0, 1)
 
     $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
-    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 100; $bClose.DialogResult = 'Cancel'
-    $bRestore = New-Object System.Windows.Forms.Button; Style-ModalButton $bRestore 'Восстановить отключённые службы' -Width 230 -Accent
-    $bDev = New-Object System.Windows.Forms.Button; Style-ModalButton $bDev 'Параметры разработчика' -Width 180
-    $bSearchModel = New-Object System.Windows.Forms.Button; Style-ModalButton $bSearchModel 'Поиск по модели (XDA)' -Width 165
-    $bGuide = New-Object System.Windows.Forms.Button; Style-ModalButton $bGuide 'Полный гайд' -Width 115
-    $bot.Controls.AddRange(@($bClose, $bRestore, $bDev, $bSearchModel, $bGuide))
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 90; $bClose.DialogResult = 'Cancel'
+    $bRestore = New-Object System.Windows.Forms.Button; Style-ModalButton $bRestore 'Восстановить службы' -Width 165 -Accent
+    $bDev = New-Object System.Windows.Forms.Button; Style-ModalButton $bDev 'Разработчик' -Width 115
+    $bAi = New-Object System.Windows.Forms.Button; Style-ModalButton $bAi 'Промпт для ИИ' -Width 130
+    $bSearchModel = New-Object System.Windows.Forms.Button; Style-ModalButton $bSearchModel 'Поиск (XDA)' -Width 110
+    $bGuide = New-Object System.Windows.Forms.Button; Style-ModalButton $bGuide 'Гайд' -Width 85
+    $bot.Controls.AddRange(@($bClose, $bRestore, $bAi, $bDev, $bSearchModel, $bGuide))
     $lay.Controls.Add($bot, 0, 2)
+
+    $bAi.Add_Click({
+        try {
+            $pr = Get-AiUnlockPrompt
+            try { [Windows.Forms.Clipboard]::SetText($pr) } catch { try { $pr | Set-Clipboard } catch { } }
+            $null = Show-Msg (T 'Промпт с параметрами вашего телефона скопирован в буфер обмена! Вставьте его (Ctrl+V) в ChatGPT / Gemini / Claude / DeepSeek.'), (T 'Промпт для ИИ'), 'OK', 'Information'
+        } catch { $null = Show-Msg $_.Exception.Message, (T 'Промпт для ИИ'), 'OK', 'Warning' }
+    })
 
     $script:UnlockUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
     $script:UnlockSearchUrl = 'https://xdaforums.com/'
@@ -944,7 +953,9 @@ function Gui-UnlockPrepDialog {
         $q = [uri]::EscapeDataString(((@($u.Profile.Family, $u.Profile.Model, $u.Profile.Device, 'bootloader unlock') | Where-Object { $_ -and $_ -ne 'Другое' }) -join ' '))
         $script:UnlockSearchUrl = 'https://xdaforums.com/search/?q=' + $q
         $script:UnlockRestoreList = @($u.NeedsRestoreList)
-        $lbl.Text = ($u.Profile.Family + ' ' + $u.Profile.Model + ' (' + $u.Profile.RomName + ') | ' + (T 'Загрузчик: ') + (T $u.BootState) + ' | OEM Unlock: ' + $u.OemAllowed + "`r`n`r`n" + (T $u.BrandRule))
+        $vTxt = if ($u.Verdict) { "`r`n" + (T 'Вердикт: ') + (T $u.Verdict) } else { '' }
+        $lbl.Text = ($u.Profile.Family + ' ' + $u.Profile.Model + ' (' + $u.Profile.RomName + ') | ' + (T 'Загрузчик: ') + (T $u.BootState) + ' | OEM Unlock: ' + $u.OemAllowed + $vTxt + "`r`n" + (T $u.BrandRule))
+        if ($u.VerdictLevel -eq 'Ok') { $lbl.ForeColor = $th.Ok } elseif ($u.VerdictLevel -eq 'Bad') { $lbl.ForeColor = $th.Bad } else { $lbl.ForeColor = $th.Warn }
         foreach ($s in $u.Services) {
             $idx = $grid.Rows.Add($s.Package, (T $s.Note), (T $s.Status))
             if ($s.NeedsRestore) { $grid.Rows[$idx].Cells['Status'].Style.ForeColor = $th.Warn }

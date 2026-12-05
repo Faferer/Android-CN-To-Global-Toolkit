@@ -349,13 +349,20 @@ try {
         }
         'display' {
             $act = if ($Opt['action']) { [string]$Opt['action'] } else { 'status' }
-            $hzV = if ($Opt['hz']) { [string]$Opt['hz'] } else { '120' }
+            $hzV = if ($Opt['hz']) { [string]$Opt['hz'] } else { 'auto' }
             Invoke-DisplayTweaks -Action $act -Hz $hzV
         }
         'unlockprep' {
+            if (Has-Opt 'aiprompt') {
+                $pr = Get-AiUnlockPrompt
+                try { $pr | Set-Clipboard -ErrorAction SilentlyContinue } catch { }
+                Say $pr
+                break
+            }
             $u = Get-MultiVendorUnlockStatus
             Head ('Подготовка к разблокировке: ' + $u.Profile.Family + ' ' + $u.Profile.Model)
             Say ('  Загрузчик: ' + (T $u.BootState) + ' | OEM Unlock: ' + $u.OemAllowed)
+            if ($u.Verdict) { Say ('  Вердикт:   ' + (T $u.Verdict)) }
             Say ('  ' + (T $u.BrandRule))
             foreach ($s in $u.Services) { Say ('  ' + $s.Package.PadRight(32) + (T $s.Status)) }
             Say ('  Гайд: ' + $u.GuideUrl)
