@@ -1,13 +1,14 @@
 ﻿# analyzer.ps1 - Анализатор APK перед установкой (права, SDK, SHA-256 подписи), инкрементальный бэкап DCIM/Documents и твики экрана/анимаций/бэндов.
 
 if (-not ('Op16ApkInspector' -as [type])) {
-    Add-Type -ReferencedAssemblies 'System.IO.Compression', 'System.IO.Compression.FileSystem', 'System.Security' -TypeDefinition @'
+    Add-Type -AssemblyName 'System.IO.Compression', 'System.IO.Compression.FileSystem', 'System.Security' -ErrorAction SilentlyContinue
+    $op16ApkCs = @'
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Reflection;
 using System.Security.Cryptography;
-using System.Security.Cryptography.Pkcs;
 using System.Text;
 
 public class Op16ApkInfo {
@@ -81,13 +82,22 @@ public static class Op16ApkInspector {
                         using (var ms = new MemoryStream())
                         using (var es = e.Open()) {
                             es.CopyTo(ms);
-                            var cms = new SignedCms();
-                            cms.Decode(ms.ToArray());
-                            if (cms.Certificates.Count > 0) {
-                                var cert = cms.Certificates[0];
-                                info.CertSubject = cert.Subject ?? "";
-                                using (var sha = SHA256.Create()) {
-                                    info.CertSha256 = BitConverter.ToString(sha.ComputeHash(cert.RawData)).Replace("-", "");
+                            var cmsType = Type.GetType("System.Security.Cryptography.Pkcs.SignedCms, System.Security", false);
+                            if (cmsType != null) {
+                                var cms = Activator.CreateInstance(cmsType);
+                                cmsType.GetMethod("Decode", new Type[] { typeof(byte[]) }).Invoke(cms, new object[] { ms.ToArray() });
+                                var certs = cmsType.GetProperty("Certificates").GetValue(cms, null) as System.Collections.ICollection;
+                                if (certs != null && certs.Count > 0) {
+                                    foreach (var certObj in certs) {
+                                        var cert = certObj as System.Security.Cryptography.X509Certificates.X509Certificate2;
+                                        if (cert != null) {
+                                            info.CertSubject = cert.Subject ?? "";
+                                            using (var sha = SHA256.Create()) {
+                                                info.CertSha256 = BitConverter.ToString(sha.ComputeHash(cert.RawData)).Replace("-", "");
+                                            }
+                                            break;
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -215,6 +225,11 @@ public static class Op16ApkInspector {
     }
 }
 '@
+    if ($PSVersionTable.PSEdition -eq 'Core') {
+        Add-Type -TypeDefinition $op16ApkCs
+    } else {
+        Add-Type -ReferencedAssemblies 'System.IO.Compression', 'System.IO.Compression.FileSystem', 'System.Security' -TypeDefinition $op16ApkCs
+    }
 }
 
 function Inspect-LocalApk {
