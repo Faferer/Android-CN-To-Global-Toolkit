@@ -351,7 +351,21 @@ if ($line -match '^install-multiple') {
     Write-Output 'Success'
     return
 }
+if ($line -match '^push\s+') {
+    Write-Output '1 file pushed.'
+    return
+}
 if ($line -match '^install\s') {
+    if ($env:OP16_FAKE_STREAMED_FAIL -eq 'user_restricted') {
+        Write-Output 'Performing Streamed Install'
+        [Console]::Error.WriteLine('adb: failed to install test.apk: Failure [INSTALL_FAILED_USER_RESTRICTED]')
+        exit 1
+    }
+    if ($env:OP16_FAKE_STREAMED_FAIL -eq '1') {
+        Write-Output 'Performing Streamed Install'
+        [Console]::Error.WriteLine('adb: failed to install test.apk: Failure [INSTALL_FAILED_INTERNAL_ERROR]')
+        exit 1
+    }
     $apk = @($argv | Where-Object { $_ -like '*.apk' }) | Select-Object -First 1
     if ($apk) {
         $pkg = [IO.Path]::GetFileNameWithoutExtension($apk)
@@ -412,7 +426,15 @@ if ($cmd -match '^uname -r') { Write-Output '6.18.21-android17-5-gf957accaf563-a
 
 if ($cmd -match '^pm path\s+(\S+)$') {
     $p = $Matches[1]
-    if ($paths.ContainsKey($p) -and $removed -notcontains $p) { Write-Output ('package:' + $paths[$p]) }
+    if ($p -eq 'moe.shizuku.privileged.api' -and $env:OP16_FAKE_SHIZUKU -eq '1') {
+        Write-Output 'package:/data/app/~~abc==/moe.shizuku.privileged.api-1==/base.apk'
+    } elseif ($paths.ContainsKey($p) -and $removed -notcontains $p) {
+        Write-Output ('package:' + $paths[$p])
+    }
+    return
+}
+if ($cmd -match '^pm install\s') {
+    Write-Output 'Success'
     return
 }
 if ($cmd -match '^pm list users') {
@@ -715,6 +737,19 @@ if ($cmd -match '^input tap (\d+) (\d+)') {
 }
 if ($cmd -match '^input ') { return }
 if ($cmd -match '^rm ') { return }
+if ($cmd -match '^monkey ') { return }
+if ($cmd -match 'moe\.shizuku\.privileged\.api/start\.sh') {
+    $state | Add-Member -NotePropertyName 'shizukuRunning' -NotePropertyValue $true -Force
+    Save-State
+    Write-Output 'shizuku starter ok'
+    return
+}
+if ($cmd -match '^ps -A \| grep shizuku') {
+    if ($state.PSObject.Properties['shizukuRunning'] -and $state.shizukuRunning) {
+        Write-Output 'u0_a255 9111 1 0 0 S moe.shizuku.privileged.api:shizuku_server'
+    }
+    return
+}
 if ($cmd -match '^find\s+/sdcard/([A-Za-z0-9_/-]+)') {
     if ($Matches[1] -eq 'DCIM') {
         Write-Output '10|/sdcard/DCIM/Camera/test1.jpg'

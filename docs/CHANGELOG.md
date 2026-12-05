@@ -1,5 +1,19 @@
 ﻿# История версий
 
+## 2.2.0 — 05.12.2026
+
+**Управление Shizuku по ADB, фикс `Performing Streamed Install`, поддержка `.apkm` (APKMirror) и переработанная 2-колоночная вкладка «Сервис»**
+
+* **Менеджер Shizuku по ADB (`Get-ShizukuStatus`, `Invoke-ShizukuManage`, `Gui-ShizukuDialog`, `toolkit.cmd shizuku`):**
+  * Показывает статус Shizuku (не установлен / остановлен / запущен), скачивает актуальный APK с GitHub (`RikkaApps/Shizuku`), устанавливает и запускает сервер через ADB (`start.sh` или `libshizuku.so`) без root.
+* **Исправлен баг `Performing Streamed Install` при установке APK (`Invoke-Adb`, `Install-LocalApkFile`):**
+  * `Invoke-Adb -AllowFail` больше не теряет `stderr` (теперь всегда видна точная причина вроде `INSTALL_FAILED_USER_RESTRICTED` или `INSTALL_FAILED_VERIFICATION_FAILURE` вместо голой строки `Performing Streamed Install`).
+  * Добавлен автоматический fallback через `adb push /data/local/tmp/ -> pm install -r -d -t`, если прошивка обрывает потоковую установку.
+* **Поддержка `.apkm` (APKMirror) и карточка APKMirror в Каталоге:**
+  * Инсталлятор и Анализатор APK теперь напрямую принимают бандлы `.apkm` рядом с `.apks` / `.xapk` / split-папками.
+* **Переработанная вкладка «Сервис» в GUI:**
+  * Убраны дублирующие кнопки рекламы и мелкие блоки с «воздухом» (в т.ч. «Xiaomi» → **«Прошивки: ColorOS, HyperOS / MIUI и Часы»**); все функции аккуратно сбалансированы в 2 равные колонки.
+
 ## 2.1.0 — 05.12.2026
 
 **ARB-чекер OnePlus, Матрица разблокировки всех брендов, Умная рекламорезка (`smartads`), Ускорение Каталога v6 + GCam + Подсказки**

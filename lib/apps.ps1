@@ -626,6 +626,23 @@ function Install-LocalApkFile {
     if (-not (Test-Path -LiteralPath $ApkPath)) { throw ('Файл не найден: ' + $ApkPath) }
     $out = Invoke-Adb -Arguments @('-s', $targetSerial, 'install', '-r', '-d', $ApkPath) -Timeout 300 -AllowFail
     if ($out -match 'Success') { return $true }
+    if ($out -match 'INSTALL_FAILED_DEPRECATED_SDK_VERSION') {
+        $out2 = Invoke-Adb -Arguments @('-s', $targetSerial, 'install', '-r', '-d', '--bypass-low-target-sdk-block', $ApkPath) -Timeout 300 -AllowFail
+        if ($out2 -match 'Success') { return $true }
+        $out = $out2
+    }
+    if ($out -notmatch 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|INSTALL_FAILED_USER_RESTRICTED') {
+        # Fallback через push в /data/local/tmp/ + pm install — обходит сбои Streamed Install на ряде CN-прошивок
+        $tmpRem = '/data/local/tmp/actg_' + ([Guid]::NewGuid().ToString('N').Substring(0, 6)) + '.apk'
+        try {
+            Invoke-Adb -Arguments @('-s', $targetSerial, 'push', $ApkPath, $tmpRem) -Timeout 180 -AllowFail | Out-Null
+            $pmOut = Invoke-Adb -Arguments @('-s', $targetSerial, 'shell', ('pm install -r -d -t "' + $tmpRem + '"')) -Timeout 300 -AllowFail
+            if ($pmOut -match 'Success') { return $true }
+            if ($pmOut) { $out = $pmOut }
+        } finally {
+            try { Invoke-Adb -Arguments @('-s', $targetSerial, 'shell', ('rm -f "' + $tmpRem + '"')) -AllowFail | Out-Null } catch { }
+        }
+    }
     throw (Format-AdbError $out)
 }
 
@@ -663,7 +680,7 @@ function Install-LocalPackageBundle {
         [void](Install-LocalApkFile -ApkPath $item.FullName -Serial $targetSerial)
         return [pscustomobject]@{ Kind = 'apk'; Parts = 1; Obb = 0 }
     }
-    if ($ext -notin @('.apks', '.xapk', '.zip')) {
+    if ($ext -notin @('.apks', '.xapk', '.apkm', '.zip')) {
         throw ('Неподдерживаемый формат пакета: ' + $ext)
     }
 

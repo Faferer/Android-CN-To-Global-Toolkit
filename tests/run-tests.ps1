@@ -398,7 +398,7 @@ Test-Case 'catalog.json v6 содержит GCam, LSPosed-модули, VPN, Mor
     $ids = @($cat.items | ForEach-Object { [string]$_.id })
     $grpIds = @($cat.groups | ForEach-Object { [string]$_.id })
     $fossCount = @($cat.items | Where-Object { $_.category -eq 'foss' }).Count
-    $hasAll = ('droidify' -in $ids) -and ('fdroid' -in $ids) -and ('obtainium' -in $ids) -and ('localsend' -in $ids) -and ('canta' -in $ids) -and ('shizuku' -in $ids) -and ('cromite' -in $ids) -and ('bitwarden' -in $ids) -and ('termux' -in $ids) -and ('sai' -in $ids) -and ('morphe' -in $ids) -and ('morphe_patches' -in $ids) -and ('revanced_gmscore' -in $ids) -and ('v2rayng' -in $ids) -and ('husi' -in $ids) -and ('happ' -in $ids) -and ('mihon' -in $ids) -and ('tiktok_you' -in $ids) -and ('gcam_hub' -in $ids) -and ('coloros_notify_icon' -in $ids) -and ('miui_notify_icon' -in $ids) -and ('c17_statusbar' -in $ids) -and ('hyperisland' -in $ids) -and ('sumi_notify' -in $ids) -and ('rustore' -notin $ids) -and ('tiktok_fix' -notin $ids)
+    $hasAll = ('droidify' -in $ids) -and ('fdroid' -in $ids) -and ('obtainium' -in $ids) -and ('localsend' -in $ids) -and ('canta' -in $ids) -and ('shizuku' -in $ids) -and ('cromite' -in $ids) -and ('bitwarden' -in $ids) -and ('termux' -in $ids) -and ('sai' -in $ids) -and ('morphe' -in $ids) -and ('morphe_patches' -in $ids) -and ('revanced_gmscore' -in $ids) -and ('v2rayng' -in $ids) -and ('husi' -in $ids) -and ('happ' -in $ids) -and ('mihon' -in $ids) -and ('tiktok_you' -in $ids) -and ('gcam_hub' -in $ids) -and ('apkmirror_web' -in $ids) -and ('coloros_notify_icon' -in $ids) -and ('miui_notify_icon' -in $ids) -and ('c17_statusbar' -in $ids) -and ('hyperisland' -in $ids) -and ('sumi_notify' -in $ids) -and ('rustore' -notin $ids) -and ('tiktok_fix' -notin $ids)
     $hasTags = (@($cat.items | Where-Object { -not $_.tags -or @($_.tags).Count -eq 0 -or -not $_.group }).Count -eq 0)
     $noAvatars = (@($cat.items | Where-Object { [string]$_.icon_url -match '^https://github\.com/[^/]+\.png' }).Count -eq 0)
     return ($cat.version -ge 6 -and ('vpn' -in $grpIds) -and @($cat.groups).Count -ge 8 -and $fossCount -ge 40 -and $hasAll -and $hasTags -and $noAvatars)
@@ -661,6 +661,49 @@ Test-Case 'v2.1.0: OnePlus ARB чекер (oparb), матрица OEM (vivo/Hono
     } finally {
         Remove-Item Env:\OP16_ARB_MOCK -ErrorAction SilentlyContinue
     }
+}
+
+Test-Case 'v2.2.0: фикс Performing Streamed Install (stderr + pm fallback), .apkm и Shizuku ADB запуск + EN' {
+    Reset-Fake
+    Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+
+    # 1. Фикс Streamed Install: fallback на pm install + явная ошибка INSTALL_FAILED_USER_RESTRICTED
+    $apkDummy = Join-Path $Tmp 'streamed_test.apk'
+    'apk' | Set-Content $apkDummy -Encoding UTF8
+    $env:OP16_FAKE_STREAMED_FAIL = '1'
+    $fbOut = Run @('install', '-Path', $apkDummy)
+    $fbOk = ($fbOut -match '\[✓\]\s+streamed_test\.apk')
+
+    $env:OP16_FAKE_STREAMED_FAIL = 'user_restricted'
+    $errOut = Run @('install', '-Path', $apkDummy)
+    Remove-Item Env:\OP16_FAKE_STREAMED_FAIL -ErrorAction SilentlyContinue
+    $errOk = ($errOut -match 'Установка через USB') -and ($errOut -notmatch '^Performing Streamed Install$')
+
+    # 2. Установка .apkm (APKMirror split bundle)
+    $apkmSrc = Join-Path $Tmp 'apkm_src'
+    New-Item -ItemType Directory -Path $apkmSrc -Force | Out-Null
+    'b1' | Set-Content (Join-Path $apkmSrc 'base.apk') -Encoding UTF8
+    'b2' | Set-Content (Join-Path $apkmSrc 'split_config.arm64_v8a.apk') -Encoding UTF8
+    $apkmPath = Join-Path $Tmp 'mirror_app.apkm'
+    if (Test-Path -LiteralPath $apkmPath) { Remove-Item -LiteralPath $apkmPath -Force }
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($apkmSrc, $apkmPath)
+    $apkmOut = Run @('install', '-Path', $apkmPath)
+    $apkmOk = ($apkmOut -match 'mirror_app\.apkm') -and ($apkmOut -match '2 APK')
+
+    # 3. Shizuku статус и запуск по ADB + EN
+    $env:OP16_FAKE_SHIZUKU = '1'
+    try {
+        $shzOut = Run @('shizuku', '-Start')
+        $shzEn  = With-Lang 'en' { Run @('shizuku', '-Start') }
+        $shzOk = ($shzOut -match 'активирован через ADB') -and ($shzEn -match 'Shizuku daemon started') -and ($shzEn -notmatch '\p{IsCyrillic}')
+    } finally {
+        Remove-Item Env:\OP16_FAKE_SHIZUKU -ErrorAction SilentlyContinue
+    }
+
+    if (-not ($fbOk -and $errOk -and $apkmOk -and $shzOk)) {
+        Write-Host ("DBG22 fbOk=$fbOk errOk=$errOk apkmOk=$apkmOk shzOk=$shzOk`nFB=$fbOut`nERR=$errOut`nAPKM=$apkmOut`nSHZ=$shzOut`nSHZEN=$shzEn")
+    }
+    return ($fbOk -and $errOk -and $apkmOk -and $shzOk)
 }
 
 Write-Host ''

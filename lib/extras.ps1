@@ -224,12 +224,12 @@ function Install-Apks {
     if ($Paths -and $Paths.Count -gt 0) {
         $targets = @($Paths)
     } else {
-        $files = @(Get-ChildItem -LiteralPath $script:ApkDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @('.apk', '.apks', '.xapk', '.zip') })
+        $files = @(Get-ChildItem -LiteralPath $script:ApkDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @('.apk', '.apks', '.xapk', '.apkm', '.zip') })
         $dirs = @(Get-ChildItem -LiteralPath $script:ApkDir -Directory -ErrorAction SilentlyContinue)
         $targets = @($files.FullName) + @($dirs.FullName)
     }
-    if ($targets.Count -eq 0) { Warn ('В папке ' + $script:ApkDir + ' нет .apk, .apks, .xapk или папок split-APK.'); return }
-    Head 'Установка APK / бандлов (.apks / .xapk)'
+    if ($targets.Count -eq 0) { Warn ('В папке ' + $script:ApkDir + ' нет .apk, .apks, .apkm, .xapk или папок split-APK.'); return }
+    Head 'Установка APK / бандлов (.apks / .apkm / .xapk)'
     foreach ($t in $targets) {
         $name = [IO.Path]::GetFileName($t)
         try {

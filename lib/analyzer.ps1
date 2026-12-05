@@ -706,3 +706,66 @@ function Invoke-QualcommEfsBandsCheck {
     Say '  [!] Внимание: универсальная автозапись EFS отключена во избежание слёта модема на других моделях. Редактируйте только по гайду вашей модели с сохранённым бэкапом выше.'
     return $bDir
 }
+
+function Get-ShizukuStatus {
+    Ensure-Device
+    $pmPath = (Invoke-Sh 'pm path moe.shizuku.privileged.api' -AllowFail).Trim()
+    $installed = ($pmPath -match 'package:(\S+)')
+    $apkPath = if ($installed) { $matches[1] } else { '' }
+    $psLine = (Invoke-Sh 'ps -A | grep shizuku' -AllowFail).Trim()
+    $svcDump = ''
+    if (-not $psLine) { $svcDump = (Invoke-Sh 'dumpsys activity services moe.shizuku.privileged.api' -AllowFail).Trim() }
+    $running = ($psLine -match 'shizuku_server|moe\.shizuku') -or ($svcDump -match 'ServiceRecord')
+    $statusTxt = if (-not $installed) { 'Не установлен' } elseif ($running) { 'Установлен и ЗАПУЩЕН (ADB)' } else { 'Установлен, но остановлен' }
+    return [pscustomobject]@{
+        Installed  = $installed
+        Running    = $running
+        ApkPath    = $apkPath
+        StatusText = $statusTxt
+    }
+}
+
+function Invoke-ShizukuManage {
+    param(
+        [switch]$Install,
+        [switch]$Start,
+        [switch]$Open
+    )
+    Ensure-Device
+    $st = Get-ShizukuStatus
+    Head 'Управление Shizuku (без root по ADB)'
+    Say ('  Текущий статус: ' + (T $st.StatusText))
+
+    if ($Install -or ($Start -and -not $st.Installed)) {
+        Say '  Устанавливаю Shizuku с GitHub (RikkaApps/Shizuku)...'
+        Invoke-AppsCli -Ids @('shizuku')
+        $st = Get-ShizukuStatus
+        if ($st.Installed) {
+            Invoke-Sh 'monkey -p moe.shizuku.privileged.api -c android.intent.category.LAUNCHER 1' -AllowFail | Out-Null
+            Start-Sleep -Milliseconds 900
+        }
+    }
+
+    if ($Start) {
+        if (-not $st.Installed) { throw 'Shizuku не установлен.' }
+        Say '  Запускаю сервер Shizuku через ADB...'
+        $shOut = Invoke-Sh 'sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh' -AllowFail
+        if (-not $shOut -or $shOut -match 'No such file|not found') {
+            $apkDirCmd = 'P=$(pm path moe.shizuku.privileged.api | head -n 1 | cut -d: -f2); D=$(dirname "$P"); LIB=$(find "$D/lib" -name "libshizuku.so" 2>/dev/null | head -n 1); if [ -n "$LIB" ]; then "$LIB"; else echo "NO_START_SH"; fi'
+            $shOut = Invoke-Sh $apkDirCmd -AllowFail
+        }
+        Start-Sleep -Milliseconds 600
+        $st2 = Get-ShizukuStatus
+        if ($st2.Running -or ($shOut -and $shOut -notmatch 'NO_START_SH|No such file|Permission denied')) {
+            Ok 'Сервер Shizuku активирован через ADB! Программы (Canta, OwnDroid и др.) могут запрашивать доступ.'
+        } else {
+            Warn 'Откройте Shizuku на экране телефона 1 раз (чтобы он создал start.sh), затем повторите запуск через ADB.'
+            Invoke-Sh 'monkey -p moe.shizuku.privileged.api -c android.intent.category.LAUNCHER 1' -AllowFail | Out-Null
+        }
+        $st = $st2
+    } elseif ($Open -and $st.Installed) {
+        Invoke-Sh 'monkey -p moe.shizuku.privileged.api -c android.intent.category.LAUNCHER 1' -AllowFail | Out-Null
+        Ok 'Shizuku открыт на телефоне.'
+    }
+    return $st
+}

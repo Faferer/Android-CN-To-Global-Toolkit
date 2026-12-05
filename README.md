@@ -2,9 +2,9 @@
 
 [Русский](README.md) · [English](README.en.md) · [AI / LLM Overview](llms.txt)
 
-[![Версия](https://img.shields.io/badge/версия-2.1.0-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
+[![Версия](https://img.shields.io/badge/версия-2.2.0-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
 [![Платформа](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)](docs/REQUIREMENTS.md)
-[![Тесты](https://img.shields.io/badge/тесты-60%20проверок-1f6f5c)](tests/run-tests.ps1)
+[![Тесты](https://img.shields.io/badge/тесты-61%20проверка-1f6f5c)](tests/run-tests.ps1)
 [![Лицензия](https://img.shields.io/badge/лицензия-MIT-blue)](LICENSE)
 
 > **Универсальный деблоатер и глобализатор CN-прошивок Android под Windows** (`ColorOS`, `OxygenOS`, `Realme UI`, `HyperOS`, `MIUI`, `Pixel`, `Samsung`, `vivo`, кастомные ROM). Ранее проект назывался `OnePlus16-Toolkit` — все старые ссылки продолжают автоматически перенаправляться сюда.
@@ -24,7 +24,8 @@
 * **переносит сторонние приложения и данные** между телефонами (Метод 1 без root: APK/Split-APK/OBB; Метод 2 с root: полный перенос `/data/data` после проверки `su` на обоих устройствах) с защитой от дублей и таблицей причин ошибок;
 * включает уведомления и звук по каждому каналу через штатные экраны + сортирует список по числу каналов;
 * управляет батареей: переводит в «Без ограничений», **ограничивает фон**, показывает **живые активные фоновые сервисы (RAM/svc)**, останавливает или отключает лишнее;
-* открывает **Магазин / Каталог v6 (62+ программы + параллельный онлайн-поиск по F-Droid, IzzyOnDroid ~1 400 APK и GitHub с сортировкой по релевантности)**, многопоточной фоновой загрузкой иконок, всплывающими подсказками (RU/EN + Dark/Light), `#camera` (**GCam Hub** BSG/AGC) и LSPosed-модулями (`ColorOSNotifyIcon`, `MIUINativeNotifyIcon`, `Sumi`, `Status C17`, `HyperIsland`), `v2rayNG`, `Husi`, `NekoBox`, `Happ`, `AmneziaVPN`, `Morphe`, `Morphe Patches`, `MicroG RE`, `Mihon`, `SAI`, `TikTok You` + `Global Pack (288 APK)`;
+* открывает **Магазин / Каталог v6 (63+ программы + параллельный онлайн-поиск по F-Droid, IzzyOnDroid ~1 400 APK и GitHub с сортировкой по релевантности)**, многопоточной фоновой загрузкой иконок, всплывающими подсказками (RU/EN + Dark/Light), `#camera` (**GCam Hub** BSG/AGC), **APKMirror (`.apkm`)** и LSPosed-модулями (`ColorOSNotifyIcon`, `MIUINativeNotifyIcon`, `Sumi`, `Status C17`, `HyperIsland`), `v2rayNG`, `Husi`, `NekoBox`, `Happ`, `AmneziaVPN`, `Morphe`, `Morphe Patches`, `MicroG RE`, `Mihon`, `SAI`, `TikTok You` + `Global Pack (288 APK)`;
+* управляет **Shizuku по ADB** (`shizuku`: скачка, установка и запуск сервера `start.sh`/`libshizuku.so` без root) и устанавливает бандлы `.apk` / `.apks` / **`.apkm`** / `.xapk` с обходом сбоев `Streamed Install`;
 * включает **Умную рекламорезку** (`smartads`: отключение рекламных флагов, ad-SDK, **маркетинговых каналов уведомлений** и авто-тумблеров на экране для **ColorOS, HyperOS, OriginOS (vivo), MagicOS (Honor) и Samsung**, НЕ удаляя Магазин, Браузер и обновления);
 * включает **Анализатор APK перед установкой** (разбор бинарного `AndroidManifest.xml`, SDK, SHA-256 подписи, опасные права SMS/звонки/спецвозможности, сравнение с версией на телефоне) и установку `.apk` / `.apks` / `.xapk` бандлов;
 * делает **инкрементальный бэкап `DCIM / Pictures / Documents / Download`** на ПК с пропуском уже сохранённых дублей («дозаливка»);
@@ -138,6 +139,7 @@ toolkit.cmd mediabackup [-Out dir]      инкрементальный бэка�
 toolkit.cmd display -Action anim05|maxhz|feed_off|wifi_adb_on   твики 0.5x, 120 Гц и Wi-Fi ADB
 toolkit.cmd unlockprep                  подготовка к разблокировке загрузчика + ARB (все бренды)
 toolkit.cmd smartads [-Apply] [-MuteChannels] [-UiAuto]   умная рекламорезка (сохранить Магазин/Браузер)
+toolkit.cmd shizuku [-Install] [-Start] установка и запуск Shizuku по ADB без root
 ```
 
 Общие ключи: `-Serial <id>`, если подключено несколько телефонов.

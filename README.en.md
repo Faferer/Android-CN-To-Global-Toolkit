@@ -2,9 +2,9 @@
 
 [English](README.en.md) · [Русский](README.md) · [AI / LLM Overview](llms.txt)
 
-[![Version](https://img.shields.io/badge/version-2.1.0-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
+[![Version](https://img.shields.io/badge/version-2.2.0-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)](docs/REQUIREMENTS.md)
-[![Tests](https://img.shields.io/badge/tests-60%20checks-1f6f5c)](tests/run-tests.ps1)
+[![Tests](https://img.shields.io/badge/tests-61%20checks-1f6f5c)](tests/run-tests.ps1)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 > **Universal Windows Android debloater & CN->Global tuner** for **ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, Pixel, Samsung, vivo, and custom ROMs**. Formerly `OnePlus16-Toolkit` — all legacy URLs redirect here automatically.
@@ -24,7 +24,8 @@ What it does:
 * **transfers apps & data** between phones (Method 1 rootless: APK/Split-APK/OBB; Method 2 rooted: full `/data/data` migration with mandatory dual-side `su` scan) featuring duplicate protection and detailed error explanations;
 * enables notifications and sound per channel and sorts by channel count;
 * manages battery optimization: Unrestricted, **Restrict background**, Force-stop, Disable, plus a **Live Running Background Services** monitor;
-* features **App Catalog v6 (62+ curated apps + parallel online search across F-Droid, IzzyOnDroid ~1,400 APKs & GitHub scored by relevance)**, multi-threaded icon caching, theme-aware RU/EN hover tooltips, `#camera` (**GCam Hub** BSG/AGC) & LSPosed modules (`ColorOSNotifyIcon`, `MIUINativeNotifyIcon`, `Sumi`, `Status C17`, `HyperIsland`), plus `v2rayNG`, `Husi`, `NekoBox`, `Happ`, `AmneziaVPN`, `Morphe`, `Morphe Patches`, `MicroG RE`, `Mihon`, `SAI`, `TikTok You`, and `Global Pack (288 APKs)`;
+* features **App Catalog v6 (63+ curated apps + parallel online search across F-Droid, IzzyOnDroid ~1,400 APKs & GitHub scored by relevance)**, multi-threaded icon caching, theme-aware RU/EN hover tooltips, `#camera` (**GCam Hub** BSG/AGC), **APKMirror (`.apkm`)** & LSPosed modules (`ColorOSNotifyIcon`, `MIUINativeNotifyIcon`, `Sumi`, `Status C17`, `HyperIsland`), plus `v2rayNG`, `Husi`, `NekoBox`, `Happ`, `AmneziaVPN`, `Morphe`, `Morphe Patches`, `MicroG RE`, `Mihon`, `SAI`, `TikTok You`, and `Global Pack (288 APKs)`;
+* manages **Shizuku via ADB** (`shizuku`: download, install & start daemon without root) and installs `.apk` / `.apks` / **`.apkm`** / `.xapk` bundles with automatic fallback for streamed-install restrictions;
 * provides **Smart Ad Cleaner** (`smartads`: turns off ad flags, pure ad-SDKs, **marketing notification channels**, and optional UI switches across **ColorOS, HyperOS, OriginOS (vivo), MagicOS (Honor) & Samsung** WITHOUT removing Store, Browser, or updates);
 * includes a **Pre-Install APK Analyzer** (parses Binary `AndroidManifest.xml`, SDKs, cert SHA-256, high-risk permissions & device version check) alongside `.apk` / `.apks` / `.xapk` bundle installation;
 * runs **incremental `DCIM / Pictures / Documents / Download` backups** over ADB skipping matching local files;
@@ -145,6 +146,7 @@ toolkit.cmd mediabackup [-Out dir]      incremental DCIM/Documents ADB backup
 toolkit.cmd display -Action anim05|maxhz|feed_off|wifi_adb_on   0.5x anim, 120 Hz & Wi-Fi ADB
 toolkit.cmd unlockprep                  multi-OEM bootloader unlock prep & ARB check
 toolkit.cmd smartads [-Apply] [-MuteChannels] [-UiAuto]   smart OEM ad clean (keeps Store/Browser)
+toolkit.cmd shizuku [-Install] [-Start] download, install & start Shizuku daemon via ADB
 ```
 
 Common flag: `-Serial <id>` when several phones are connected.

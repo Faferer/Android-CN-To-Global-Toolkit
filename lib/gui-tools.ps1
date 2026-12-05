@@ -713,7 +713,7 @@ function Gui-ApkAnalyzerDialog {
 
     $bPick.Add_Click({
         $ofd = New-Object System.Windows.Forms.OpenFileDialog
-        $ofd.Filter = 'Android Packages (*.apk;*.apks;*.xapk;*.zip)|*.apk;*.apks;*.xapk;*.zip'
+        $ofd.Filter = 'Android Packages (*.apk;*.apks;*.apkm;*.xapk;*.zip)|*.apk;*.apks;*.apkm;*.xapk;*.zip'
         if ($ofd.ShowDialog($dlg) -eq 'OK') { & $runInspect $ofd.FileName }
     })
     $bInst.Add_Click({
@@ -1111,5 +1111,52 @@ function Gui-SmartAdsDialog {
             Gui-UpdateJournal
         }
     }
+    $dlg.Dispose()
+}
+
+function Gui-ShizukuDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'Shizuku — установка и запуск по ADB без root' -Width 560 -Height 330 -MinW 480 -MinH 280
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
+    $lay.ColumnCount = 1; $lay.RowCount = 3
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 96))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 46))))
+    $dlg.Controls.Add($lay)
+
+    $lbl = New-Object System.Windows.Forms.Label; $lbl.Dock = 'Fill'; $lbl.UseMnemonic = $false; $lbl.ForeColor = $th.TextDim
+    $lbl.Text = (T 'Shizuku позволяет приложениям (Canta, OwnDroid и др.) работать с системными правами ADB без root и без разблокировки загрузчика. Сброс сервера происходит только после перезагрузки телефона.')
+    $lay.Controls.Add($lbl, 0, 0)
+
+    $lblSt = New-Object System.Windows.Forms.Label; $lblSt.Dock = 'Fill'; $lblSt.UseMnemonic = $false; $lblSt.Font = (New-UiFont -Size 10 -Style Bold)
+    $lay.Controls.Add($lblSt, 0, 1)
+
+    $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 95; $bClose.DialogResult = 'Cancel'
+    $bStart = New-Object System.Windows.Forms.Button; Style-ModalButton $bStart 'Запустить (ADB)' -Width 155 -Accent
+    $bInst  = New-Object System.Windows.Forms.Button; Style-ModalButton $bInst 'Скачать и установить' -Width 185
+    $bOpen  = New-Object System.Windows.Forms.Button; Style-ModalButton $bOpen 'Открыть' -Width 95
+    $bot.Controls.AddRange(@($bClose, $bStart, $bInst, $bOpen))
+    $lay.Controls.Add($bot, 0, 2)
+
+    $refreshSt = {
+        try {
+            $s = Get-ShizukuStatus
+            $lblSt.Text = (T 'Статус на телефоне: ') + (T $s.StatusText)
+            $lblSt.ForeColor = if ($s.Running) { $th.Ok } elseif ($s.Installed) { $th.Warn } else { $th.Muted }
+            $bOpen.Enabled = $s.Installed
+        } catch {
+            $lblSt.Text = $_.Exception.Message
+            $lblSt.ForeColor = $th.Bad
+        }
+    }
+    & $refreshSt
+
+    $bInst.Add_Click({ Gui-Run 'Установка Shizuku' { [void](Invoke-ShizukuManage -Install); Gui-UpdateJournal }; & $refreshSt })
+    $bStart.Add_Click({ Gui-Run 'Запуск Shizuku' { [void](Invoke-ShizukuManage -Start); Gui-UpdateJournal }; & $refreshSt })
+    $bOpen.Add_Click({ try { [void](Invoke-ShizukuManage -Open) } catch { } })
+
+    $null = $dlg.ShowDialog($script:Gui.Form)
     $dlg.Dispose()
 }

@@ -106,6 +106,7 @@ function Show-Help {
         '  toolkit.cmd display [-Action anim05|maxhz|feed_off|wifi_adb_on]  твики экрана и анимаций'
         '  toolkit.cmd unlockprep                              мультивендорная подготовка к разблокировке загрузчика'
         '  toolkit.cmd smartads [-Apply] [-MuteChannels] [-UiAuto]  умная рекламорезка (сохранить Магазин/Браузер)'
+        '  toolkit.cmd shizuku [-Install] [-Start]                 установка и запуск Shizuku через ADB'
         '  toolkit.cmd wear                        часы Huawei / Wear OS / OHealth'
         '  toolkit.cmd root                        совместимость с временным root'
         '  toolkit.cmd unlock                      условия разблокировки загрузчика'
@@ -356,6 +357,9 @@ try {
         }
         'smartads' {
             [void](Invoke-SmartAdCleaner -Apply:(Has-Opt 'apply') -MuteChannels:((Has-Opt 'mutechannels') -or (Has-Opt 'apply')) -UiAuto:(Has-Opt 'uiauto'))
+        }
+        'shizuku' {
+            [void](Invoke-ShizukuManage -Install:(Has-Opt 'install') -Start:(Has-Opt 'start'))
         }
         'wear' {
             Show-WearInfo

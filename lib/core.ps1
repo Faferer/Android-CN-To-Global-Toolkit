@@ -195,7 +195,8 @@ function Invoke-Adb {
             $msg = @($err.Trim(), $out.Trim()) | Where-Object { $_ }
             if (-not $msg) { $msg = @("код $code") }
             if (-not $AllowFail) { throw ('adb: ' + ($msg -join ' ')) }
-            if (-not $out.Trim() -and $err.Trim()) { return $err.TrimEnd("`r", "`n") }
+            $combAllow = @($out.Trim(), $err.Trim()) | Where-Object { $_ }
+            if ($combAllow.Count -gt 0) { return ($combAllow -join "`r`n") }
         }
         return $out.TrimEnd("`r", "`n")
     }
@@ -554,6 +555,18 @@ function Format-AdbError {
     }
     if ($t -match 'INSTALL_FAILED_USER_RESTRICTED') {
         return 'Установка отклонена: включите «Установка через USB» в параметрах разработчика и подтвердите установку на экране.'
+    }
+    if ($t -match 'INSTALL_FAILED_VERIFICATION_FAILURE') {
+        return 'Проверка установки отклонена на телефоне: отключите «Проверку приложений по USB» или «Отключить проверку APK» на вкладке Сервис.'
+    }
+    if ($t -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|INSTALL_FAILED_VERSION_DOWNGRADE') {
+        return 'Конфликт подписи или версии с уже установленным пакетом (удалите старую версию перед установкой).'
+    }
+    if ($t -match 'INSTALL_FAILED_DEPRECATED_SDK_VERSION') {
+        return 'Старый targetSdk: требуется флаг --bypass-low-target-sdk-block (Android 14+).'
+    }
+    if ($t -match '^Performing Streamed Install\s*$') {
+        return 'Потоковая установка ADB прервана телефоном (включите «Установка через USB» / «Отключение мониторинга прав» на ColorOS или проверьте кабель).'
     }
     return $t
 }

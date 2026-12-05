@@ -26,7 +26,8 @@ Universal Windows GUI & CLI ADB toolkit for debloating, globalizing Chinese (CN)
 - `globalize` / `apkcheck` / `nfc` / `linkwin` / `roles` / `search` / `power` / `ads`: rootless ColorOS/Xiaomi CN->Global tweaks
 - `notify`: per-channel notification enabling and channel-count sorting
 - `battery`: power usage report, Unrestricted mode (`-Apply`), background restrict (`-Restrict`), force-stop (`-Stop`)
-- `apps` / `replace`: App Catalog v6 (62+ curated FOSS/VPN/GCam/LSPosed apps including GCam Hub, ColorOSNotifyIcon, MIUINativeNotifyIcon, Sumi, Status C17, HyperIsland, v2rayNG, Husi, Happ, AmneziaVPN, Morphe, Morphe Patches, MicroG RE, SAI, Mihon, TikTok You + parallel search across F-Droid, IzzyOnDroid ~1,400 APKs & GitHub scored by relevance), multi-threaded icon caching, `.apk`/`.apks`/`.xapk` bundle install (`Install-LocalPackageBundle`)
+- `apps` / `replace`: App Catalog v6 (63+ curated FOSS/VPN/GCam/APKMirror/LSPosed apps + parallel search across F-Droid, IzzyOnDroid ~1,400 APKs & GitHub scored by relevance), multi-threaded icon caching, `.apk`/`.apks`/`.apkm`/`.xapk` bundle install (`Install-LocalPackageBundle`) with streamed-install fallback
+- `shizuku`: download, install & start `RikkaApps/Shizuku` ADB daemon without root (`start.sh` / `libshizuku.so`)
 - `analyze`: pre-install APK Inspector (Binary AXML AndroidManifest.xml parser, v1/v2/v3 cert SHA-256, dangerous permission detection, device version check)
 - `mediabackup`: incremental ADB media backup (`DCIM`, `Pictures`, `Documents`, `Download`) skipping existing local files by size
 - `display`: rootless display/UI tweaks (`0.5x` animations, `120 Hz` refresh rate, `Breeno Feed`/`Mi Minus Screen` disable, `*#*#4636#*#*`, 1-click Wi-Fi ADB TCP/5555)

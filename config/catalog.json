@@ -1312,6 +1312,23 @@
       "icon_url": "",
       "note": "Единый преемник ColorOSNotifyIcon и MIUINativeNotifyIcon от fankes (страница проекта GitHub)",
       "note_en": "Unified ColorOS + HyperOS successor to fankes notify icon modules (GitHub project page)"
+    },
+    {
+      "id": "apkmirror_web",
+      "title": "APKMirror (оригинальные чистые APK и .apkm)",
+      "title_en": "APKMirror (Verified Official APKs & .apkm)",
+      "category": "global",
+      "group": "stores",
+      "tags": ["store", "apkmirror", "apkm", "google"],
+      "package": "",
+      "cn_pkg": "",
+      "safe_keep_cn": true,
+      "source_type": "web_guide",
+      "url": "https://www.apkmirror.com/",
+      "file": "",
+      "icon_url": "",
+      "note": "База оригинальных подписанных APK/.apkm (сайт закрыт Cloudflare; скачанные .apkm устанавливаются через наш инсталлятор)",
+      "note_en": "Original signed APKs & .apkm bundles (browser link due to Cloudflare; downloaded .apkm installs cleanly here)"
     }
   ]
 }
