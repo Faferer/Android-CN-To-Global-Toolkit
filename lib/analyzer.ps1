@@ -466,6 +466,105 @@ function Invoke-DisplayTweaks {
     }
 }
 
+function Get-OnePlusArbStatus {
+    param(
+        $Profile,
+        [switch]$ForceRefresh
+    )
+    if (-not $Profile) { $Profile = Get-DeviceProfile }
+    if ($Profile.Family -ne 'OnePlus') { return $null }
+
+    $cache = Join-Path $script:DataDir 'oneplus-arb.json'
+    $rawJson = $null
+    if ($env:OP16_ARB_MOCK) {
+        $rawJson = $env:OP16_ARB_MOCK
+    } elseif (-not $ForceRefresh -and (Test-Path -LiteralPath $cache)) {
+        try {
+            if (((Get-Date) - (Get-Item -LiteralPath $cache).LastWriteTime).TotalHours -lt 24) {
+                $rawJson = Get-Content -LiteralPath $cache -Raw -Encoding UTF8
+            }
+        } catch { }
+    }
+    if (-not $rawJson -and -not $env:OP16_OFFLINE) {
+        try {
+            try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+            $url = 'https://raw.githubusercontent.com/Bartixxx32/OnePlus-antirollchecker/main/data/database.json'
+            $rawJson = Invoke-RestMethod -Uri $url -TimeoutSec 6 -UseBasicParsing -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit' }
+            if ($rawJson -isnot [string]) { $rawJson = ($rawJson | ConvertTo-Json -Depth 6 -Compress) }
+            if ($rawJson) { [IO.File]::WriteAllText($cache, $rawJson, [Text.UTF8Encoding]::new($false)) }
+        } catch {
+            if (Test-Path -LiteralPath $cache) {
+                try { $rawJson = Get-Content -LiteralPath $cache -Raw -Encoding UTF8 } catch { }
+            }
+        }
+    }
+    if (-not $rawJson) {
+        return [pscustomobject]@{
+            Found         = $false
+            ModelKey      = $Profile.Model
+            BuildMatched  = ''
+            ArbIndex      = -1
+            MaxArb        = -1
+            SafeDowngrade = $null
+            StatusText    = 'База ARB (oparb.pages.dev) недоступна офлайн'
+        }
+    }
+
+    try {
+        $db = $rawJson | ConvertFrom-Json
+        $key = $Profile.Model
+        $entry = $db.PSObject.Properties[$key]
+        if (-not $entry -and $Profile.Build -match '^([A-Za-z0-9]+)_') {
+            $key = $matches[1]
+            $entry = $db.PSObject.Properties[$key]
+        }
+        if (-not $entry) {
+            return [pscustomobject]@{
+                Found         = $false
+                ModelKey      = $Profile.Model
+                BuildMatched  = ''
+                ArbIndex      = -1
+                MaxArb        = -1
+                SafeDowngrade = $null
+                StatusText    = ((T 'Модель ') + $Profile.Model + (T ' пока отсутствует в базе ARB'))
+            }
+        }
+        $vers = $entry.Value.versions
+        $curArb = -1; $maxArb = 0; $matchedVer = ''; $latestVer = ''; $latestArb = 0
+        $normBuild = ([string]$Profile.Build).Trim()
+        foreach ($vp in $vers.PSObject.Properties) {
+            $vName = [string]$vp.Name
+            $vObj = $vp.Value
+            $vArb = if ($null -ne $vObj.arb -and $vObj.arb_detected -ne $false) { [int]$vObj.arb } else { -1 }
+            if ($vArb -gt $maxArb) { $maxArb = $vArb }
+            if ($vObj.status -eq 'current') { $latestVer = $vName; if ($vArb -ge 0) { $latestArb = $vArb } }
+            if ($normBuild -and ($vName -eq $normBuild -or $normBuild -like ($vName + '*') -or $vName -like ($normBuild + '*'))) {
+                $matchedVer = $vName
+                $curArb = $vArb
+            }
+        }
+        $isRisk = ($curArb -gt 0) -or ($maxArb -gt 0 -and ($curArb -lt $maxArb))
+        $txt = if ($curArb -ge 0) {
+            'ARB = ' + $curArb + ' (' + (T 'макс. в базе = ') + $maxArb + $(if ($latestVer) { ', ' + (T 'актуальная: ') + $latestVer } else { '' }) + $(if ($curArb -gt 0) { ' — ' + (T 'откат на более ранний ARB вызовет кирпич!') } else { ' — ' + (T 'откат между версиями ARB 0 безопасен') }) + ')'
+        } else {
+            (T 'Сборка в базе не сопоставлена') + ' (' + (T 'макс. ARB для ') + $key + ' = ' + $maxArb + '; ' + (T 'не откатывайтесь не глядя!') + ')'
+        }
+        return [pscustomobject]@{
+            Found         = $true
+            ModelKey      = $key
+            BuildMatched  = $matchedVer
+            ArbIndex      = $curArb
+            MaxArb        = $maxArb
+            LatestBuild   = $latestVer
+            LatestArb     = $latestArb
+            SafeDowngrade = (-not $isRisk -and $curArb -ge 0)
+            StatusText    = $txt
+        }
+    } catch {
+        return [pscustomobject]@{ Found = $false; ModelKey = $Profile.Model; ArbIndex = -1; MaxArb = -1; SafeDowngrade = $null; StatusText = 'Ошибка разбора базы ARB' }
+    }
+}
+
 function Get-MultiVendorUnlockStatus {
     Ensure-Device
     $prof = Get-DeviceProfile
@@ -476,17 +575,29 @@ function Get-MultiVendorUnlockStatus {
     $oemAlw = (Invoke-Sh 'getprop sys.oem_unlock_allowed' -AllowFail).Trim()
     $vbState = (Invoke-Sh 'getprop ro.boot.verifiedbootstate' -AllowFail).Trim()
     $locked = (Invoke-Sh 'getprop ro.boot.flash.locked' -AllowFail).Trim()
+    $arbInfo = if ($prof.Family -eq 'OnePlus') { Get-OnePlusArbStatus -Profile $prof } else { $null }
 
     $svcs = @()
     $guideUrl = 'https://www.xdaforums.com/'
     $brandRule = ''
 
-    if ($prof.IsColorOs -or $prof.Family -in @('ColorOS', 'OxygenOS', 'RealmeUI')) {
-        $brandRule = 'OnePlus / OPPO / realme (CN): для разблокировки нужны китайский HeyTap/OPPO аккаунт и приложение Deep Testing (+ 12 системных служб аккаунта/OTA).'
-        $guideUrl = 'https://github.com/Sulisong/OnePlus16-Jailbreak'
-        $svcs = $script:DeepTestingServices
-    } elseif ($prof.IsXiaomi) {
-        $brandRule = 'Xiaomi / Redmi / POCO (HyperOS / MIUI): привяжите Mi-аккаунт в «Статус Mi Unlock» (через мобильный интернет!) + используйте Mi Unlock или HyperOS Bypass.'
+    if ($prof.Family -eq 'OnePlus' -or $prof.IsColorOs -or $prof.Family -in @('OPPO', 'realme')) {
+        if ($prof.Family -eq 'OnePlus' -and -not $prof.IsCn) {
+            $brandRule = 'OnePlus (Global/IN/EU): Deep Testing не нужен — включите OEM Unlock и используйте fastboot flashing unlock. Перед откатом проверяйте индекс ARB!'
+            $guideUrl = 'https://oparb.pages.dev/'
+        } elseif ($prof.Family -eq 'realme') {
+            $brandRule = 'realme (CN/Global): заявка подаётся через Deep Testing (проверьте наличие квот для вашей модели), + 12 служб аккаунта/OTA.'
+            $guideUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
+            $svcs = $script:DeepTestingServices
+        } else {
+            $brandRule = 'OnePlus / OPPO (CN): для разблокировки нужны китайский HeyTap/OPPO аккаунт и приложение Deep Testing (+ 12 системных служб). НЕ обновляйте OTA, если ждёте Temp-Root или смену ARB!'
+            $guideUrl = 'https://github.com/Sulisong/OnePlus16-Jailbreak'
+            $svcs = $script:DeepTestingServices
+        }
+        if ($arbInfo) { $brandRule += "`r`nARB (" + $arbInfo.ModelKey + '): ' + $arbInfo.StatusText }
+    } elseif ($prof.IsXiaomi -or $prof.Family -eq 'Xiaomi') {
+        $regTag = if ($prof.IsCn) { T 'CN (требует уровень Mi Community / квоты)' } else { T 'Global (Mi Community / 72ч–168ч)' }
+        $brandRule = 'Xiaomi / Redmi / POCO (' + $regTag + '): ' + (T 'привяжите Mi-аккаунт в «Статус Mi Unlock» (через мобильный интернет!) + используйте MiUnlockTool или HyperOS Bypass.')
         $guideUrl = 'https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass'
         $svcs = @(
             @{ Package = 'com.xiaomi.account';       Note = 'Mi Account' }
@@ -494,9 +605,25 @@ function Get-MultiVendorUnlockStatus {
             @{ Package = 'com.xiaomi.finddevice';    Note = 'Поиск устройства (обязателен для Mi Unlock)' }
             @{ Package = 'com.android.updater';      Note = 'Системные обновления' }
         )
-    } else {
-        $brandRule = ($prof.Brand + ' / ' + $prof.Family + ': проверьте переключатель «Заводская разблокировка (OEM Unlock)» в параметрах разработчика и разблокируйте через fastboot flashing unlock.')
+    } elseif ($prof.Family -eq 'vivo / iQOO') {
+        $brandRule = 'vivo / iQOO (OriginOS / FuntouchOS): официальная разблокировка загрузчика ЗАКРЫТА производителем. Используйте настройку без root (Shizuku + наш тулкит) и не обновляйте OTA без нужды.'
+        $guideUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
+    } elseif ($prof.Family -eq 'Honor') {
+        $brandRule = 'Honor (MagicOS): официальная разблокировка загрузчика ЗАКРЫТА производителем. Ориентируйтесь на ADB / Shizuku + точечную очистку рекламы без root.'
+        $guideUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
+    } elseif ($prof.Family -eq 'Samsung') {
+        $brandRule = 'Samsung Galaxy: разблокировка необратимо прожигает Knox e-fuse (0x1 — Samsung Pass/Protected Folder отключатся навсегда), а на CN/HK/US моделях OEM Unlock часто заблокирован.'
+        $guideUrl = 'https://www.xdaforums.com/'
+    } elseif ($prof.Family -eq 'Nothing' -or $prof.Family -eq 'Google Pixel' -or $prof.Family -eq 'Motorola') {
+        $hint = if ($prof.Family -eq 'Motorola') { ' + код разблокировки на портале Motorola (fastboot oem unlock CODE)' } else { '' }
+        $brandRule = ($prof.Family + ': официальная поддержка OEM Unlock в настройках разработчика -> fastboot flashing unlock' + $hint + '.')
         $guideUrl = 'https://developer.android.com/tools/releases/platform-tools'
+    } elseif ($prof.Model -match '^(NX\d+|M\d+|TB|ZUI)' -or $prof.Fingerprint -match '(?i)nubia|redmagic|meizu|lenovo') {
+        $brandRule = 'RedMagic / Nubia / Meizu / Lenovo: большинство современных CN-версий ограничено по BL Unlock — проверяйте актуальный статус перед обновлением системы.'
+        $guideUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
+    } else {
+        $brandRule = ($prof.Family + ': ' + (T 'проверьте переключатель «Заводская разблокировка (OEM Unlock)» в параметрах разработчика и статус вашей модели в матрице 2026.'))
+        $guideUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
     }
 
     $svcRows = foreach ($s in $svcs) {
@@ -512,6 +639,7 @@ function Get-MultiVendorUnlockStatus {
         BootState        = $(if ($locked -eq '0' -or $vbState -eq 'orange') { 'Разблокирован' } else { 'Заблокирован' })
         BrandRule        = $brandRule
         GuideUrl         = $guideUrl
+        Arb              = $arbInfo
         Services         = @($svcRows)
         NeedsRestoreList = @($svcRows | Where-Object { $_.NeedsRestore } | ForEach-Object { $_.Package })
     }

@@ -219,6 +219,7 @@ function Apply-Language {
     if ($script:Gui.LangButton) {
         $script:Gui.LangButton.Text = if ((Get-Lang) -eq 'en') { 'RU' } else { 'EN' }
     }
+    if (Get-Command -Name 'Update-UiTooltipsLanguage' -ErrorAction SilentlyContinue) { Update-UiTooltipsLanguage }
 }
 
 function Update-TabStyles {
@@ -884,6 +885,15 @@ function Gui-FillOverview {
                 Append-RichOverviewKv -Box $box -Key 'Android:' -Value ($p.Android + '  (SDK ' + $p.Sdk + ')') -KeyColor $th.TextDim -ValueColor $th.Text
                 Append-RichOverviewKv -Box $box -Key (T 'Регион:') -Value $(if ($p.Region) { $p.Region.ToUpperInvariant() } else { (T 'не определён') }) -KeyColor $th.TextDim -ValueColor $th.Text
                 Append-RichOverviewKv -Box $box -Key (T 'Поддержка:') -Value ((T $p.LevelLabel) + ' — ' + (T $p.Detail)) -KeyColor $th.TextDim -ValueColor $supColor
+                if ($p.Family -eq 'OnePlus' -and (Get-Command -Name 'Get-OnePlusArbStatus' -ErrorAction SilentlyContinue)) {
+                    try {
+                        $arb = Get-OnePlusArbStatus -Profile $p
+                        if ($arb) {
+                            $arbCol = if ($arb.ArbIndex -gt 0) { $th.Bad } elseif ($arb.SafeDowngrade -eq $true) { $th.Ok } else { $th.Warn }
+                            Append-RichOverviewKv -Box $box -Key 'Anti-Rollback:' -Value (T $arb.StatusText) -KeyColor $th.TextDim -ValueColor $arbCol
+                        }
+                    } catch { }
+                }
                 Append-RichJournalLine -Box $box -Text '' -Color $th.Text
 
                 $feat = Get-FeatureSupport -Profile $p
@@ -1055,13 +1065,12 @@ function New-ServiceButton {
     $b.Cursor = [Windows.Forms.Cursors]::Hand
     Resize-WrappedButton -Button $b -MinHeight 40
     if ($Click) { $b.Add_Click($Click) }
+    if ($Hint -and (Get-Command -Name 'Set-UiTooltip' -ErrorAction SilentlyContinue)) {
+        Set-UiTooltip -Control $b -Text $Hint
+    }
     if ($Disabled) {
         $b.Tag = 'off'
         $b.Enabled = $false
-        if ($Hint) {
-            $tip = New-Object System.Windows.Forms.ToolTip
-            $tip.SetToolTip($b, $Hint)
-        }
     }
     Register-Themed -Control $b -Role $(if ($Accent) { 'accent' } else { 'button' })
     return $b
@@ -1966,12 +1975,13 @@ public class Op16Dpi {
     Register-Themed -Control $serviceFlow -Role 'back'
 
     $gGlobalize = Gui-ServiceGroup -Title 'Глобализация ColorOS' -Buttons @(
-        (New-ServiceButton 'Чеклист твиков глобализации (11 пунктов)' { Gui-GlobalizeChecklistDialog } -Accent),
+        (New-ServiceButton 'Чеклист твиков глобализации (11 пунктов)' { Gui-GlobalizeChecklistDialog } -Accent -Hint 'Показывает живой статус 11 твиков глобализации и применяет выбранные без root.'),
+        (New-ServiceButton 'Умная рекламорезка (сохранить Магазин/Браузер)' { Gui-SmartAdsDialog } -Accent -Hint 'Выключает рекламные флаги, ad-SDK и маркетинговые push-каналы (OPPO/OnePlus, Xiaomi, vivo, Honor), НЕ снося сам Магазин, Браузер и обновления.'),
         (New-ServiceButton 'Полная глобализация (без root)' {
             $ans = Show-Msg 'Применить безопасную глобализацию ColorOS (проверка APK, NFC, Link to Windows, реклама, поиск по точкам, кнопка питания)? Создаётся точка восстановления.', 'Глобализация ColorOS', 'YesNo', 'Question'
             if ($ans -eq 'Yes') { Gui-Run 'Глобализация' { Invoke-GlobalizePreset -Apply; Gui-FillRestore; Gui-UpdateJournal } }
         }),
-        (New-ServiceButton 'Твики экрана, анимаций и сети (0.5x / 120 Гц)' { Gui-DisplayTweaksDialog }),
+        (New-ServiceButton 'Твики экрана, анимаций и сети (0.5x / 120 Гц)' { Gui-DisplayTweaksDialog } -Hint '0.5x анимации, принудительные 120 Гц, удаление Breeno Feed/Minus Screen, *#*#4636#*#* и Wi-Fi ADB TCP/5555 в 1 клик.'),
         (New-ServiceButton 'Отключить проверку APK' { Gui-Run 'Проверка APK' { Invoke-ApkCheckTweak; Gui-FillRestore } }),
         (New-ServiceButton 'Фикс NFC (Mir Pay / SberPay)' { Gui-Run 'NFC' { Invoke-NfcTweak; Gui-FillRestore } }),
         (New-ServiceButton 'Фикс Link to Windows' { Gui-Run 'Link to Windows' { Invoke-LinkWindowsTweak; Gui-FillRestore } }),
@@ -2017,8 +2027,8 @@ public class Op16Dpi {
         (New-ServiceButton 'Каталог приложений и замена CN -> Global' { Gui-CatalogDialog } -Accent),
         (New-ServiceButton 'Перенос с телефона на телефон (APK / данные)' { Gui-TransferDialog } -Accent),
         (New-ServiceButton 'Мастер первого запуска (из коробки)' { Gui-SetupWizardDialog }),
-        (New-ServiceButton 'Анализатор APK (права, подпись -> установить)' { Gui-ApkAnalyzerDialog }),
-        (New-ServiceButton 'Быстрый бэкап DCIM / Фото на ПК (ADB)' { Gui-MediaBackupDialog }),
+        (New-ServiceButton 'Анализатор APK (права, подпись -> установить)' { Gui-ApkAnalyzerDialog } -Hint 'Разбирает .apk/.apks/.xapk ДО установки: опасные права (SMS/Доступность), SHA-256 подписи, SDK и сверка с телефоном.'),
+        (New-ServiceButton 'Быстрый бэкап DCIM / Фото на ПК (ADB)' { Gui-MediaBackupDialog } -Hint 'Копирует DCIM/Pictures/Documents на ПК по кабелю с автоматическим пропуском уже сохранённых дублей.'),
         (New-ServiceButton 'Установить .apk / .apks / .xapk (выбрать файл)' {
             $ofd = New-Object System.Windows.Forms.OpenFileDialog
             $ofd.Multiselect = $true
@@ -2037,7 +2047,7 @@ public class Op16Dpi {
 
     $gRoot = Gui-ServiceGroup -Title 'Root и загрузчик' -Buttons @(
         (New-ServiceButton 'Получить Root / Temp-Root (гайды GitHub)' { Gui-RootGuideDialog } -Accent),
-        (New-ServiceButton 'Подготовка к разблокировке загрузчика (все бренды)' { Gui-UnlockPrepDialog } -Accent),
+        (New-ServiceButton 'Подготовка к разблокировке загрузчика (все бренды)' { Gui-UnlockPrepDialog } -Accent -Hint 'OnePlus/OPPO Deep Testing + проверка ARB (oparb.pages.dev), Xiaomi Mi Unlock / Bypass, статус vivo / Honor / Samsung / Pixel / Nothing.'),
         (New-ServiceButton 'Проверить совместимость root' { Gui-Run 'Root' { Show-RootInfo } }),
         (New-ServiceButton 'Проверить службы Deep Testing' { Gui-Run 'Deep Testing' { Invoke-DeepTestingPrep } }),
         (New-ServiceButton 'Вернуть службы Deep Testing' { Gui-Run 'Deep Testing' { Invoke-DeepTestingPrep -Apply; Gui-FillRestore } }),
@@ -2422,6 +2432,12 @@ function Gui-CatalogDialog {
     $btnRefreshIdx.Margin = New-Object Windows.Forms.Padding(0, (S 4), 0, 0)
     $btnRefreshIdx.FlatStyle = 'Flat'; $btnRefreshIdx.BackColor = $th.Panel; $btnRefreshIdx.ForeColor = $th.Text; $btnRefreshIdx.FlatAppearance.BorderColor = $th.Border
     $top.Controls.Add($btnRefreshIdx)
+    if (Get-Command -Name 'Set-UiTooltip' -ErrorAction SilentlyContinue) {
+        Set-UiTooltip -Control $chkDisableCn -Text 'Если включено: после установки Global/Google-программы (GBoard, Chrome и т.д.) отключает её китайский аналог (Sogou IME, HeyTap Browser).'
+        Set-UiTooltip -Control $btnOnlineSearch -Text 'Параллельный поиск по F-Droid, индексу IzzyOnDroid (~1 400 APK) и GitHub Releases (сортировка по релевантности и звёздам).'
+        Set-UiTooltip -Control $btnLoadIcons -Text 'Многопоточно догружает настоящие PNG-иконки приложений в локальный кэш data\icons.'
+        Set-UiTooltip -Control $btnRefreshIdx -Text 'Скачивает полный индекс 288 системных Global APK (GMS, звонилка, сервисы ColorOS) от ColorOS-Globalizer.'
+    }
 
     # Панель кликабельных #хештегов
     $tagBar = New-Object System.Windows.Forms.FlowLayoutPanel
@@ -2442,6 +2458,7 @@ function Gui-CatalogDialog {
         @{ Key = 'browser'; Label = '#браузер' },
         @{ Key = 'youtube'; Label = '#youtube' },
         @{ Key = 'music'; Label = '#музыка' },
+        @{ Key = 'camera'; Label = '#камера' },
         @{ Key = 'files'; Label = '#файлы' },
         @{ Key = 'passwords'; Label = '#пароли' },
         @{ Key = 'keyboard'; Label = '#клавиатура' },
@@ -2608,6 +2625,9 @@ function Gui-CatalogDialog {
         [Windows.Forms.Application]::DoEvents()
         try {
             $script:CatOnlineItems = @(Search-OnlineAppStores -Query $q -Source 'all')
+            if ($script:CatOnlineItems.Count -gt 0 -and (Get-Command -Name 'Invoke-CatalogIconsParallel' -ErrorAction SilentlyContinue)) {
+                [void](Invoke-CatalogIconsParallel -Items $script:CatOnlineItems -MaxWorkers 8)
+            }
             & $fillCatalog
         } catch {
             $null = Show-Msg $_.Exception.Message, (T 'Онлайн-поиск'), 'OK', 'Warning'
@@ -2639,14 +2659,23 @@ function Gui-CatalogDialog {
         }
         try {
             $done = 0
-            foreach ($r in $targets) {
+            $chunkSize = 10
+            for ($off = 0; $off -lt $targets.Count; $off += $chunkSize) {
                 if ($script:CatStopIcons -or $dlg.IsDisposed) { break }
-                $it = $r.Tag
-                try {
-                    $bmp = Get-CatalogAppIcon -Item $it -AllowDownload -Size 24
-                    if ($bmp -and -not $dlg.IsDisposed) { $r.Cells['Icon'].Value = $bmp }
-                } catch { }
-                $done++
+                $end = [Math]::Min($targets.Count - 1, $off + $chunkSize - 1)
+                $slice = @($targets[$off..$end])
+                $sliceItems = @($slice | ForEach-Object { $_.Tag })
+                if (Get-Command -Name 'Invoke-CatalogIconsParallel' -ErrorAction SilentlyContinue) {
+                    [void](Invoke-CatalogIconsParallel -Items $sliceItems -MaxWorkers 6)
+                }
+                foreach ($r in $slice) {
+                    if ($dlg.IsDisposed) { break }
+                    try {
+                        $bmp = Get-CatalogAppIcon -Item $r.Tag -AllowDownload:($true) -Size 24
+                        if ($bmp -and -not $dlg.IsDisposed) { $r.Cells['Icon'].Value = $bmp }
+                    } catch { }
+                    $done++
+                }
                 if ($script:CatProgress -and -not $dlg.IsDisposed) { $script:CatProgress.Value = [Math]::Min($done, $targets.Count) }
                 if ($script:CatCountLabel -and -not $dlg.IsDisposed) { $script:CatCountLabel.Text = (T 'Загрузка иконок: ') + $done + ' / ' + $targets.Count }
                 [Windows.Forms.Application]::DoEvents()

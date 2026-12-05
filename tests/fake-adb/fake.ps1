@@ -208,6 +208,39 @@ function Get-FakeProps {
                 'ro.product.locale' = 'en-GB'
             }
         }
+        'samsung' {
+            return @{
+                'ro.product.brand' = 'samsung'; 'ro.product.manufacturer' = 'samsung'
+                'ro.product.model' = 'SM-S938B'; 'ro.product.device' = 'pa3q'
+                'ro.build.display.id' = 'AP3A.240905.015.A2'
+                'ro.build.version.release' = '15'; 'ro.build.version.sdk' = '35'
+                'ro.boot.verifiedbootstate' = 'green'; 'ro.boot.flash.locked' = '1'
+                'ro.build.fingerprint' = 'samsung/pa3qxx/pa3q:15/AP3A.240905.015.A2/S938BXX:user/release-keys'
+                'persist.sys.locale' = 'ru-RU'
+            }
+        }
+        'vivo' {
+            return @{
+                'ro.product.brand' = 'vivo'; 'ro.product.manufacturer' = 'vivo'
+                'ro.product.model' = 'V2417A'; 'ro.product.device' = 'PD2417'
+                'ro.build.display.id' = 'PD2417_A_15.0.8.2'
+                'ro.build.version.release' = '15'; 'ro.build.version.sdk' = '35'
+                'ro.boot.verifiedbootstate' = 'green'; 'ro.boot.flash.locked' = '1'
+                'ro.build.fingerprint' = 'vivo/V2417A/PD2417:15/AP3A/1:user/release-keys'
+                'persist.sys.locale' = 'zh-CN'
+            }
+        }
+        'honor' {
+            return @{
+                'ro.product.brand' = 'HONOR'; 'ro.product.manufacturer' = 'HONOR'
+                'ro.product.model' = 'PNM-AN10'; 'ro.product.device' = 'HNPNM'
+                'ro.build.display.id' = '9.0.0.120(C00E120R1P2)'
+                'ro.build.version.release' = '15'; 'ro.build.version.sdk' = '35'
+                'ro.boot.verifiedbootstate' = 'green'; 'ro.boot.flash.locked' = '1'
+                'ro.build.fingerprint' = 'HONOR/PNM-AN10/HNPNM:15/MagicOS9/1:user/release-keys'
+                'persist.sys.locale' = 'zh-CN'
+            }
+        }
         default {
             return @{
                 'ro.product.brand' = 'OnePlus'; 'ro.product.manufacturer' = 'OnePlus'
@@ -445,6 +478,10 @@ if ($cmd -match '^cmd locale set-app-locales\s+(\S+)\s+--locales\s+(\S+)$') {
     Save-State
     return
 }
+if ($cmd -match '^cmd package list packages -U') {
+    foreach ($p in $installed) { Write-Output ('package:' + $p + ' uid:' + $uid[$p]) }
+    return
+}
 if ($cmd -match '^cmd package query-activities') {
     Write-Output 'com.android.launcher/com.android.launcher.Launcher'
     Write-Output 'com.heytap.browser/com.heytap.browser.BrowserActivity'
@@ -504,7 +541,17 @@ if ($cmd -match '^dumpsys notification') {
         if ($p -eq 'org.telegram.messenger') {
             Write-Output ("    NotificationChannel{mId='messages', mName=Messages, mImportance=$imp, mSound=content://x, mVibrationEnabled=true, mDeleted=false}")
         }
+        if ($p -eq 'com.heytap.market') {
+            $chPromoName = if ($env:OP16_LANG -eq 'en') { 'Recommended Offers' } else { 'Рекомендуемые акции' }
+            $chDlName = if ($env:OP16_LANG -eq 'en') { 'Downloads and Updates' } else { 'Загрузки и обновления' }
+            Write-Output ("    NotificationChannel{mId='hot_promo', mName=$chPromoName, mImportance=3, mSound=content://x, mVibrationEnabled=true, mDeleted=false}")
+            Write-Output ("    NotificationChannel{mId='download_ok', mName=$chDlName, mImportance=3, mSound=content://x, mVibrationEnabled=true, mDeleted=false}")
+        }
     }
+    return
+}
+if ($cmd -match '^cmd notification set_channel_importance (\d+) (\S+) (\S+) (\d+)') {
+    Write-Output ('Channel muted: ' + $Matches[2] + '::' + $Matches[3])
     return
 }
 if ($cmd -match '^dumpsys batterystats') {

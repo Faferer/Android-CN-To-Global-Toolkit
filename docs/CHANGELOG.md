@@ -1,5 +1,20 @@
 ﻿# История версий
 
+## 2.1.0 — 05.12.2026
+
+**ARB-чекер OnePlus, Матрица разблокировки всех брендов, Умная рекламорезка (`smartads`), Ускорение Каталога v6 + GCam + Подсказки**
+
+* **Проверка Anti-Rollback (ARB) для OnePlus (`Get-OnePlusArbStatus`, интеграция `oparb.pages.dev`):**
+  * Кэширует `Bartixxx32/OnePlus-antirollchecker/data/database.json` и при проверке (`check`, «Анализировать», «Подготовка к разблокировке») показывает текущий индекс `ARB` и предупреждение о риске кирпича перед откатом/OTA.
+* **Расширенная матрица статуса разблокировки загрузчика (`Get-MultiVendorUnlockStatus`, `unlockprep`):**
+  * Покрывает **OnePlus (CN vs Global + ARB)**, **OPPO / realme (`Deep Testing`)**, **Xiaomi / Redmi / POCO** (`HyperOS Bypass` + `MiUnlockTool`), **vivo / iQOO** (закрыт OEM -> путь Shizuku), **Honor (`MagicOS`)**, **Samsung Galaxy** (предупреждение Knox `0x1` e-fuse), **Pixel / Nothing / Motorola**, **RedMagic / Meizu / Lenovo**.
+* **Умная рекламорезка без сноса Магазина, Браузера и обновлений (`lib\smartads.ps1`, `smartads`, `Gui-SmartAdsDialog`):**
+  * Работает на **ColorOS, HyperOS, OriginOS (vivo), MagicOS (Honor) и Samsung**: отключает только системные флаги рекламы и чистые `ad-SDK`, точечно глушит **маркетинговые каналы уведомлений** (сохраняя загрузки/обновления/заказы) и при включении `-UiAuto` автоматически выключает рекламные тумблеры на экранах настроек (`UIAutomator`).
+* **Каталог v6, ускоренный параллельный поиск и UI-подсказки:**
+  * Параллельный онлайн-поиск (`RunspacePool`: F-Droid + IzzyOnDroid с ранжированием релевантности + GitHub `android apk`) и многопоточная догрузка PNG-иконок (`Invoke-CatalogIconsParallel`).
+  * Добавлены **GCam Hub** (CelsoAzevedo — BSG MGC / BigKaka AGC / Shamim, `#camera`) и LSPosed-модули (`ColorOSNotifyIcon`, `MIUINativeNotifyIcon`, `Sumi`, `Status C17`, `HyperIsland`).
+  * Контекстные всплывающие подсказки (**RU/EN + Dark/Light**, задержка `450 мс`) на элементах «Сервис» и в Магазине (`Откл. CN`, `Найти в сети`, `Иконки`, `Global Pack`).
+
 ## 2.0.0 — 05.12.2026
 
 **IzzyOnDroid (~1 400 APK), Анализатор APK (Binary AXML), Инкрементальный бэкап DCIM, Чеклист глобализации (11 пунктов), Твики 0.5x/120 Гц/Wi-Fi ADB и Мульти-разблокировка загрузчика**

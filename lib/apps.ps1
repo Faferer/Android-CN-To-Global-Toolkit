@@ -253,6 +253,85 @@ function Update-IzzyIndex {
     }
 }
 
+function Get-SearchRelevanceScore {
+    param([string]$Title, [string]$Pkg, [string]$Note, [string]$Query, [int]$Stars = 0)
+    $ql = $Query.ToLowerInvariant()
+    $tl = $Title.ToLowerInvariant()
+    $pl = $Pkg.ToLowerInvariant()
+    $nl = $Note.ToLowerInvariant()
+    $sc = 0
+    if ($tl -eq $ql -or $pl -eq $ql) { $sc += 200 }
+    elseif ($tl.StartsWith($ql) -or $pl.EndsWith('.' + $ql)) { $sc += 110 }
+    elseif ($tl -like ('*' + $ql + '*')) { $sc += 65 }
+    elseif ($pl -like ('*' + $ql + '*')) { $sc += 45 }
+    elseif ($nl -like ('*' + $ql + '*')) { $sc += 15 }
+    if ($Stars -gt 0) { $sc += [int][Math]::Min(60, [Math]::Floor([Math]::Log10($Stars + 1) * 14)) }
+    return $sc
+}
+
+function Invoke-CatalogIconsParallel {
+    param(
+        [Parameter(Mandatory = $true)][object[]]$Items,
+        [int]$MaxWorkers = 6
+    )
+    $iconDir = Get-IconsDir
+    $jobs = New-Object System.Collections.Generic.List[object]
+    $seenUrl = @{}
+    foreach ($it in $Items) {
+        $u = [string]$it.icon_url
+        if (-not $u) { continue }
+        $id = ([string]$it.id) -replace '[^A-Za-z0-9_-]', '_'
+        if (-not $id) { $id = 'app' }
+        $pngPath = Join-Path $iconDir ($id + '_' + (Get-ShortHash $u) + '.png')
+        if ((Test-Path -LiteralPath $pngPath) -or $seenUrl.ContainsKey($pngPath)) { continue }
+        $seenUrl[$pngPath] = $true
+        [void]$jobs.Add([pscustomobject]@{ Id = [string]$it.id; Url = $u; Path = $pngPath })
+    }
+    if ($jobs.Count -eq 0) { return 0 }
+
+    $pool = [runspacefactory]::CreateRunspacePool(1, [Math]::Min($MaxWorkers, $jobs.Count))
+    $pool.Open()
+    $handles = New-Object System.Collections.Generic.List[object]
+    $scriptBody = {
+        param($Url, $Dest)
+        try {
+            try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+            $wc = New-Object System.Net.WebClient
+            $wc.Headers.Add('User-Agent', 'Android-CN-To-Global-Toolkit')
+            $tmp = $Dest + '.part'
+            $wc.DownloadFile($Url, $tmp)
+            $wc.Dispose()
+            if ((Test-Path -LiteralPath $tmp) -and (Get-Item -LiteralPath $tmp).Length -gt 100) {
+                Move-Item -LiteralPath $tmp -Destination $Dest -Force
+                return $true
+            }
+            if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+        } catch { }
+        return $false
+    }
+    try {
+        foreach ($j in $jobs) {
+            $ps = [powershell]::Create()
+            $ps.RunspacePool = $pool
+            [void]$ps.AddScript($scriptBody).AddArgument($j.Url).AddArgument($j.Path)
+            [void]$handles.Add([pscustomobject]@{ Ps = $ps; Handle = $ps.BeginInvoke() })
+        }
+        $okCnt = 0
+        foreach ($h in $handles) {
+            try {
+                if ($h.Handle.AsyncWaitHandle.WaitOne(4500)) {
+                    $r = $h.Ps.EndInvoke($h.Handle)
+                    if ($r -and $r[0] -eq $true) { $okCnt++ }
+                }
+            } catch { }
+            try { $h.Ps.Dispose() } catch { }
+        }
+        return $okCnt
+    } finally {
+        try { $pool.Close(); $pool.Dispose() } catch { }
+    }
+}
+
 function Search-OnlineAppStores {
     param(
         [Parameter(Mandatory = $true)][string]$Query,
@@ -270,104 +349,173 @@ function Search-OnlineAppStores {
 
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
 
-    if ($Source -in @('all', 'fdroid')) {
-        try {
-            $fd = Invoke-RestMethod -Uri ('https://search.f-droid.org/api/search_apps?q=' + [uri]::EscapeDataString($q)) -TimeoutSec 10 -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit' }
-            foreach ($a in @($fd.apps | Select-Object -First 12)) {
-                $pkg = ''
-                if ([string]$a.url -match '/packages/([^/]+)$') { $pkg = $matches[1] }
-                if (-not $pkg) { continue }
-                $results.Add([pscustomobject]@{
-                    id           = ('fd_' + ($pkg -replace '[^A-Za-z0-9_]', '_'))
-                    title        = [string]$a.name
-                    title_en     = [string]$a.name
-                    category     = 'foss'
-                    group        = 'F-Droid'
-                    tags         = @('fdroid', 'online')
-                    package      = $pkg
-                    cn_pkg       = ''
-                    safe_keep_cn = $true
-                    source_type  = 'fdroid_api'
-                    file         = ($pkg + '.apk')
-                    icon_url     = [string]$a.icon
-                    note         = [string]$a.summary
-                    note_en      = [string]$a.summary
-                })
-            }
-        } catch { }
+    $izCachePath = Join-Path $script:DataDir 'izzy-slim.json'
+    $useIzzy = ($Source -in @('all', 'izzy'))
+    if ($useIzzy -and -not (Test-Path -LiteralPath $izCachePath)) {
+        try { [void](Update-IzzyIndex) } catch { }
     }
 
-    if ($Source -in @('all', 'izzy')) {
-        try {
-            $izList = @(Update-IzzyIndex)
-            $ql = $q.ToLowerInvariant()
-            $hits = 0
-            foreach ($iz in $izList) {
-                $hay = ([string]$iz.title + ' ' + [string]$iz.package + ' ' + [string]$iz.note).ToLowerInvariant()
-                if ($hay -like ('*' + $ql + '*')) {
-                    $pkg = [string]$iz.package
-                    $results.Add([pscustomobject]@{
-                        id           = ('iz_' + ($pkg -replace '[^A-Za-z0-9_]', '_'))
-                        title        = [string]$iz.title
-                        title_en     = [string]$iz.title
-                        category     = 'foss'
-                        group        = 'IzzyOnDroid'
-                        tags         = @('izzyondroid', 'fdroid')
-                        package      = $pkg
-                        cn_pkg       = ''
-                        safe_keep_cn = $true
-                        source_type  = 'izzy_direct'
-                        url          = ('https://apt.izzysoft.de/fdroid/repo/' + [string]$iz.apk)
-                        file         = [string]$iz.apk
-                        icon_url     = [string]$iz.icon_url
-                        note         = [string]$iz.note
-                        note_en      = [string]$iz.note
-                    })
-                    $hits++
-                    if ($hits -ge 15) { break }
+    $pool = [runspacefactory]::CreateRunspacePool(1, 3)
+    $pool.Open()
+    $tasks = New-Object System.Collections.Generic.List[object]
+
+    if ($Source -in @('all', 'fdroid')) {
+        $psFd = [powershell]::Create(); $psFd.RunspacePool = $pool
+        [void]$psFd.AddScript({
+            param($qStr)
+            try {
+                try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+                $fd = Invoke-RestMethod -Uri ('https://search.f-droid.org/api/search_apps?q=' + [uri]::EscapeDataString($qStr)) -TimeoutSec 8 -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit' }
+                return @($fd.apps | Select-Object -First 15)
+            } catch { return @() }
+        }).AddArgument($q)
+        [void]$tasks.Add([pscustomobject]@{ Kind = 'fdroid'; Ps = $psFd; Handle = $psFd.BeginInvoke() })
+    }
+
+    if ($useIzzy) {
+        $psIz = [powershell]::Create(); $psIz.RunspacePool = $pool
+        [void]$psIz.AddScript({
+            param($qStr, $cacheFile)
+            try {
+                if (-not (Test-Path -LiteralPath $cacheFile)) { return @() }
+                $raw = Get-Content -LiteralPath $cacheFile -Raw -Encoding UTF8
+                $arr = $raw | ConvertFrom-Json
+                $ql = $qStr.ToLowerInvariant()
+                $hits = New-Object System.Collections.Generic.List[object]
+                foreach ($iz in $arr) {
+                    $t = [string]$iz.title; $p = [string]$iz.package; $n = [string]$iz.note
+                    $hay = ($t + ' ' + $p + ' ' + $n).ToLowerInvariant()
+                    if ($hay -like ('*' + $ql + '*')) {
+                        $sc = 15
+                        if ($t.ToLowerInvariant() -eq $ql -or $p.ToLowerInvariant() -eq $ql) { $sc = 200 }
+                        elseif ($t.ToLowerInvariant().StartsWith($ql)) { $sc = 110 }
+                        elseif ($t.ToLowerInvariant() -like ('*' + $ql + '*')) { $sc = 65 }
+                        elseif ($p.ToLowerInvariant() -like ('*' + $ql + '*')) { $sc = 45 }
+                        [void]$hits.Add([pscustomobject]@{ Score = $sc; Item = $iz })
+                    }
                 }
-            }
-        } catch { }
+                return @($hits | Sort-Object Score -Descending | Select-Object -First 18)
+            } catch { return @() }
+        }).AddArgument($q).AddArgument($izCachePath)
+        [void]$tasks.Add([pscustomobject]@{ Kind = 'izzy'; Ps = $psIz; Handle = $psIz.BeginInvoke() })
     }
 
     if ($Source -in @('all', 'github')) {
-        try {
-            $ghUrl = 'https://api.github.com/search/repositories?q=' + [uri]::EscapeDataString($q + ' android') + '&sort=stars&per_page=8'
-            $gh = Invoke-RestMethod -Uri $ghUrl -TimeoutSec 10 -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit'; 'Accept' = 'application/vnd.github+json' }
-            foreach ($r in @($gh.items)) {
-                $repo = [string]$r.full_name
-                $stars = [string]$r.stargazers_count
-                $results.Add([pscustomobject]@{
-                    id           = ('gh_' + ($repo -replace '[^A-Za-z0-9_]', '_'))
-                    title        = ([string]$r.name + ' (' + $repo + ' ★' + $stars + ')')
-                    title_en     = ([string]$r.name + ' (' + $repo + ' ★' + $stars + ')')
-                    category     = 'foss'
-                    group        = 'GitHub'
-                    tags         = @('github', 'online')
-                    package      = ''
-                    cn_pkg       = ''
-                    safe_keep_cn = $true
-                    source_type  = 'github_release'
-                    repo         = $repo
-                    asset_regex  = 'arm64.*\.apk$|\.apk$'
-                    file         = (([string]$r.name -replace '[^A-Za-z0-9_.-]', '_') + '.apk')
-                    icon_url     = ''
-                    note         = $(if ($r.description) { [string]$r.description } else { 'GitHub open-source release' })
-                    note_en      = $(if ($r.description) { [string]$r.description } else { 'GitHub open-source release' })
-                })
-            }
-        } catch { }
+        $psGh = [powershell]::Create(); $psGh.RunspacePool = $pool
+        [void]$psGh.AddScript({
+            param($qStr)
+            try {
+                try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+                $ghUrl = 'https://api.github.com/search/repositories?q=' + [uri]::EscapeDataString($qStr + ' android apk') + '&sort=stars&order=desc&per_page=10'
+                $gh = Invoke-RestMethod -Uri $ghUrl -TimeoutSec 8 -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit'; 'Accept' = 'application/vnd.github+json' }
+                return @($gh.items | Where-Object { -not $_.archived })
+            } catch { return @() }
+        }).AddArgument($q)
+        [void]$tasks.Add([pscustomobject]@{ Kind = 'github'; Ps = $psGh; Handle = $psGh.BeginInvoke() })
+    }
+
+    try {
+        foreach ($tk in $tasks) {
+            try {
+                if (-not $tk.Handle.AsyncWaitHandle.WaitOne(10000)) { continue }
+                $out = $tk.Ps.EndInvoke($tk.Handle)
+                switch ($tk.Kind) {
+                    'fdroid' {
+                        foreach ($a in @($out)) {
+                            $pkg = ''
+                            if ([string]$a.url -match '/packages/([^/]+)$') { $pkg = $matches[1] }
+                            if (-not $pkg) { continue }
+                            $sc = Get-SearchRelevanceScore -Title ([string]$a.name) -Pkg $pkg -Note ([string]$a.summary) -Query $q
+                            $results.Add([pscustomobject]@{
+                                Score        = ($sc + 10)
+                                id           = ('fd_' + ($pkg -replace '[^A-Za-z0-9_]', '_'))
+                                title        = [string]$a.name
+                                title_en     = [string]$a.name
+                                category     = 'foss'
+                                group        = 'F-Droid'
+                                tags         = @('fdroid', 'online')
+                                package      = $pkg
+                                cn_pkg       = ''
+                                safe_keep_cn = $true
+                                source_type  = 'fdroid_api'
+                                file         = ($pkg + '.apk')
+                                icon_url     = [string]$a.icon
+                                note         = [string]$a.summary
+                                note_en      = [string]$a.summary
+                            })
+                        }
+                    }
+                    'izzy' {
+                        foreach ($h in @($out)) {
+                            $iz = $h.Item
+                            $pkg = [string]$iz.package
+                            $results.Add([pscustomobject]@{
+                                Score        = [int]$h.Score
+                                id           = ('iz_' + ($pkg -replace '[^A-Za-z0-9_]', '_'))
+                                title        = [string]$iz.title
+                                title_en     = [string]$iz.title
+                                category     = 'foss'
+                                group        = 'IzzyOnDroid'
+                                tags         = @('izzyondroid', 'fdroid')
+                                package      = $pkg
+                                cn_pkg       = ''
+                                safe_keep_cn = $true
+                                source_type  = 'izzy_direct'
+                                url          = ('https://apt.izzysoft.de/fdroid/repo/' + [string]$iz.apk)
+                                file         = [string]$iz.apk
+                                icon_url     = [string]$iz.icon_url
+                                note         = [string]$iz.note
+                                note_en      = [string]$iz.note
+                            })
+                        }
+                    }
+                    'github' {
+                        foreach ($r in @($out)) {
+                            $repo = [string]$r.full_name
+                            $stars = [int]$r.stargazers_count
+                            $desc = $(if ($r.description) { [string]$r.description } else { 'GitHub open-source release' })
+                            $sc = Get-SearchRelevanceScore -Title ([string]$r.name) -Pkg $repo -Note $desc -Query $q -Stars $stars
+                            $results.Add([pscustomobject]@{
+                                Score        = $sc
+                                id           = ('gh_' + ($repo -replace '[^A-Za-z0-9_]', '_'))
+                                title        = ([string]$r.name + ' (' + $repo + ' ★' + $stars + ')')
+                                title_en     = ([string]$r.name + ' (' + $repo + ' ★' + $stars + ')')
+                                category     = 'foss'
+                                group        = 'GitHub'
+                                tags         = @('github', 'online')
+                                package      = ''
+                                cn_pkg       = ''
+                                safe_keep_cn = $true
+                                source_type  = 'github_release'
+                                repo         = $repo
+                                asset_regex  = 'arm64.*\.apk$|\.apk$'
+                                file         = (([string]$r.name -replace '[^A-Za-z0-9_.-]', '_') + '.apk')
+                                icon_url     = ''
+                                note         = $desc
+                                note_en      = $desc
+                            })
+                        }
+                    }
+                }
+            } catch { }
+            finally { try { $tk.Ps.Dispose() } catch { } }
+        }
+    } finally {
+        try { $pool.Close(); $pool.Dispose() } catch { }
     }
 
     if ($Source -in @('all', 'global_pack')) {
         $ql = $q.ToLowerInvariant()
         foreach ($it in (Get-AppCatalog | Where-Object { $_.category -eq 'global_pack' })) {
             $hay = ([string]$it.title + ' ' + [string]$it.package + ' ' + [string]$it.file).ToLowerInvariant()
-            if ($hay -like ('*' + $ql + '*')) { $results.Add($it) }
+            if ($hay -like ('*' + $ql + '*')) {
+                $it | Add-Member -NotePropertyName 'Score' -NotePropertyValue 30 -Force
+                $results.Add($it)
+            }
         }
     }
 
-    return $results.ToArray()
+    return @($results | Sort-Object Score -Descending)
 }
 
 function Update-GlobalPackIndex {

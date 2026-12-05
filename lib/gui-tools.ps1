@@ -899,7 +899,7 @@ function Gui-UnlockPrepDialog {
     $lay = New-Object System.Windows.Forms.TableLayoutPanel
     $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
     $lay.ColumnCount = 1; $lay.RowCount = 3
-    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 92))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 116))))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
     $dlg.Controls.Add($lay)
@@ -925,13 +925,13 @@ function Gui-UnlockPrepDialog {
     $bot.Controls.AddRange(@($bClose, $bRestore, $bDev, $bGuide))
     $lay.Controls.Add($bot, 0, 2)
 
-    $script:UnlockUrl = 'https://github.com/Sulisong/OnePlus16-Jailbreak'
+    $script:UnlockUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
     $script:UnlockRestoreList = @()
     try {
         $u = Get-MultiVendorUnlockStatus
         $script:UnlockUrl = $u.GuideUrl
         $script:UnlockRestoreList = @($u.NeedsRestoreList)
-        $lbl.Text = ($u.Profile.Brand + ' ' + $u.Profile.Model + ' (' + $u.Profile.Family + ') | ' + (T 'Загрузчик: ') + (T $u.BootState) + ' | OEM Unlock: ' + $u.OemAllowed + "`r`n`r`n" + (T $u.BrandRule))
+        $lbl.Text = ($u.Profile.Family + ' ' + $u.Profile.Model + ' (' + $u.Profile.RomName + ') | ' + (T 'Загрузчик: ') + (T $u.BootState) + ' | OEM Unlock: ' + $u.OemAllowed + "`r`n`r`n" + (T $u.BrandRule))
         foreach ($s in $u.Services) {
             $idx = $grid.Rows.Add($s.Package, (T $s.Note), (T $s.Status))
             if ($s.NeedsRestore) { $grid.Rows[$idx].Cells['Status'].Style.ForeColor = $th.Warn }
@@ -987,5 +987,129 @@ function Gui-DisplayTweaksDialog {
         $flow.Controls.Add($b)
     }
     $null = $dlg.ShowDialog($script:Gui.Form)
+    $dlg.Dispose()
+}
+
+function Set-UiTooltip {
+    param(
+        [Parameter(Mandatory = $true)][System.Windows.Forms.Control]$Control,
+        [Parameter(Mandatory = $true)][string]$Text
+    )
+    if (-not $Control -or -not $Text) { return }
+    try {
+        if (-not $script:UiTooltipEntries) { $script:UiTooltipEntries = New-Object System.Collections.Generic.List[object] }
+        if (-not $script:UiToolTip) {
+            $tt = New-Object System.Windows.Forms.ToolTip
+            $tt.InitialDelay = 450
+            $tt.ReshowDelay = 180
+            $tt.AutoPopDelay = 11000
+            $tt.ShowAlways = $true
+            $tt.OwnerDraw = $true
+            $tt.Add_Popup({
+                param($s, $e)
+                try {
+                    $txt = [string]$s.GetToolTip($e.AssociatedControl)
+                    $f = New-UiFont -Size 8
+                    $sz = [System.Windows.Forms.TextRenderer]::MeasureText($txt, $f, (New-Object Drawing.Size((S 340), 0)), [System.Windows.Forms.TextFormatFlags]::WordBreak)
+                    $e.ToolTipSize = New-Object Drawing.Size(($sz.Width + (S 16)), ($sz.Height + (S 12)))
+                } catch { }
+            })
+            $tt.Add_Draw({
+                param($s, $e)
+                $th = if ($script:Gui -and $script:Gui.Theme) { $script:Gui.Theme } else { Get-Theme 'light' }
+                $bg = New-Object Drawing.SolidBrush($th.Panel)
+                $bd = New-Object Drawing.Pen($th.Border)
+                try {
+                    $e.Graphics.FillRectangle($bg, $e.Bounds)
+                    $e.Graphics.DrawRectangle($bd, 0, 0, $e.Bounds.Width - 1, $e.Bounds.Height - 1)
+                    $r = New-Object Drawing.Rectangle((S 8), (S 6), ($e.Bounds.Width - (S 16)), ($e.Bounds.Height - (S 12)))
+                    [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $e.ToolTipText, (New-UiFont -Size 8), $r, $th.Text, [System.Windows.Forms.TextFormatFlags]::WordBreak)
+                } finally {
+                    $bg.Dispose(); $bd.Dispose()
+                }
+            })
+            $script:UiToolTip = $tt
+        }
+        $script:UiToolTip.SetToolTip($Control, (T $Text))
+        [void]$script:UiTooltipEntries.Add([pscustomobject]@{ Control = $Control; RuText = $Text })
+    } catch { }
+}
+
+function Update-UiTooltipsLanguage {
+    try {
+        if (-not $script:UiToolTip -or -not $script:UiTooltipEntries) { return }
+        for ($i = 0; $i -lt $script:UiTooltipEntries.Count; $i++) {
+            $ent = $script:UiTooltipEntries[$i]
+            if ($ent -and $ent.Control -and -not $ent.Control.IsDisposed) {
+                $script:UiToolTip.SetToolTip($ent.Control, (T ([string]$ent.RuText)))
+            }
+        }
+    } catch { }
+}
+
+function Gui-SmartAdsDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'Умная рекламорезка (сохранить Магазин / Браузер)' -Width 660 -Height 440 -MinW 540 -MinH 360
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
+    $lay.ColumnCount = 1; $lay.RowCount = 4
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 66))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 68))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
+    $dlg.Controls.Add($lay)
+
+    $lbl = New-Object System.Windows.Forms.Label; $lbl.Dock = 'Fill'; $lbl.UseMnemonic = $false; $lbl.ForeColor = $th.TextDim
+    $lbl.Text = (T 'Выключает системные рекламные флаги, рекламные SDK и маркетинговые каналы уведомлений для ColorOS, HyperOS, OriginOS (vivo), MagicOS (Honor) и Samsung, НЕ удаляя сам Магазин, Браузер и обновления.')
+    $lay.Controls.Add($lbl, 0, 0)
+
+    $opts = New-Object System.Windows.Forms.FlowLayoutPanel; $opts.Dock = 'Fill'
+    $cCh = New-Object System.Windows.Forms.CheckBox; $cCh.Text = (T 'Заглушить маркетинговые каналы уведомлений (промо/горячее/акции)'); $cCh.Checked = $true; $cCh.AutoSize = $true; $cCh.Margin = New-Object Windows.Forms.Padding(0, (S 6), (S 16), 0)
+    $cUi = New-Object System.Windows.Forms.CheckBox; $cUi.Text = (T 'Авто-переключение рекламных тумблеров на экране (UIAutomator, ~10с)'); $cUi.Checked = $false; $cUi.AutoSize = $true; $cUi.Margin = New-Object Windows.Forms.Padding(0, (S 6), 0, 0)
+    $opts.Controls.AddRange(@($cCh, $cUi))
+    $lay.Controls.Add($opts, 0, 1)
+
+    $tb = New-Object System.Windows.Forms.TextBox; $tb.Multiline = $true; $tb.ReadOnly = $true; $tb.ScrollBars = 'Vertical'; $tb.Dock = 'Fill'
+    $tb.BackColor = $th.Panel; $tb.ForeColor = $th.Text; $tb.Font = (New-UiFont -Size 8 -Mono)
+    try {
+        $ap = Get-SmartAdProfile
+        $lines = @(
+            (T 'Профиль: ') + $ap.Family + ' (' + $ap.RomName + ')'
+            (T 'Системные флаги: ') + $ap.Flags.Count
+            (T 'Безопасное откл. ad-SDK: ') + ($ap.PureAdPkgs -join ', ')
+            (T 'Защита Магазина/Браузера (пуши): ') + ($ap.StorePkgs -join ', ')
+            (T 'Доступные UI-экраны: ') + $ap.UiRecipes.Count
+        )
+        $tb.Text = ($lines -join "`r`n")
+    } catch {
+        $tb.Text = $_.Exception.Message
+    }
+    $wrap = New-Object System.Windows.Forms.Panel; $wrap.Dock = 'Fill'; $wrap.Padding = New-Object Windows.Forms.Padding(1); $wrap.BackColor = $th.Border
+    $wrap.Controls.Add($tb)
+    $lay.Controls.Add($wrap, 0, 2)
+
+    $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 100; $bClose.DialogResult = 'Cancel'
+    $bRun = New-Object System.Windows.Forms.Button; Style-ModalButton $bRun 'Применить умную очистку' -Width 230 -Accent
+    $bScan = New-Object System.Windows.Forms.Button; Style-ModalButton $bScan 'Проверить каналы' -Width 165
+    $bot.Controls.AddRange(@($bClose, $bRun, $bScan))
+    $lay.Controls.Add($bot, 0, 3)
+
+    $bScan.Add_Click({
+        try {
+            $r = Invoke-SmartAdCleaner
+            $tb.AppendText("`r`n---`r`n" + (T 'Найдено маркетинговых каналов: ') + $r.ChannelHits)
+        } catch { $tb.Text = $_.Exception.Message }
+    })
+    $bRun.Add_Click({ $dlg.DialogResult = 'OK' })
+
+    if ($dlg.ShowDialog($script:Gui.Form) -eq 'OK') {
+        $doCh = $cCh.Checked; $doUi = $cUi.Checked
+        Gui-Run 'Умная рекламорезка' {
+            [void](Invoke-SmartAdCleaner -Apply -MuteChannels:$doCh -UiAuto:$doUi)
+            Gui-FillRestore
+            Gui-UpdateJournal
+        }
+    }
     $dlg.Dispose()
 }

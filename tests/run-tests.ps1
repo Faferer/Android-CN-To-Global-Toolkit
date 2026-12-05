@@ -393,15 +393,15 @@ Test-Case 'battery -Restrict и -Stop ограничивают фон и ост�
     return (($a -match '(Фон ограничен|Background restricted): org\.telegram\.messenger') -and ($b -match '(Остановлено|Stopped): org\.telegram\.messenger'))
 }
 
-Test-Case 'catalog.json v5 содержит VPN, Morphe, Morphe Patches, MicroG RE, SAI, TikTok You и не содержит RuStore' {
+Test-Case 'catalog.json v6 содержит GCam, LSPosed-модули, VPN, Morphe, MicroG, SAI, TikTok You и без RuStore' {
     $cat = Get-Content -LiteralPath (Join-Path $Root 'config\catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $ids = @($cat.items | ForEach-Object { [string]$_.id })
     $grpIds = @($cat.groups | ForEach-Object { [string]$_.id })
     $fossCount = @($cat.items | Where-Object { $_.category -eq 'foss' }).Count
-    $hasAll = ('droidify' -in $ids) -and ('fdroid' -in $ids) -and ('obtainium' -in $ids) -and ('localsend' -in $ids) -and ('canta' -in $ids) -and ('shizuku' -in $ids) -and ('cromite' -in $ids) -and ('bitwarden' -in $ids) -and ('termux' -in $ids) -and ('sai' -in $ids) -and ('morphe' -in $ids) -and ('morphe_patches' -in $ids) -and ('revanced_gmscore' -in $ids) -and ('v2rayng' -in $ids) -and ('husi' -in $ids) -and ('happ' -in $ids) -and ('mihon' -in $ids) -and ('tiktok_you' -in $ids) -and ('rustore' -notin $ids) -and ('tiktok_fix' -notin $ids)
+    $hasAll = ('droidify' -in $ids) -and ('fdroid' -in $ids) -and ('obtainium' -in $ids) -and ('localsend' -in $ids) -and ('canta' -in $ids) -and ('shizuku' -in $ids) -and ('cromite' -in $ids) -and ('bitwarden' -in $ids) -and ('termux' -in $ids) -and ('sai' -in $ids) -and ('morphe' -in $ids) -and ('morphe_patches' -in $ids) -and ('revanced_gmscore' -in $ids) -and ('v2rayng' -in $ids) -and ('husi' -in $ids) -and ('happ' -in $ids) -and ('mihon' -in $ids) -and ('tiktok_you' -in $ids) -and ('gcam_hub' -in $ids) -and ('coloros_notify_icon' -in $ids) -and ('miui_notify_icon' -in $ids) -and ('c17_statusbar' -in $ids) -and ('hyperisland' -in $ids) -and ('sumi_notify' -in $ids) -and ('rustore' -notin $ids) -and ('tiktok_fix' -notin $ids)
     $hasTags = (@($cat.items | Where-Object { -not $_.tags -or @($_.tags).Count -eq 0 -or -not $_.group }).Count -eq 0)
     $noAvatars = (@($cat.items | Where-Object { [string]$_.icon_url -match '^https://github\.com/[^/]+\.png' }).Count -eq 0)
-    return ($cat.version -ge 5 -and ('vpn' -in $grpIds) -and @($cat.groups).Count -ge 8 -and $fossCount -ge 40 -and $hasAll -and $hasTags -and $noAvatars)
+    return ($cat.version -ge 6 -and ('vpn' -in $grpIds) -and @($cat.groups).Count -ge 8 -and $fossCount -ge 40 -and $hasAll -and $hasTags -and $noAvatars)
 }
 
 Test-Case 'romwatch.ps1 поддерживает параметры устройства (-Model/-Device/-List) и UTF-8 BOM' {
@@ -626,6 +626,41 @@ Test-Case 'v2.0.0: анализатор APK (Binary AXML), бэкап DCIM с д
         if (-not $noCyrEn) { Write-Host "EN_FAIL=$(($enAn + $enBk + $enDp + $enUl) | Select-String '\p{IsCyrillic}')" ; Write-Host ($enAn + $enBk + $enDp + $enUl) }
     }
     return ($anOk -and $bkOk -and $dispOk -and $ulOk)
+}
+
+Test-Case 'v2.1.0: OnePlus ARB чекер (oparb), матрица OEM (vivo/Honor/Samsung) и умная рекламорезка (smartads)' {
+    Reset-Fake
+    $env:OP16_ARB_MOCK = '{"PYB110":{"device_name":"OnePlus 16","versions":{"PYB110_17.0.2.301(CN01)":{"arb":1,"arb_detected":true,"status":"current"},"PYB110_17.0.1.201(CN01)":{"arb":0,"arb_detected":true,"status":"archived"}}}}'
+    try {
+        # 1. ARB в check и unlockprep
+        $chkArb = Run @('check')
+        $ulArb = Run @('unlockprep')
+        $arbOk = ($chkArb -match 'ARB = 0') -and ($chkArb -match 'макс\. в базе = 1') -and ($ulArb -match 'ARB \(PYB110\)')
+
+        # 2. Мульти-матрица OEM (Samsung Knox, vivo, Honor, Lineage/OEM Unlock) + EN проверка
+        $uSam = With-Device 'samsung' { Run @('unlockprep') }
+        $uViv = With-Device 'vivo' { Run @('unlockprep') }
+        $uHon = With-Device 'honor' { Run @('unlockprep') }
+        $uLin = With-Device 'lineage' { Run @('unlockprep') }
+        $enViv = With-Device 'vivo' { With-Lang 'en' { Run @('unlockprep') } }
+        $enHon = With-Device 'honor' { With-Lang 'en' { Run @('unlockprep') } }
+        $enSa  = With-Lang 'en' { Run @('smartads') }
+        $enAll = ($enViv + $enHon + $enSa)
+        $noCyr21 = ($enAll -notmatch '\p{IsCyrillic}')
+        $oemOk = ($uSam -match 'Knox e-fuse') -and ($uViv -match 'ЗАКРЫТА') -and ($uHon -match 'ЗАКРЫТА') -and ($uLin -match 'OEM Unlock') -and $noCyr21
+
+        # 3. Умная рекламорезка (глушит hot_promo, сохраняет download_ok и сам com.heytap.market!)
+        $saPre = Run @('smartads')
+        $saApp = Run @('smartads', '-Apply')
+        $saOk = ($saPre -match 'com\.heytap\.market :: hot_promo') -and ($saPre -notmatch 'download_ok') -and ($saApp -match 'каналов рекламы заглушено: 1') -and ($saApp -notmatch 'Отключить\s+com\.heytap\.market')
+
+        if (-not ($arbOk -and $oemOk -and $saOk)) {
+            Write-Host ("DBG21 arbOk=$arbOk oemOk=$oemOk noCyr21=$noCyr21 saOk=$saOk`nUSAM=$uSam`nUVIV=$uViv`nUHON=$uHon`nULIN=$uLin`nENALL=$enAll")
+        }
+        return ($arbOk -and $oemOk -and $saOk)
+    } finally {
+        Remove-Item Env:\OP16_ARB_MOCK -ErrorAction SilentlyContinue
+    }
 }
 
 Write-Host ''

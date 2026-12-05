@@ -31,6 +31,7 @@ Initialize-Paths
 . (Join-Path $script:Root 'lib\wizard.ps1')
 . (Join-Path $script:Root 'lib\transfer.ps1')
 . (Join-Path $script:Root 'lib\analyzer.ps1')
+. (Join-Path $script:Root 'lib\smartads.ps1')
 . (Join-Path $script:Root 'lib\theme.ps1')
 . (Join-Path $script:Root 'lib\i18n.ps1')
 foreach ($dict in @('lib\i18n-dict.ps1', 'lib\i18n-extra.ps1')) {
@@ -104,6 +105,7 @@ function Show-Help {
         '  toolkit.cmd mediabackup [-Out dir]                  инкрементальный бэкап DCIM/Pictures/Documents на ПК'
         '  toolkit.cmd display [-Action anim05|maxhz|feed_off|wifi_adb_on]  твики экрана и анимаций'
         '  toolkit.cmd unlockprep                              мультивендорная подготовка к разблокировке загрузчика'
+        '  toolkit.cmd smartads [-Apply] [-MuteChannels] [-UiAuto]  умная рекламорезка (сохранить Магазин/Браузер)'
         '  toolkit.cmd wear                        часы Huawei / Wear OS / OHealth'
         '  toolkit.cmd root                        совместимость с временным root'
         '  toolkit.cmd unlock                      условия разблокировки загрузчика'
@@ -346,11 +348,14 @@ try {
         }
         'unlockprep' {
             $u = Get-MultiVendorUnlockStatus
-            Head ('Подготовка к разблокировке: ' + $u.Profile.Brand + ' ' + $u.Profile.Model)
+            Head ('Подготовка к разблокировке: ' + $u.Profile.Family + ' ' + $u.Profile.Model)
             Say ('  Загрузчик: ' + (T $u.BootState) + ' | OEM Unlock: ' + $u.OemAllowed)
             Say ('  ' + (T $u.BrandRule))
             foreach ($s in $u.Services) { Say ('  ' + $s.Package.PadRight(32) + (T $s.Status)) }
             Say ('  Гайд: ' + $u.GuideUrl)
+        }
+        'smartads' {
+            [void](Invoke-SmartAdCleaner -Apply:(Has-Opt 'apply') -MuteChannels:((Has-Opt 'mutechannels') -or (Has-Opt 'apply')) -UiAuto:(Has-Opt 'uiauto'))
         }
         'wear' {
             Show-WearInfo

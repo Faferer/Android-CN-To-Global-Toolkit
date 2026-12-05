@@ -21,6 +21,12 @@ function Invoke-Check {
     Say ('  Семейство:       ' + $profile.Family)
     Say ('  Регион:          ' + $(if ($profile.Region) { $profile.Region.ToUpperInvariant() } else { 'не определён' }))
     Say ('  Поддержка:       ' + $profile.LevelLabel + ' — ' + $profile.Detail)
+    if ($profile.Family -eq 'OnePlus' -and (Get-Command -Name 'Get-OnePlusArbStatus' -ErrorAction SilentlyContinue)) {
+        try {
+            $arb = Get-OnePlusArbStatus -Profile $profile
+            if ($arb) { Say ('  Anti-Rollback:   ' + $arb.StatusText) }
+        } catch { }
+    }
     $feat = Get-FeatureSupport -Profile $profile
     $on = New-Object System.Collections.Generic.List[string]
     if ($feat.Notifications) { $on.Add('уведомления') }
