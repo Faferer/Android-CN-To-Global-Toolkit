@@ -2,9 +2,9 @@
 
 [English](README.en.md) · [Русский](README.md) · [AI / LLM Overview](llms.txt)
 
-[![Version](https://img.shields.io/badge/version-1.7.0-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
+[![Version](https://img.shields.io/badge/version-1.8.0-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)](docs/REQUIREMENTS.md)
-[![Tests](https://img.shields.io/badge/tests-52%20checks-1f6f5c)](tests/run-tests.ps1)
+[![Tests](https://img.shields.io/badge/tests-57%20checks-1f6f5c)](tests/run-tests.ps1)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 > **Universal Windows Android debloater & CN->Global tuner** for **ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, Pixel, Samsung, vivo, and custom ROMs**. Formerly `OnePlus16-Toolkit` — all legacy URLs redirect here automatically.
@@ -19,14 +19,14 @@ Core features work **without root or flashing**; GKI kernel detection, multi-OEM
 
 What it does:
 
-* removes and disables unwanted preinstalled apps with critical-package protection;
-* enables notifications and sound per channel and supports sorting by channel count;
-* manages battery optimization: sets Unrestricted, **Restricts background**, Force-stops, or Disables drainers;
-* installs open-source non-Play-Store apps on demand (`Droid-ify`, `F-Droid`, `Obtainium`, `Shizuku`, `Canta`, `LocalSend`, `NewPipe`, `Seal`, `Fossify`, `HeliBoard`, `Aegis`, `RethinkDNS`, `AdAway`) and replaces CN apps with Global counterparts;
-* enables GMS, Private DNS, per-app locales, and ColorOS tweaks (`apkcheck`, `nfc`, `linkwin`, `search`, `power`);
-* checks for custom ROMs (`romwatch`) tailored to the connected device model/codename;
-* features a persistent colorized **Live Journal** on the right with command stream and phone history;
-* links directly to GitHub guides for Root / Temp-Root (`OnePlus16-Jailbreak`, `KernelSU`, `APatch`, `Magisk`) plus an optional Root patch builder.
+* removes and disables unwanted preinstalled apps with critical-package protection + export/import cleanup & battery **presets** (`profiles\*.json`);
+* walks new users through a 5-step **First-Time Setup Wizard** (restore point -> debloat -> rootless globalizer -> starter apps -> messengers);
+* **transfers apps & data** between phones (Method 1 rootless: APK/Split-APK/OBB; Method 2 rooted: full `/data/data` migration with mandatory dual-side `su` scan) featuring duplicate protection and detailed error explanations;
+* enables notifications and sound per channel and sorts by channel count;
+* manages battery optimization: Unrestricted, **Restrict background**, Force-stop, Disable, plus a **Live Running Background Services** monitor;
+* features **App Catalog v3 (46+ verified apps)** with app icons, live search, folder groups & clickable `#hashtags` (`Droid-ify`, `F-Droid`, `Obtainium`, `Cromite`, `Bitwarden`, `KeePassDX`, `Shizuku`, `Canta`, `LocalSend`, `NewPipe`, `Metrolist`, `Termux`, `Organic Maps`, `Aegis`, `RethinkDNS`, etc.) + `.apk` / `.apks` / `.xapk` bundle installer;
+* includes **PC keyboard text typing** to phone, screenshot capture, toolkit self-update check (`update`), GMS, Private DNS, and ColorOS/Xiaomi tweaks;
+* checks for custom ROMs (`romwatch`), renders a colorized **Live Journal**, and links to Root/GKI guides (`KernelSU`, `APatch`, `Magisk`, `Shizuku`, `OnePlus16-Jailbreak`).
 
 There is no installer: the program runs straight from its folder and writes nothing
 to the registry, except an optional scheduled task for the ROM watcher.

@@ -212,29 +212,30 @@ function Enable-Gms {
 }
 
 function Install-Apks {
+    param([string[]]$Paths)
     Ensure-Device
-    $single = @(Get-ChildItem -LiteralPath $script:ApkDir -Filter '*.apk' -File -ErrorAction SilentlyContinue)
-    $dirs = @(Get-ChildItem -LiteralPath $script:ApkDir -Directory -ErrorAction SilentlyContinue)
-    if ($single.Count -eq 0 -and $dirs.Count -eq 0) { Warn ('В папке ' + $script:ApkDir + ' нет APK.'); return }
-    Head 'Установка APK'
-    foreach ($a in $single) {
-        try {
-            $out = Invoke-Adb -Arguments @('-s', $script:Serial, 'install', '-r', '-d', $a.FullName) -Timeout 300
-            if ($out -match 'Success') { Ok $a.Name } else { Warn ($a.Name + ' -> ' + $out) }
-        } catch {
-            Warn ($a.Name + ' -> ' + (Format-AdbError $_.Exception.Message))
-        }
+    $targets = @()
+    if ($Paths -and $Paths.Count -gt 0) {
+        $targets = @($Paths)
+    } else {
+        $files = @(Get-ChildItem -LiteralPath $script:ApkDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @('.apk', '.apks', '.xapk', '.zip') })
+        $dirs = @(Get-ChildItem -LiteralPath $script:ApkDir -Directory -ErrorAction SilentlyContinue)
+        $targets = @($files.FullName) + @($dirs.FullName)
     }
-    foreach ($d in $dirs) {
-        $parts = @(Get-ChildItem -LiteralPath $d.FullName -Filter '*.apk' -File -ErrorAction SilentlyContinue)
-        if ($parts.Count -eq 0) { continue }
-        $cmdArgs = @('-s', $script:Serial, 'install-multiple', '-r')
-        foreach ($p in $parts) { $cmdArgs += $p.FullName }
+    if ($targets.Count -eq 0) { Warn ('В папке ' + $script:ApkDir + ' нет .apk, .apks, .xapk или папок split-APK.'); return }
+    Head 'Установка APK / бандлов (.apks / .xapk)'
+    foreach ($t in $targets) {
+        $name = [IO.Path]::GetFileName($t)
         try {
-            $out = Invoke-Adb -Arguments $cmdArgs -Timeout 300
-            if ($out -match 'Success') { Ok ($d.Name + ' (split, ' + $parts.Count + ' файлов)') } else { Warn ($d.Name + ' -> ' + $out) }
+            $res = Install-LocalPackageBundle -Path $t
+            if ($res.Kind -eq 'apk') {
+                Ok $name
+            } else {
+                $obbNote = if ($res.Obb -gt 0) { ', OBB: ' + $res.Obb } else { '' }
+                Ok ($name + ' (' + $res.Kind + ', ' + $res.Parts + ' APK' + $obbNote + ')')
+            }
         } catch {
-            Warn ($d.Name + ' -> ' + (Format-AdbError $_.Exception.Message))
+            Warn ($name + ' -> ' + $_.Exception.Message)
         }
     }
 }

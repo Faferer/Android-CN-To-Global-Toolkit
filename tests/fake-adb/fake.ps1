@@ -283,13 +283,19 @@ if ($line -match '^pull\s+(\S+)\s+(.+)$') {
     $remote = $Matches[1]
     $local = $Matches[2].Trim('"')
     try {
-        if (-not (Test-Path -LiteralPath $local)) { New-Item -ItemType Directory -Path $local -Force | Out-Null }
-        $name = Split-Path $remote -Leaf
-        $sub = Join-Path $local $name
-        if (-not (Test-Path -LiteralPath $sub)) { New-Item -ItemType Directory -Path $sub -Force | Out-Null }
-        $target = Join-Path $sub 'base.apk'
-        if (-not (Test-Path -LiteralPath $target)) { Set-Content -LiteralPath $target -Value 'fake-apk' -Encoding UTF8 }
-        Write-Output ('/data/local/tmp/' + $name + ': 1 file pulled.')
+        if ($local -match '\.(apk|png|obb|tar\.gz|zip)$') {
+            $parent = Split-Path $local -Parent
+            if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+            if (-not (Test-Path -LiteralPath $local)) { Set-Content -LiteralPath $local -Value 'fake-binary-data' -Encoding UTF8 }
+        } else {
+            if (-not (Test-Path -LiteralPath $local)) { New-Item -ItemType Directory -Path $local -Force | Out-Null }
+            $name = Split-Path $remote -Leaf
+            $sub = Join-Path $local $name
+            if (-not (Test-Path -LiteralPath $sub)) { New-Item -ItemType Directory -Path $sub -Force | Out-Null }
+            $target = Join-Path $sub 'base.apk'
+            if (-not (Test-Path -LiteralPath $target)) { Set-Content -LiteralPath $target -Value 'fake-apk' -Encoding UTF8 }
+        }
+        Write-Output ($remote + ': 1 file pulled.')
     } catch { }
     return
 }
@@ -388,6 +394,14 @@ if ($cmd -match '^pm list packages -d') {
     foreach ($p in $disabled) { Write-Output ('package:' + $p) }
     return
 }
+if ($cmd -match '^pm list packages -3 -i') {
+    foreach ($p in $thirdParty) {
+        if ($removed -contains $p) { continue }
+        $inst = if ($p -eq 'org.telegram.messenger') { 'com.android.vending' } elseif ($p -eq 'ru.rostel') { 'ru.vk.store' } else { 'null' }
+        Write-Output ('package:' + $p + '  installer=' + $inst)
+    }
+    return
+}
 if ($cmd -match '^pm list packages -3') {
     foreach ($p in $thirdParty) { if ($removed -notcontains $p) { Write-Output ('package:' + $p) } }
     return
@@ -429,6 +443,33 @@ if ($cmd -match '^cmd package query-activities') {
     Write-Output 'org.telegram.messenger/org.telegram.ui.LaunchActivity'
     return
 }
+if ($cmd -match '^dumpsys package\s+([A-Za-z0-9_.]+)$' -and $Matches[1] -ne 'packages') {
+    $pk = $Matches[1]
+    Write-Output ('Package [' + $pk + '] (fake):')
+    Write-Output '  userId=10255'
+    Write-Output '  versionCode=120 minSdk=26 targetSdk=35'
+    Write-Output '  versionName=1.2.0'
+    return
+}
+if ($cmd -match '^dumpsys activity services') {
+    Write-Output '  * ServiceRecord{a1 u0 org.telegram.messenger/.NotificationService}'
+    Write-Output '  * ServiceRecord{b2 u0 ru.rostel/.BgWorkerService}'
+    return
+}
+if ($cmd -match '^ps -A -o RSS,NAME') {
+    Write-Output ' 84200 org.telegram.messenger'
+    Write-Output ' 24600 ru.rostel'
+    return
+}
+if ($cmd -match '^su -c ') {
+    if ($env:OP16_FAKE_ROOT -eq '1') {
+        Write-Output 'uid=0(root) gid=0(root) context=u:r:su:s0'
+    } else {
+        Write-Output '/system/bin/sh: su: inaccessible or not found'
+    }
+    return
+}
+if ($cmd -match '^screencap\s') { return }
 if ($cmd -match '^dumpsys package packages') {
     foreach ($p in $all) {
         $ns = Get-NotifState $p

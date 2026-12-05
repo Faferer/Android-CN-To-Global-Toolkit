@@ -694,13 +694,34 @@ function Gui-FillBattery {
     if ($script:Gui.Form -and $script:Gui.Form.IsDisposed) { return }
     $grid = $script:Gui.BatteryGrid
     if (-not $grid -or $grid.IsDisposed -or $grid.Columns.Count -eq 0) { return }
+    $filter = $script:Gui.BatteryFilter.SelectedIndex
+    if ($filter -eq 2) {
+        if ($null -eq $script:Gui.BgServices) {
+            try { $script:Gui.BgServices = @(Get-RunningBgServices) } catch { $script:Gui.BgServices = @() }
+        }
+        $grid.SuspendLayout()
+        try {
+            $grid.Rows.Clear()
+            foreach ($bg in @($script:Gui.BgServices)) {
+                $kindTag = if ($bg.Is3rdParty) { (T 'Сервисов: ') + $bg.ServiceCount } else { (T 'Сист.: ') + $bg.ServiceCount }
+                $desc = if ($bg.Sample) { $bg.Sample } else { (T 'Активен в памяти') }
+                $idx = $grid.Rows.Add($false, $bg.Title, $bg.Package, ('{0:N1}' -f $bg.MemoryMb), $kindTag, $desc)
+                $grid.Rows[$idx].Tag = $bg.Package
+                $grid.Rows[$idx].Cells['Mah'].Tag = [double]$bg.MemoryMb
+            }
+            Set-GuiText -Control $script:Gui.BatteryCount -RuText ('Строк: ' + $grid.Rows.Count)
+        } finally {
+            $grid.ResumeLayout()
+        }
+        Apply-Language
+        return
+    }
     $usage = $script:Gui.BatteryUsage
     if (-not $usage) { $usage = @() }
     $map = @{}
     foreach ($u in $usage) { $map[$u.Package] = $u.Mah }
     $idleSet = @{}
     foreach ($ip in @($script:Gui.IdleWhitelist)) { if ($ip) { $idleSet[$ip] = $true } }
-    $filter = $script:Gui.BatteryFilter.SelectedIndex
     $rows = @($script:ScanRows.Values | Where-Object { $_.Installed -and -not $_.Disabled } | Sort-Object @{ Expression = { if ($map.ContainsKey($_.Package)) { $map[$_.Package] } else { 0 } }; Descending = $true }, Name)
     $grid.SuspendLayout()
     try {
@@ -1441,6 +1462,50 @@ public class Op16Dpi {
 
     # --- Обзор ---
     $pageOverview = Add-GuiTab -Title 'Обзор'
+    $layOverview = New-Object System.Windows.Forms.TableLayoutPanel
+    $layOverview.Dock = 'Fill'
+    $layOverview.ColumnCount = 1
+    $layOverview.RowCount = 2
+    [void]$layOverview.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 38))))
+    [void]$layOverview.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    $pageOverview.Controls.Add($layOverview)
+
+    $barOverviewQuick = New-Object System.Windows.Forms.FlowLayoutPanel
+    $barOverviewQuick.Dock = 'Fill'
+    $barOverviewQuick.WrapContents = $false
+    $layOverview.Controls.Add($barOverviewQuick, 0, 0)
+
+    foreach ($qBtn in @(
+        @{ Text = 'Мастер первого запуска'; W = 185; Accent = $true;  Click = { Gui-SetupWizardDialog } },
+        @{ Text = 'Перенос телефона';       W = 148; Accent = $false; Click = { Gui-TransferDialog } },
+        @{ Text = 'Магазин приложений';     W = 158; Accent = $false; Click = { Gui-CatalogDialog } },
+        @{ Text = 'Ввод с ПК / Скрин';      W = 142; Accent = $false; Click = { Gui-RemoteInputDialog } },
+        @{ Text = 'Обновления';             W = 112; Accent = $false; Click = {
+            Gui-Run 'Проверка обновлений' {
+                $info = Invoke-UpdateCheckCli
+                if ($info.HasUpdate) {
+                    $ans = Show-Msg ((T 'Доступна новая версия: ') + $info.LatestVersion + "`r`n" + (T 'Открыть страницу релиза для скачивания?')), (T 'Обновление'), 'YesNo', 'Information'
+                    if ($ans -eq 'Yes' -and $info.Url) { Start-Process -FilePath $info.Url }
+                } else {
+                    $null = Show-Msg ((T 'У вас уже установлена последняя версия: ') + $info.CurrentVersion), (T 'Обновление'), 'OK', 'Information'
+                }
+            }
+        } }
+    )) {
+        $qb = New-Object System.Windows.Forms.Button
+        $qb.Text = $qBtn.Text
+        $qb.Width = (S $qBtn.W)
+        $qb.Height = (S 28)
+        $qb.Margin = New-Object Windows.Forms.Padding(0, (S 3), (S 6), 0)
+        $qb.FlatStyle = 'Flat'
+        $qb.UseMnemonic = $false
+        $qb.UseCompatibleTextRendering = $true
+        $qb.Add_Click($qBtn.Click)
+        $barOverviewQuick.Controls.Add($qb)
+        $script:Gui.Buttons.Add($qb)
+        Register-Themed -Control $qb -Role $(if ($qBtn.Accent) { 'accent' } else { 'button' })
+    }
+
     $overviewBox = New-Object System.Windows.Forms.RichTextBox
     $overviewBox.ReadOnly = $true
     $overviewBox.DetectUrls = $true
@@ -1449,7 +1514,7 @@ public class Op16Dpi {
     $overviewBox.ScrollBars = 'Vertical'
     $overviewBox.Font = (New-UiFont -Size 9.5 -Mono)
     $overviewBox.Add_LinkClicked({ param($s, $e) try { if ($e.LinkText) { Start-Process -FilePath $e.LinkText } } catch { } })
-    $pageOverview.Controls.Add((New-BorderWrap -Control $overviewBox -InnerPadding (S 8)))
+    $layOverview.Controls.Add((New-BorderWrap -Control $overviewBox -InnerPadding (S 8)), 0, 1)
     $script:Gui.OverviewBox = $overviewBox
     Register-Themed -Control $overviewBox -Role 'richbox'
 
@@ -1583,6 +1648,17 @@ public class Op16Dpi {
     $script:Gui.Buttons.Add($btnRestoreAll)
     Register-Themed -Control $btnRestoreAll -Role 'button'
 
+    $btnPresets = New-Object System.Windows.Forms.Button
+    $btnPresets.Text = 'Пресеты (профили)'
+    $btnPresets.Width = (S 145)
+    $btnPresets.Height = (S 26)
+    $btnPresets.Margin = New-Object Windows.Forms.Padding(0, (S 3), (S 6), 0)
+    $btnPresets.FlatStyle = 'Flat'
+    $btnPresets.Add_Click({ Gui-PresetDialog })
+    $barCleanBottom.Controls.Add($btnPresets)
+    $script:Gui.Buttons.Add($btnPresets)
+    Register-Themed -Control $btnPresets -Role 'button'
+
     $cleanCount = New-Object System.Windows.Forms.Label
     $cleanCount.AutoSize = $true
     $cleanCount.Text = 'Строк: 0'
@@ -1703,8 +1779,8 @@ public class Op16Dpi {
 
     $batteryFilter = New-Object System.Windows.Forms.ComboBox
     $batteryFilter.DropDownStyle = 'DropDownList'
-    $batteryFilter.Width = (S 120)
-    [void]$batteryFilter.Items.AddRange(@('С расходом', 'Все'))
+    $batteryFilter.Width = (S 185)
+    [void]$batteryFilter.Items.AddRange(@('С расходом', 'Все', 'Активные в фоне (живой)'))
     $batteryFilter.SelectedIndex = 0
     $batteryFilter.Add_SelectedIndexChanged({ Gui-FillBattery })
     $barBattery.Controls.Add((New-ComboWrap -Combo $batteryFilter -Margin (New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4)))))
@@ -1906,7 +1982,8 @@ public class Op16Dpi {
         (New-ServiceButton 'Проверить локали приложений' { Gui-Run 'Язык приложений' { Invoke-LocaleCli } }),
         (New-ServiceButton 'Показать сеть и Private DNS' { Gui-Run 'Сеть' { Invoke-NetCli } }),
         (New-ServiceButton 'AdGuard DNS + отключить фон. поиск' { Gui-Run 'Сеть' { Invoke-NetCli -Dns 'dns.adguard-dns.com' -NoScan -Apply; Gui-FillRestore } }),
-        (New-ServiceButton 'Подключить по Wi-Fi (ADB pair)' { Gui-PairDialog })
+        (New-ServiceButton 'Подключить по Wi-Fi (ADB pair)' { Gui-PairDialog }),
+        (New-ServiceButton 'Ввод текста с ПК и скриншот экрана' { Gui-RemoteInputDialog })
     )
     $serviceFlow.Controls.Add($gNetLocale)
 
@@ -1936,7 +2013,18 @@ public class Op16Dpi {
 
     $gApk = Gui-ServiceGroup -Title 'Приложения и замена CN -> Global' -Buttons @(
         (New-ServiceButton 'Каталог приложений и замена CN -> Global' { Gui-CatalogDialog } -Accent),
-        (New-ServiceButton 'Установить APK из apks\' { Gui-Run 'Установка APK' { Install-Apks } }),
+        (New-ServiceButton 'Перенос с телефона на телефон (APK / данные)' { Gui-TransferDialog } -Accent),
+        (New-ServiceButton 'Мастер первого запуска (из коробки)' { Gui-SetupWizardDialog }),
+        (New-ServiceButton 'Установить .apk / .apks / .xapk (выбрать файл)' {
+            $ofd = New-Object System.Windows.Forms.OpenFileDialog
+            $ofd.Multiselect = $true
+            $ofd.Filter = 'Android Packages (*.apk;*.apks;*.xapk;*.zip)|*.apk;*.apks;*.xapk;*.zip'
+            if ($ofd.ShowDialog($script:Gui.Form) -eq 'OK' -and $ofd.FileNames.Count -gt 0) {
+                $files = @($ofd.FileNames)
+                Gui-Run 'Установка пакета' { Install-Apks -Paths $files }
+            }
+        }),
+        (New-ServiceButton 'Установить APK/бандлы из папки apks\' { Gui-Run 'Установка APK' { Install-Apks } }),
         (New-ServiceButton 'Аудит разрешений (SMS / Гео)' { Gui-Run 'Разрешения' { Invoke-PermsCli } }),
         (New-ServiceButton 'Проверить возврат после OTA' { Gui-Run 'Post-OTA' { Invoke-PostOtaCli } }),
         (New-ServiceButton 'Повторить очистку после OTA' { Gui-Run 'Post-OTA' { Invoke-PostOtaCli -Apply; Gui-FillRestore } })
@@ -1968,6 +2056,18 @@ public class Op16Dpi {
     $gReport = Gui-ServiceGroup -Title 'Поддержка и диагностика' -Buttons @(
         (New-ServiceButton 'Собрать Support ZIP (для GitHub issue)' { Gui-Run 'Диагностика' { [void](New-SupportBundle) } } -Accent),
         (New-ServiceButton 'Создать текстовый отчёт (report)' { Gui-Run 'Отчёт' { [void](New-Report) } }),
+        (New-ServiceButton 'Проверить обновления тулкита (GitHub)' {
+            Gui-Run 'Обновление' {
+                $info = Invoke-UpdateCheckCli
+                if ($info.HasUpdate) {
+                    $ans = Show-Msg ((T 'Доступна новая версия: ') + $info.LatestVersion + "`r`n" + (T 'Открыть страницу релиза для скачивания?')), (T 'Обновление'), 'YesNo', 'Information'
+                    if ($ans -eq 'Yes' -and $info.Url) { Start-Process -FilePath $info.Url }
+                } else {
+                    $null = Show-Msg ((T 'У вас уже установлена последняя версия: ') + $info.CurrentVersion), (T 'Обновление'), 'OK', 'Information'
+                }
+            }
+        }),
+        (New-ServiceButton 'Пресеты очистки и батареи (profiles)' { Gui-PresetDialog }),
         (New-ServiceButton 'Открыть папку журнала / отчётов' { Start-Process -FilePath $script:ReportsDir })
     )
     $serviceFlow.Controls.Add($gReport)
@@ -2224,8 +2324,8 @@ function Gui-CatalogDialog {
     $dlg = New-Object System.Windows.Forms.Form
     $dlg.Text = (T 'Каталог приложений (FOSS, Global и Root — с GitHub)')
     $dlg.StartPosition = 'CenterParent'
-    $dlg.Size = New-Object Drawing.Size((S 860), (S 560))
-    $dlg.MinimumSize = New-Object Drawing.Size((S 680), (S 440))
+    $dlg.Size = New-Object Drawing.Size((S 980), (S 650))
+    $dlg.MinimumSize = New-Object Drawing.Size((S 760), (S 480))
     $dlg.BackColor = $th.Back
     $dlg.ForeColor = $th.Text
     $dlg.Font = (New-UiFont -Size 9)
@@ -2236,10 +2336,11 @@ function Gui-CatalogDialog {
     $lay.Dock = 'Fill'
     $lay.Padding = New-Object Windows.Forms.Padding((S 10))
     $lay.ColumnCount = 1
-    $lay.RowCount = 3
-    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 40))))
+    $lay.RowCount = 4
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 38))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::AutoSize)))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
-    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 42))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 46))))
     $dlg.Controls.Add($lay)
 
     $top = New-Object System.Windows.Forms.FlowLayoutPanel
@@ -2247,36 +2348,89 @@ function Gui-CatalogDialog {
     $top.WrapContents = $false
     $lay.Controls.Add($top, 0, 0)
 
+    $lblFind = New-Object System.Windows.Forms.Label
+    $lblFind.Text = (T 'Поиск:')
+    $lblFind.AutoSize = $true
+    $lblFind.Margin = New-Object Windows.Forms.Padding(0, (S 8), (S 4), 0)
+    $top.Controls.Add($lblFind)
+
+    $txtSearch = New-Object System.Windows.Forms.TextBox
+    $txtSearch.Width = (S 175)
+    $txtSearch.Margin = New-Object Windows.Forms.Padding(0, (S 4), (S 8), 0)
+    $txtSearch.BackColor = $th.Panel
+    $txtSearch.ForeColor = $th.Text
+    $txtSearch.BorderStyle = 'FixedSingle'
+    $top.Controls.Add($txtSearch)
+
+    $groups = @(Get-CatalogGroups)
     $cmbCat = New-Object System.Windows.Forms.ComboBox
     $cmbCat.DropDownStyle = 'DropDownList'
-    $cmbCat.Width = (S 180)
-    $cmbCat.Margin = New-Object Windows.Forms.Padding(0, (S 4), (S 10), 0)
+    $cmbCat.Width = (S 205)
+    $cmbCat.Margin = New-Object Windows.Forms.Padding(0, (S 4), (S 8), 0)
     $cmbCat.FlatStyle = 'Flat'
     $cmbCat.BackColor = $th.Panel
     $cmbCat.ForeColor = $th.Text
-    [void]$cmbCat.Items.AddRange(@((T 'Все категории'), (T 'FOSS / без Play Store'), (T 'Global-замены'), (T 'Root / LSPosed')))
-    $cmbCat.SelectedIndex = $InitialCategory
+    $lang = if (Get-Command -Name 'Get-Lang' -ErrorAction SilentlyContinue) { Get-Lang } else { 'ru' }
+    $groupIds = New-Object System.Collections.Generic.List[string]
+    [void]$cmbCat.Items.Add((T 'Все папки / группы')); $groupIds.Add('')
+    foreach ($g in $groups) {
+        $gTitle = if ($lang -eq 'en' -and $g.title_en) { [string]$g.title_en } else { [string]$g.title }
+        [void]$cmbCat.Items.Add($gTitle); $groupIds.Add([string]$g.id)
+    }
+    $cmbCat.SelectedIndex = 0
+    if ($InitialCategory -eq 1 -and ($groupIds.IndexOf('stores') -ge 0)) { $cmbCat.SelectedIndex = $groupIds.IndexOf('stores') }
+    elseif ($InitialCategory -eq 2 -and ($groupIds.IndexOf('global') -ge 0)) { $cmbCat.SelectedIndex = $groupIds.IndexOf('global') }
+    elseif ($InitialCategory -eq 3 -and ($groupIds.IndexOf('root') -ge 0)) { $cmbCat.SelectedIndex = $groupIds.IndexOf('root') }
     $top.Controls.Add($cmbCat)
 
     $chkDisableCn = New-Object System.Windows.Forms.CheckBox
-    $chkDisableCn.Text = (T 'Отключать китайский аналог после установки')
+    $chkDisableCn.Text = (T 'Отключать CN-аналог')
     $chkDisableCn.UseMnemonic = $false
     $chkDisableCn.AutoSize = $true
     $chkDisableCn.Checked = $false
-    $chkDisableCn.Margin = New-Object Windows.Forms.Padding(0, (S 8), (S 12), 0)
+    $chkDisableCn.Margin = New-Object Windows.Forms.Padding(0, (S 8), (S 8), 0)
     $top.Controls.Add($chkDisableCn)
 
+    $btnLoadIcons = New-Object System.Windows.Forms.Button
+    $btnLoadIcons.Text = (T 'Иконки')
+    $btnLoadIcons.UseMnemonic = $false
+    $btnLoadIcons.Width = (S 80); $btnLoadIcons.Height = (S 26)
+    $btnLoadIcons.Margin = New-Object Windows.Forms.Padding(0, (S 4), (S 6), 0)
+    $btnLoadIcons.FlatStyle = 'Flat'; $btnLoadIcons.BackColor = $th.Panel; $btnLoadIcons.ForeColor = $th.Text; $btnLoadIcons.FlatAppearance.BorderColor = $th.Border
+    $top.Controls.Add($btnLoadIcons)
+
     $btnRefreshIdx = New-Object System.Windows.Forms.Button
-    $btnRefreshIdx.Text = (T 'Обновить индекс Global APK (ColorOS-Globalizer)')
+    $btnRefreshIdx.Text = (T 'Обновить Global APK')
     $btnRefreshIdx.UseMnemonic = $false
-    $btnRefreshIdx.Width = (S 300)
-    $btnRefreshIdx.Height = (S 26)
+    $btnRefreshIdx.Width = (S 165); $btnRefreshIdx.Height = (S 26)
     $btnRefreshIdx.Margin = New-Object Windows.Forms.Padding(0, (S 4), 0, 0)
-    $btnRefreshIdx.FlatStyle = 'Flat'
-    $btnRefreshIdx.BackColor = $th.Panel
-    $btnRefreshIdx.ForeColor = $th.Text
-    $btnRefreshIdx.FlatAppearance.BorderColor = $th.Border
+    $btnRefreshIdx.FlatStyle = 'Flat'; $btnRefreshIdx.BackColor = $th.Panel; $btnRefreshIdx.ForeColor = $th.Text; $btnRefreshIdx.FlatAppearance.BorderColor = $th.Border
     $top.Controls.Add($btnRefreshIdx)
+
+    # Панель кликабельных #хештегов
+    $tagBar = New-Object System.Windows.Forms.FlowLayoutPanel
+    $tagBar.Dock = 'Fill'
+    $tagBar.AutoSize = $true
+    $tagBar.WrapContents = $true
+    $tagBar.Padding = New-Object Windows.Forms.Padding(0, (S 2), 0, (S 4))
+    $lay.Controls.Add($tagBar, 0, 1)
+
+    $script:CatActiveTag = ''
+    $tagDefs = @(
+        @{ Key = ''; Label = '#все' },
+        @{ Key = 'store'; Label = '#магазины' },
+        @{ Key = 'browser'; Label = '#браузер' },
+        @{ Key = 'youtube'; Label = '#youtube' },
+        @{ Key = 'music'; Label = '#музыка' },
+        @{ Key = 'files'; Label = '#файлы' },
+        @{ Key = 'passwords'; Label = '#пароли' },
+        @{ Key = 'keyboard'; Label = '#клавиатура' },
+        @{ Key = 'shizuku'; Label = '#shizuku' },
+        @{ Key = 'adblock'; Label = '#adblock' },
+        @{ Key = 'global'; Label = '#global' },
+        @{ Key = 'root'; Label = '#root' }
+    )
+    $tagButtons = New-Object System.Collections.Generic.List[object]
 
     $grid = New-Object System.Windows.Forms.DataGridView
     $grid.Dock = 'Fill'
@@ -2286,6 +2440,7 @@ function Gui-CatalogDialog {
     $grid.AutoSizeColumnsMode = 'Fill'
     $grid.SelectionMode = 'FullRowSelect'
     $grid.BorderStyle = 'None'
+    $grid.RowTemplate.Height = (S 32)
     $grid.BackgroundColor = $th.Panel
     $grid.ForeColor = $th.Text
     $grid.GridColor = $th.GridLine
@@ -2312,9 +2467,14 @@ function Gui-CatalogDialog {
     $grid.Add_CurrentCellDirtyStateChanged({ param($s, $e) if ($s.IsCurrentCellDirty) { $s.CommitEdit([Windows.Forms.DataGridViewDataErrorContexts]::Commit) } })
 
     $cPick = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn
-    $cPick.Name = 'Pick'; $cPick.HeaderText = ''; $cPick.FillWeight = 5; $cPick.DefaultCellStyle.BackColor = $th.Panel; $cPick.DefaultCellStyle.ForeColor = $th.Text
+    $cPick.Name = 'Pick'; $cPick.HeaderText = ''; $cPick.FillWeight = 4; $cPick.DefaultCellStyle.BackColor = $th.Panel; $cPick.DefaultCellStyle.ForeColor = $th.Text
     [void]$grid.Columns.Add($cPick)
-    foreach ($colDef in @(@('Title', 'Приложение', 28), @('Cat', 'Категория', 12), @('Cn', 'Заменяет CN', 18), @('Note', 'Описание', 37))) {
+
+    $cIcon = New-Object System.Windows.Forms.DataGridViewImageColumn
+    $cIcon.Name = 'Icon'; $cIcon.HeaderText = ''; $cIcon.FillWeight = 5; $cIcon.ImageLayout = 'Zoom'; $cIcon.ReadOnly = $true
+    [void]$grid.Columns.Add($cIcon)
+
+    foreach ($colDef in @(@('Title', 'Приложение', 26), @('Tags', 'Теги', 15), @('Cn', 'Заменяет CN', 16), @('Note', 'Описание', 34))) {
         $c = New-Object System.Windows.Forms.DataGridViewTextBoxColumn
         $c.Name = $colDef[0]; $c.HeaderText = (T $colDef[1]); $c.FillWeight = $colDef[2]; $c.ReadOnly = $true
         [void]$grid.Columns.Add($c)
@@ -2325,49 +2485,125 @@ function Gui-CatalogDialog {
     $wrapGrid.Padding = New-Object Windows.Forms.Padding(1)
     $wrapGrid.BackColor = $th.Border
     $wrapGrid.Controls.Add((New-DarkScrollHost -Control $grid -Theme $th -BackRole 'panel'))
-    $lay.Controls.Add($wrapGrid, 0, 1)
+    $lay.Controls.Add($wrapGrid, 0, 2)
 
+    $script:CatCountLabel = $null
     $fillCatalog = {
-        $catFilter = $cmbCat.SelectedIndex
-        $grid.Rows.Clear()
-        foreach ($it in (Get-AppCatalog)) {
-            $cat = [string]$it.category
-            if ($catFilter -eq 1 -and $cat -ne 'foss') { continue }
-            if ($catFilter -eq 2 -and $cat -notin @('global', 'global_pack')) { continue }
-            if ($catFilter -eq 3 -and $cat -ne 'root_tool') { continue }
-            $idx = $grid.Rows.Add($false, (T ([string]$it.title)), $cat, [string]$it.cn_pkg, (T ([string]$it.note)))
-            $grid.Rows[$idx].Tag = $it
+        param([bool]$DownloadIcons = $false)
+        $selIdx = $cmbCat.SelectedIndex
+        $grpFilter = if ($selIdx -ge 0 -and $selIdx -lt $groupIds.Count) { $groupIds[$selIdx] } else { '' }
+        $q = ($txtSearch.Text).Trim().ToLowerInvariant()
+        $tKey = [string]$script:CatActiveTag
+        $grid.SuspendLayout()
+        try {
+            $grid.Rows.Clear()
+            foreach ($it in (Get-AppCatalog)) {
+                $grp = [string]$it.group
+                if ($grpFilter -and $grp -ne $grpFilter) { continue }
+                $tagsArr = @($it.tags | ForEach-Object { [string]$_ })
+                if ($tKey) {
+                    $tagMatch = $false
+                    foreach ($tg in $tagsArr) { if ($tg -eq $tKey -or $tg -like ('*' + $tKey + '*')) { $tagMatch = $true; break } }
+                    if (-not $tagMatch -and $grp -ne $tKey -and [string]$it.category -ne $tKey) { continue }
+                }
+                $titleTxt = Get-CatalogText -Item $it -Field 'title'
+                $noteTxt = Get-CatalogText -Item $it -Field 'note'
+                $tagsLine = ($tagsArr | ForEach-Object { '#' + $_ }) -join ' '
+                if ($q) {
+                    $hay = ($titleTxt + ' ' + [string]$it.package + ' ' + [string]$it.id + ' ' + $noteTxt + ' ' + $tagsLine).ToLowerInvariant()
+                    if ($hay -notlike ('*' + $q + '*')) { continue }
+                }
+                $bmp = Get-CatalogAppIcon -Item $it -AllowDownload:$DownloadIcons -Size 24
+                $idx = $grid.Rows.Add($false, $bmp, $titleTxt, $tagsLine, [string]$it.cn_pkg, $noteTxt)
+                $grid.Rows[$idx].Tag = $it
+            }
+            if ($script:CatCountLabel) {
+                $script:CatCountLabel.Text = (T 'Показано: ') + $grid.Rows.Count
+            }
+        } finally {
+            $grid.ResumeLayout()
         }
     }
-    $cmbCat.Add_SelectedIndexChanged($fillCatalog)
-    & $fillCatalog
+
+    foreach ($td in $tagDefs) {
+        $tb = New-Object System.Windows.Forms.Button
+        $tb.Text = (T $td.Label)
+        $tb.Tag = $td.Key
+        $tb.AutoSize = $true
+        $tb.MinimumSize = New-Object Drawing.Size((S 48), (S 24))
+        $tb.Height = (S 24)
+        $tb.Padding = New-Object Windows.Forms.Padding((S 6), 0, (S 6), 0)
+        $tb.Margin = New-Object Windows.Forms.Padding(0, (S 4), (S 4), 0)
+        $tb.FlatStyle = 'Flat'
+        $tb.UseMnemonic = $false
+        $tb.Font = (New-UiFont -Size 8)
+        $tb.Add_Click({
+            param($s, $e)
+            $script:CatActiveTag = [string]$s.Tag
+            foreach ($b in $tagButtons) {
+                $act = ([string]$b.Tag -eq $script:CatActiveTag)
+                $b.BackColor = if ($act) { $th.Accent } else { $th.Panel }
+                $b.ForeColor = if ($act) { [Drawing.Color]::White } else { $th.Text }
+            }
+            & $fillCatalog $false
+        })
+        $actInit = ($td.Key -eq '')
+        $tb.BackColor = if ($actInit) { $th.Accent } else { $th.Panel }
+        $tb.ForeColor = if ($actInit) { [Drawing.Color]::White } else { $th.Text }
+        $tb.FlatAppearance.BorderColor = $th.Border
+        [void]$tagButtons.Add($tb)
+        $tagBar.Controls.Add($tb)
+    }
+
+    $cmbCat.Add_SelectedIndexChanged({ & $fillCatalog $false })
+    $txtSearch.Add_TextChanged({ & $fillCatalog $false })
+    $btnLoadIcons.Add_Click({
+        $btnLoadIcons.Enabled = $false
+        try { & $fillCatalog $true } finally { $btnLoadIcons.Enabled = $true }
+    })
     $btnRefreshIdx.Add_Click({
         try {
             Update-GlobalPackIndex
-            & $fillCatalog
+            & $fillCatalog $false
         } catch {
-            $null = Show-Msg $_.Exception.Message, 'Каталог', 'OK', 'Warning'
+            $null = Show-Msg $_.Exception.Message, (T 'Каталог'), 'OK', 'Warning'
         }
     })
 
-    $bot = New-Object System.Windows.Forms.FlowLayoutPanel
-    $bot.Dock = 'Fill'
-    $bot.FlowDirection = 'RightToLeft'
-    $lay.Controls.Add($bot, 0, 2)
+    $bot = New-Object System.Windows.Forms.TableLayoutPanel
+    $bot.Dock = 'Fill'; $bot.ColumnCount = 2; $bot.RowCount = 1; $bot.Padding = New-Object Windows.Forms.Padding(0, (S 4), 0, 0)
+    [void]$bot.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$bot.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Absolute, (S 385))))
+    $lay.Controls.Add($bot, 0, 3)
+
+    $lblStat = New-Object System.Windows.Forms.Label
+    $lblStat.Dock = 'Fill'; $lblStat.TextAlign = 'MiddleLeft'; $lblStat.ForeColor = $th.Muted
+    $script:CatCountLabel = $lblStat
+    $bot.Controls.Add($lblStat, 0, 0)
+
+    $botBtns = New-Object System.Windows.Forms.FlowLayoutPanel
+    $botBtns.Dock = 'Fill'; $botBtns.WrapContents = $false; $botBtns.FlowDirection = 'RightToLeft'
+    $bot.Controls.Add($botBtns, 1, 0)
 
     $btnClose = New-Object System.Windows.Forms.Button
     $btnClose.Text = (T 'Закрыть')
+    $btnClose.UseMnemonic = $false; $btnClose.UseCompatibleTextRendering = $true
     $btnClose.Width = (S 100); $btnClose.Height = (S 28)
+    $btnClose.Margin = New-Object Windows.Forms.Padding((S 6), (S 2), 0, 0)
     $btnClose.FlatStyle = 'Flat'; $btnClose.BackColor = $th.Panel; $btnClose.ForeColor = $th.Text; $btnClose.FlatAppearance.BorderColor = $th.Border
     $btnClose.DialogResult = 'Cancel'
-    $bot.Controls.Add($btnClose)
+    $botBtns.Controls.Add($btnClose)
 
     $btnInst = New-Object System.Windows.Forms.Button
     $btnInst.Text = (T 'Скачать и установить выбранное')
-    $btnInst.Width = (S 230); $btnInst.Height = (S 28)
+    $btnInst.UseMnemonic = $false; $btnInst.UseCompatibleTextRendering = $true
+    $btnInst.Width = (S 265); $btnInst.Height = (S 28)
+    $btnInst.Margin = New-Object Windows.Forms.Padding(0, (S 2), 0, 0)
     $btnInst.FlatStyle = 'Flat'; $btnInst.BackColor = $th.Accent; $btnInst.ForeColor = [Drawing.Color]::White; $btnInst.FlatAppearance.BorderColor = $th.Accent
     $btnInst.DialogResult = 'OK'
-    $bot.Controls.Add($btnInst)
+    $botBtns.Controls.Add($btnInst)
+
+    & $fillCatalog $false
 
     if ($dlg.ShowDialog($script:Gui.Form) -eq 'OK') {
         $picked = New-Object System.Collections.Generic.List[object]
@@ -2377,7 +2613,7 @@ function Gui-CatalogDialog {
         if ($picked.Count -gt 0) {
             $hasRootTool = @($picked | Where-Object { $_.category -eq 'root_tool' }).Count -gt 0
             if ($hasRootTool) {
-                $warnAns = Show-Msg 'Выбраны root/LSPosed инструменты (LuckyTool/LSPosed). На устройстве без root они не будут работать. Продолжить?', 'Root-инструменты', 'YesNo', 'Warning'
+                $warnAns = Show-Msg (T 'Выбраны root/LSPosed инструменты. На устройстве без root они не будут работать. Продолжить?'), (T 'Root-инструменты'), 'YesNo', 'Warning'
                 if ($warnAns -ne 'Yes') { $dlg.Dispose(); return }
             }
             $disableCn = $chkDisableCn.Checked
@@ -2790,6 +3026,7 @@ function Gui-Scan {
         Gui-ShowProfile $script:DeviceProfile
         $script:Gui.BatteryUsage = @()
         $script:Gui.IdleWhitelist = @()
+        $script:Gui.BgServices = $null
         try { $script:Gui.BatteryUsage = @(Get-BatteryUsage) } catch { }
         try { $script:Gui.IdleWhitelist = @(Get-DeviceIdleWhitelist) } catch { }
         Gui-FillCleanup
@@ -2818,9 +3055,10 @@ function Gui-RefreshNotifications {
 
 function Gui-RefreshBattery {
     if (-not $script:ScanRows) { throw 'Сначала нажмите «Анализировать».' }
-    Gui-Run 'Читаю расход батареи…' {
+    Gui-Run 'Читаю расход батареи и фон…' {
         $script:Gui.BatteryUsage = @(Get-BatteryUsage)
         $script:Gui.IdleWhitelist = @(Get-DeviceIdleWhitelist)
+        $script:Gui.BgServices = @(Get-RunningBgServices)
         Gui-FillBattery
     }
 }

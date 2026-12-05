@@ -2,7 +2,7 @@
 # Запуск: AndroidToolkit.exe / Start.cmd (GUI) или toolkit.cmd <команда> (CLI).
 
 $script:Root = $PSScriptRoot
-$script:Version = '1.7.0'
+$script:Version = '1.8.0'
 $verFile = Join-Path $script:Root 'VERSION'
 if (Test-Path -LiteralPath $verFile) {
     $verText = (Get-Content -LiteralPath $verFile -Raw -Encoding UTF8).Trim()
@@ -28,12 +28,15 @@ Initialize-Paths
 . (Join-Path $script:Root 'lib\apps.ps1')
 . (Join-Path $script:Root 'lib\rootmod.ps1')
 . (Join-Path $script:Root 'lib\support.ps1')
+. (Join-Path $script:Root 'lib\wizard.ps1')
+. (Join-Path $script:Root 'lib\transfer.ps1')
 . (Join-Path $script:Root 'lib\theme.ps1')
 . (Join-Path $script:Root 'lib\i18n.ps1')
 foreach ($dict in @('lib\i18n-dict.ps1', 'lib\i18n-extra.ps1')) {
     $dictPath = Join-Path $script:Root $dict
     if (Test-Path -LiteralPath $dictPath) { . $dictPath }
 }
+. (Join-Path $script:Root 'lib\gui-tools.ps1')
 . (Join-Path $script:Root 'lib\gui.ps1')
 
 function Split-List {
@@ -44,7 +47,7 @@ function Split-List {
 
 function Show-Help {
     $lines = @(
-        'Android CN-to-Global Toolkit 1.7 — настройка ColorOS, OxygenOS, Realme UI, HyperOS, MIUI и Android без root.'
+        'Android CN-to-Global Toolkit 1.8 — настройка ColorOS, OxygenOS, Realme UI, HyperOS, MIUI и Android без root.'
         ''
         '  toolkit.cmd gui                         открыть окно (то же, что Start.cmd)'
         '  toolkit.cmd check                       сведения о телефоне и прошивке'
@@ -89,7 +92,13 @@ function Show-Help {
         '  toolkit.cmd reboot [-Soft | -Full]                  Soft Reboot (zygote) или полный ребут'
         '  toolkit.cmd circle                      Circle to Search: проверка и настройки'
         '  toolkit.cmd gms                         включить сервисы Google'
-        '  toolkit.cmd install                     установить APK из apks\'
+        '  toolkit.cmd install [-Path a.apks,b.xapk]          установить .apk / .apks / .xapk из apks\ или по пути'
+        '  toolkit.cmd transfer -Export|-Import dir [-Mode rootless|rooted] [-AcceptRisk]  перенос приложений (без дублей)'
+        '  toolkit.cmd preset [-Import file.json [-Apply]]     профили очистки и батареи'
+        '  toolkit.cmd bg                                      активные фоновые процессы и сервисы'
+        '  toolkit.cmd type -Text "hello" [-Enter]             быстрый ввод текста на экран телефона с ПК'
+        '  toolkit.cmd screenshot [-Out file.png]              скриншот экрана телефона на ПК'
+        '  toolkit.cmd update [-Download]                      проверка обновлений тулкита (GitHub)'
         '  toolkit.cmd wear                        часы Huawei / Wear OS / OHealth'
         '  toolkit.cmd root                        совместимость с временным root'
         '  toolkit.cmd unlock                      условия разблокировки загрузчика'
@@ -108,7 +117,7 @@ if ($args.Count -gt 0) { $Command = ([string]$args[0]).ToLowerInvariant() }
 
 $Opt = @{}
 $Pos = @()
-$valueOptions = @('tier', 'package', 'serial', 'point', 'lang', 'dns', 'address', 'code', 'connect', 'install', 'id', 'apk', 'cnpkg', 'category', 'perm')
+$valueOptions = @('tier', 'package', 'serial', 'point', 'lang', 'dns', 'address', 'code', 'connect', 'install', 'id', 'apk', 'cnpkg', 'category', 'perm', 'path', 'import', 'mode', 'out', 'text')
 for ($i = 1; $i -lt $args.Count; $i++) {
     $a = [string]$args[$i]
     if ($a -match '^-([A-Za-z]+)(?::(.+))?$') {
@@ -254,7 +263,60 @@ try {
             Enable-Gms
         }
         'install' {
-            Install-Apks
+            $p = Split-List $Opt['path']
+            if ($p.Count -gt 0) { Install-Apks -Paths $p } else { Install-Apks }
+        }
+        'transfer' {
+            if ($Opt['import']) {
+                $planOnly = Has-Opt 'plan'
+                if ($planOnly) {
+                    Ensure-Device
+                    $pl = Get-TransferImportPlan -BundleDir ([string]$Opt['import']) -TargetSerial $script:Serial
+                    foreach ($r in $pl.Plan) { Say ('  [' + $r.Action + '] ' + $r.Package + ' :: ' + $r.Reason) }
+                } else {
+                    Ensure-Device
+                    [void](Import-TransferBundle -BundleDir ([string]$Opt['import']) -TargetSerial $script:Serial -RestoreRootData:(Has-Opt 'restoredata') -AcceptedRootRisk:(Has-Opt 'acceptrisk'))
+                }
+            } else {
+                Ensure-Device
+                $m = if ($Opt['mode']) { [string]$Opt['mode'] } else { 'rootless' }
+                $cands = @(Get-TransferCandidateApps -Serial $script:Serial -IncludePlayStore:(Has-Opt 'includeplay'))
+                if (Has-Opt 'export') {
+                    $pkgs = @($cands | ForEach-Object { $_.Package })
+                    [void](Export-TransferBundle -Serial $script:Serial -Packages $pkgs -Mode $m -AcceptedRootRisk:(Has-Opt 'acceptrisk') -IncludeObb:(-not (Has-Opt 'noobb')) -BundleDir ([string]$Opt['out']))
+                } else {
+                    Head ('Кандидаты для переноса (' + $cands.Count + ')')
+                    foreach ($c in $cands) { Say ('  ' + $c.Package + '  [' + $c.SourceText + ']  ' + $c.Title) }
+                }
+            }
+        }
+        'preset' {
+            if ($Opt['import']) {
+                [void](Import-UserPreset -Path ([string]$Opt['import']) -Apply:(Has-Opt 'apply'))
+            } else {
+                Head 'Доступные профили (profiles/*.json)'
+                $ps = @(Get-UserPresets)
+                if ($ps.Count -eq 0) { Say '  Профилей пока нет.' }
+                foreach ($pr in $ps) { Say ('  ' + $pr.Name + ' (' + $pr.Packages.Count + ' pkg) -> ' + $pr.FileName) }
+            }
+        }
+        'bg' {
+            Head 'Активные фоновые сервисы и процессы'
+            foreach ($b in (Get-RunningBgServices)) {
+                Say ('  ' + $b.Package.PadRight(38) + ('svc:' + $b.ServiceCount).PadRight(8) + ('ram:' + $b.MemoryMb + 'MB').PadRight(12) + $b.Sample)
+            }
+        }
+        'type' {
+            $t = [string]$Opt['text']
+            if (-not $t -and $Pos.Count -gt 0) { $t = ($Pos -join ' ') }
+            [void](Send-DeviceText -Text $t -PressEnter:(Has-Opt 'enter'))
+            Ok 'Текст отправлен'
+        }
+        'screenshot' {
+            [void](Save-DeviceScreenshot -OutputPath ([string]$Opt['out']))
+        }
+        'update' {
+            [void](Invoke-UpdateCheckCli -Download:(Has-Opt 'download'))
         }
         'wear' {
             Show-WearInfo

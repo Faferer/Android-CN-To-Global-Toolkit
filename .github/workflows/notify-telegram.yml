@@ -1,0 +1,41 @@
+name: Telegram Issue & PR Notifications
+
+on:
+  issues:
+    types: [opened, reopened]
+  issue_comment:
+    types: [created]
+  pull_request:
+    types: [opened, reopened]
+  release:
+    types: [published]
+
+jobs:
+  notify-telegram:
+    runs-on: ubuntu-latest
+    if: ${{ secrets.TELEGRAM_BOT_TOKEN != '' && secrets.TELEGRAM_CHAT_ID != '' }}
+    steps:
+      - name: Send Telegram Notification
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          ISSUE_TITLE: ${{ github.event.issue.title || github.event.pull_request.title || github.event.release.name }}
+          ISSUE_URL: ${{ github.event.comment.html_url || github.event.issue.html_url || github.event.pull_request.html_url || github.event.release.html_url }}
+          SENDER: ${{ github.actor }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          token = os.environ['TELEGRAM_TOKEN']
+          chat_id = os.environ['TELEGRAM_CHAT_ID']
+          msg = (
+              f"<b>[{os.environ['REPO']}] {os.environ['EVENT_NAME']}</b>\n"
+              f"Автор: {os.environ['SENDER']}\n"
+              f"Тема: {os.environ['ISSUE_TITLE']}\n"
+              f"Ссылка: {os.environ['ISSUE_URL']}"
+          )
+          data = json.dumps({'chat_id': chat_id, 'text': msg, 'parse_mode': 'HTML'}).encode('utf-8')
+          req = urllib.request.Request(f'https://api.telegram.org/bot{token}/sendMessage', data=data, headers={'Content-Type': 'application/json'})
+          urllib.request.urlopen(req, timeout=15).read()
+          PY

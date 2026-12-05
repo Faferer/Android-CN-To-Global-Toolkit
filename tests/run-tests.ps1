@@ -393,12 +393,13 @@ Test-Case 'battery -Restrict и -Stop ограничивают фон и ост�
     return (($a -match '(Фон ограничен|Background restricted): org\.telegram\.messenger') -and ($b -match '(Остановлено|Stopped): org\.telegram\.messenger'))
 }
 
-Test-Case 'catalog.json v2 содержит FOSS-приложения (Droid-ify, Obtainium, LocalSend, Canta)' {
+Test-Case 'catalog.json v3 содержит расширенный FOSS/Global каталог с группами, тегами и icon_url' {
     $cat = Get-Content -LiteralPath (Join-Path $Root 'config\catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $ids = @($cat.items | ForEach-Object { [string]$_.id })
     $fossCount = @($cat.items | Where-Object { $_.category -eq 'foss' }).Count
-    $hasAll = ('droidify' -in $ids) -and ('fdroid' -in $ids) -and ('obtainium' -in $ids) -and ('localsend' -in $ids) -and ('canta' -in $ids) -and ('shizuku' -in $ids)
-    return ($cat.version -ge 2 -and $fossCount -ge 12 -and $hasAll)
+    $hasAll = ('droidify' -in $ids) -and ('fdroid' -in $ids) -and ('obtainium' -in $ids) -and ('localsend' -in $ids) -and ('canta' -in $ids) -and ('shizuku' -in $ids) -and ('cromite' -in $ids) -and ('bitwarden' -in $ids) -and ('termux' -in $ids)
+    $hasTags = (@($cat.items | Where-Object { -not $_.tags -or @($_.tags).Count -eq 0 -or -not $_.group }).Count -eq 0)
+    return ($cat.version -ge 3 -and @($cat.groups).Count -ge 7 -and $fossCount -ge 30 -and $hasAll -and $hasTags)
 }
 
 Test-Case 'romwatch.ps1 поддерживает параметры устройства (-Model/-Device/-List) и UTF-8 BOM' {
@@ -424,6 +425,88 @@ Test-Case 'английский: catalog.json и Show-RootInfo без кирил
     $rootLin = With-Device 'lineage' { With-Lang 'en' { Run @('root') } }
     if ($rootLin -match '\p{IsCyrillic}') { Write-Host ('CYR_ROOT_LIN: ' + $rootLin); return $false }
     return (($rootOut -match 'KernelSU') -and ($rootLin -match 'KernelSU'))
+}
+
+Test-Case 'v1.8.0: установка .apks / .xapk бандла через install-multiple + OBB' {
+    Reset-Fake
+    Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+    $srcDir = Join-Path $Tmp 'xapk_src'
+    $obbDir = Join-Path $srcDir 'Android\obb\com.test.xapkgame'
+    New-Item -ItemType Directory -Path $obbDir -Force | Out-Null
+    'apk1' | Set-Content (Join-Path $srcDir 'base.apk') -Encoding UTF8
+    'apk2' | Set-Content (Join-Path $srcDir 'split_config.arm64_v8a.apk') -Encoding UTF8
+    'obb'  | Set-Content (Join-Path $obbDir 'main.100.com.test.xapkgame.obb') -Encoding UTF8
+    $xapkPath = Join-Path $Tmp 'sample.xapk'
+    if (Test-Path -LiteralPath $xapkPath) { Remove-Item -LiteralPath $xapkPath -Force }
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($srcDir, $xapkPath)
+    $out = Run @('install', '-Path', $xapkPath)
+    return (($out -match 'sample\.xapk') -and ($out -match '2 APK') -and ($out -match 'OBB: 1'))
+}
+
+Test-Case 'v1.8.0: экспорт/импорт пользовательских пресетов (profiles/*.json) и откат' {
+    Reset-Fake
+    $presetPath = Join-Path $Tmp 'test-preset.json'
+    '{"schemaVersion":1,"name":"TestHyper","deviceModel":"PYB110","deviceFamily":"ColorOS","packages":["com.heytap.market","com.opos.ads"],"batteryUnrestricted":[],"batteryRestricted":[]}' | Set-Content -LiteralPath $presetPath -Encoding UTF8
+    $prev = Run @('preset', '-Import', $presetPath)
+    $appOut = Run @('preset', '-Import', $presetPath, '-Apply')
+    $dis = (Get-Content -LiteralPath $State -Raw -Encoding UTF8 | ConvertFrom-Json).disabled
+    $okPre = ($prev -match 'найдено на устройстве: 2')
+    return ($okPre -and ($appOut -match 'Применение профиля') -and ('com.heytap.market' -in $dis))
+}
+
+Test-Case 'v1.8.0: живые фоновые процессы (bg), ввод с ПК (type) и скриншот (screenshot)' {
+    Reset-Fake
+    $bgOut = Run @('bg')
+    $typeOut = Run @('type', '-Text', 'hello world')
+    $shotPath = Join-Path $Tmp 'shot_test.png'
+    $shotOut = Run @('screenshot', '-Out', $shotPath)
+    return (($bgOut -match 'org\.telegram\.messenger') -and ($bgOut -match 'ru\.rostel') -and ($typeOut -match 'Текст отправлен') -and (Test-Path -LiteralPath $shotPath) -and ($shotOut -match 'Скриншот сохранён'))
+}
+
+Test-Case 'v1.8.0: проверка обновлений (update) и сравнение SemVer' {
+    $env:OP16_UPDATE_MOCK = '{"tag_name":"v9.9.0","html_url":"https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/tag/v9.9.0","body":"Test","assets":[]}'
+    try {
+        $uOut = Run @('update')
+        return (($uOut -match 'Доступна новая версия: 9\.9\.0'))
+    } finally {
+        Remove-Item Env:\OP16_UPDATE_MOCK -ErrorAction SilentlyContinue
+    }
+}
+
+Test-Case 'v1.8.0: перенос (Метод 1 без дублей + блокировка Метода 2 без root + EN метод-гайды)' {
+    Reset-Fake
+    $cands = Run @('transfer')
+    $hasNonPlay = ($cands -match 'ru\.rostel') -and ($cands -match 'com\.example\.game')
+    $noPlay = ($cands -notmatch 'org\.telegram\.messenger')
+
+    # Выгрузка Методом 1
+    $bundleDir = Join-Path $Tmp 'transfer_bundle_test'
+    [void](Run @('transfer', '-Export', '-Mode', 'rootless', '-Out', $bundleDir))
+    $manExists = Test-Path -LiteralPath (Join-Path $bundleDir 'manifest.json')
+
+    # Проверяем план на приёмнике: существующие должны определиться как дубли!
+    $planOut = Run @('transfer', '-Import', $bundleDir, '-Plan')
+    $dupDetected = ($planOut -match 'SkipDuplicate')
+
+    # Попытка Метода 2 БЕЗ root обязана завершиться ошибкой блокировки
+    Remove-Item Env:\OP16_FAKE_ROOT -ErrorAction SilentlyContinue
+    $rootBlocked = $false
+    try {
+        $m2Out = & powershell -NoProfile -ExecutionPolicy Bypass -File $Op16 'transfer' '-Export' '-Mode' 'rooted' '-AcceptRisk' '-Out' (Join-Path $Tmp 'bad_root_bundle') 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0 -and $m2Out -match 'НЕ найден root|root') { $rootBlocked = $true }
+    } catch { $rootBlocked = $true }
+
+    # Проверяем EN описание метода переноса (без кириллицы)
+    $enDesc = With-Lang 'en' {
+        $script:Root = $Root
+        . (Join-Path $Root 'lib\core.ps1'); Initialize-Paths
+        . (Join-Path $Root 'lib\i18n.ps1')
+        . (Join-Path $Root 'lib\transfer.ps1')
+        return (Get-TransferMethodDescription -Method 'rooted')
+    }
+    $noCyrEn = ($enDesc -notmatch '\p{IsCyrillic}')
+
+    return ($hasNonPlay -and $noPlay -and $manExists -and $dupDetected -and $rootBlocked -and $noCyrEn)
 }
 
 Write-Host ''

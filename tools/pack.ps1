@@ -57,7 +57,7 @@ foreach ($d in $dirs) {
 # В релизном архиве создаём пустую папку apks\ с инструкцией.
 $apksStage = Join-Path $Stage 'apks'
 New-Item -ItemType Directory -Path $apksStage -Force | Out-Null
-[IO.File]::WriteAllText((Join-Path $apksStage 'README.txt'), "APKS`r`n`r`nПоложите сюда *.apk (или папки со split-APK) для установки через GUI (Сервис -> Установить APK) или toolkit.cmd install.`r`n", (New-Object Text.UTF8Encoding($true)))
+[IO.File]::WriteAllText((Join-Path $apksStage 'README.txt'), "APKS`r`n`r`nПоложите сюда *.apk, *.apks, *.xapk или папки со split-APK для установки через GUI (Сервис -> Установить APK) или toolkit.cmd install.`r`n", (New-Object Text.UTF8Encoding($true)))
 
 # Все модули, которые подключает точка входа, должны быть в сборке.
 $entry = Get-Content -LiteralPath (Join-Path $Stage 'toolkit.ps1') -Raw -Encoding UTF8
@@ -71,9 +71,13 @@ Ok 'модули на месте'
 $tests = Join-Path $Root 'tests\run-tests.ps1'
 if (Test-Path -LiteralPath $tests) {
     Say 'Прогоняю тесты…'
-    & powershell -NoProfile -ExecutionPolicy Bypass -File $tests | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Тесты не прошли, упаковка отменена.' }
-    Ok 'тесты пройдены'
+    $testOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $tests 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        $testOut | Out-Host
+        throw 'Тесты не прошли, упаковка отменена.'
+    }
+    $sumLine = @($testOut | Where-Object { $_ -match 'Пройдено:' }) | Select-Object -Last 1
+    if ($sumLine) { Ok ('тесты пройдены (' + $sumLine.ToString().Trim() + ')') } else { Ok 'тесты пройдены' }
 }
 
 # Проверка: в архив не должны попасть журналы и снимки.

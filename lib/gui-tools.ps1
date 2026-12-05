@@ -1,0 +1,640 @@
+﻿# gui-tools.ps1 - Диалоги Мастера первого запуска, Переноса телефона (без root / с root), Пресетов, Ввода текста с ПК и Обновлений.
+
+function New-ThemedModalForm {
+    param([string]$Title, [int]$Width = 860, [int]$Height = 580, [int]$MinW = 680, [int]$MinH = 440)
+    $th = $script:Gui.Theme
+    $dlg = New-Object System.Windows.Forms.Form
+    $dlg.Text = (T $Title)
+    $dlg.StartPosition = 'CenterParent'
+    $dlg.Size = New-Object Drawing.Size((S $Width), (S $Height))
+    $dlg.MinimumSize = New-Object Drawing.Size((S $MinW), (S $MinH))
+    $dlg.BackColor = $th.Back
+    $dlg.ForeColor = $th.Text
+    $dlg.Font = (New-UiFont -Size 9)
+    try { Set-DarkTitleBar -Form $dlg -Dark ($th.Name -eq 'dark') } catch { }
+    try { if ($script:Gui.Form.Icon) { $dlg.Icon = $script:Gui.Form.Icon } } catch { }
+    return $dlg
+}
+
+function Style-ModalGrid {
+    param([System.Windows.Forms.DataGridView]$Grid)
+    $th = $script:Gui.Theme
+    $Grid.Dock = 'Fill'
+    $Grid.AllowUserToAddRows = $false
+    $Grid.AllowUserToDeleteRows = $false
+    $Grid.RowHeadersVisible = $false
+    $Grid.AutoSizeColumnsMode = 'Fill'
+    $Grid.SelectionMode = 'FullRowSelect'
+    $Grid.BorderStyle = 'None'
+    $Grid.BackgroundColor = $th.Panel
+    $Grid.ForeColor = $th.Text
+    $Grid.GridColor = $th.GridLine
+    $Grid.EnableHeadersVisualStyles = $false
+    $Grid.ColumnHeadersBorderStyle = 'Single'
+    $Grid.ColumnHeadersDefaultCellStyle.BackColor = $th.GridHeader
+    $Grid.ColumnHeadersDefaultCellStyle.ForeColor = $th.GridHeaderText
+    $Grid.DefaultCellStyle.BackColor = $th.Panel
+    $Grid.DefaultCellStyle.ForeColor = $th.Text
+    $Grid.DefaultCellStyle.SelectionBackColor = $th.Selection
+    $Grid.DefaultCellStyle.SelectionForeColor = $th.SelectionText
+    $Grid.Add_HandleCreated({
+        param($s, $e)
+        $d = ($script:Gui -and $script:Gui.Theme -and $script:Gui.Theme.Name -eq 'dark')
+        try { Set-DarkControlTheme -Control $s -Dark $d -Mode 'Explorer' } catch { }
+    })
+    $Grid.Add_CurrentCellDirtyStateChanged({ param($s, $e) if ($s.IsCurrentCellDirty) { $s.CommitEdit([Windows.Forms.DataGridViewDataErrorContexts]::Commit) } })
+}
+
+function Style-ModalButton {
+    param([System.Windows.Forms.Button]$Btn, [string]$Text, [int]$Width = 140, [int]$Height = 30, [switch]$Accent)
+    $th = $script:Gui.Theme
+    $Btn.Text = (T $Text)
+    $Btn.UseMnemonic = $false
+    $Btn.UseCompatibleTextRendering = $true
+    $Btn.Width = (S $Width)
+    $Btn.Height = (S $Height)
+    $Btn.FlatStyle = 'Flat'
+    $Btn.Cursor = [Windows.Forms.Cursors]::Hand
+    if ($Accent) {
+        $Btn.BackColor = $th.Accent
+        $Btn.ForeColor = [Drawing.Color]::White
+        $Btn.FlatAppearance.BorderColor = $th.Accent
+    } else {
+        $Btn.BackColor = $th.Panel
+        $Btn.ForeColor = $th.Text
+        $Btn.FlatAppearance.BorderColor = $th.Border
+    }
+}
+
+function Gui-RemoteInputDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'Ввод текста с ПК на телефон и скриншот' -Width 560 -Height 320 -MinW 480 -MinH 280
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
+    $lay.ColumnCount = 1; $lay.RowCount = 4
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 52))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 40))))
+    $dlg.Controls.Add($lay)
+
+    $lblHint = New-Object System.Windows.Forms.Label
+    $lblHint.Dock = 'Fill'
+    $lblHint.Text = (T 'Поставьте курсор в нужное поле на телефоне. Латиница, пароли, команды и ссылки передаются по кабелю мгновенно. Для кириллицы требуется ADBKeyBoard.')
+    $lblHint.ForeColor = $th.Muted
+    $lay.Controls.Add($lblHint, 0, 0)
+
+    $txt = New-Object System.Windows.Forms.TextBox
+    $txt.Multiline = $true; $txt.Dock = 'Fill'
+    $txt.BackColor = $th.Panel; $txt.ForeColor = $th.Text; $txt.BorderStyle = 'FixedSingle'
+    $txt.Font = (New-UiFont -Size 10)
+    $lay.Controls.Add($txt, 0, 1)
+
+    $rowAct = New-Object System.Windows.Forms.FlowLayoutPanel
+    $rowAct.Dock = 'Fill'
+    $lay.Controls.Add($rowAct, 0, 2)
+
+    $bSend = New-Object System.Windows.Forms.Button; Style-ModalButton $bSend 'Отправить текст' -Width 150 -Accent
+    $bEnter = New-Object System.Windows.Forms.Button; Style-ModalButton $bEnter 'Отправить + Enter' -Width 160
+    $bShot = New-Object System.Windows.Forms.Button; Style-ModalButton $bShot 'Скриншот экрана -> ПК' -Width 185
+    $rowAct.Controls.AddRange(@($bSend, $bEnter, $bShot))
+
+    $bot = New-Object System.Windows.Forms.FlowLayoutPanel
+    $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
+    $lay.Controls.Add($bot, 0, 3)
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 110
+    $bClose.DialogResult = 'Cancel'
+    $bBack = New-Object System.Windows.Forms.Button; Style-ModalButton $bBack 'Назад (Back)' -Width 120
+    $bHome = New-Object System.Windows.Forms.Button; Style-ModalButton $bHome 'Домой (Home)' -Width 120
+    $bot.Controls.AddRange(@($bClose, $bHome, $bBack))
+
+    $doSend = {
+        param([bool]$WithEnter)
+        $val = $txt.Text
+        if (-not $val) { return }
+        try {
+            Ensure-Device
+            [void](Send-DeviceText -Text $val -PressEnter:$WithEnter)
+            Write-Ui ((T 'Текст отправлен на устройство: ') + $(if ($val.Length -gt 24) { $val.Substring(0, 24) + '...' } else { $val })) 'ok'
+        } catch {
+            $null = Show-Msg $_.Exception.Message, (T 'Ввод текста'), 'OK', 'Warning'
+        }
+    }
+    $bSend.Add_Click({ & $doSend $false })
+    $bEnter.Add_Click({ & $doSend $true })
+    $bBack.Add_Click({ try { Ensure-Device; Invoke-Sh 'input keyevent 4' | Out-Null } catch { $null = Show-Msg $_.Exception.Message, 'ADB', 'OK', 'Warning' } })
+    $bHome.Add_Click({ try { Ensure-Device; Invoke-Sh 'input keyevent 3' | Out-Null } catch { $null = Show-Msg $_.Exception.Message, 'ADB', 'OK', 'Warning' } })
+    $bShot.Add_Click({
+        try {
+            $p = Save-DeviceScreenshot
+            try { Start-Process -FilePath $p } catch { }
+        } catch {
+            $null = Show-Msg $_.Exception.Message, (T 'Скриншот'), 'OK', 'Warning'
+        }
+    })
+
+    $null = $dlg.ShowDialog($script:Gui.Form)
+    $dlg.Dispose()
+}
+
+function Gui-PresetDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'Пресеты очистки и батареи (profiles/*.json)' -Width 760 -Height 500 -MinW 620 -MinH 380
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 10))
+    $lay.ColumnCount = 1; $lay.RowCount = 3
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 42))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 42))))
+    $dlg.Controls.Add($lay)
+
+    $top = New-Object System.Windows.Forms.FlowLayoutPanel; $top.Dock = 'Fill'
+    $lblN = New-Object System.Windows.Forms.Label; $lblN.Text = (T 'Название:'); $lblN.AutoSize = $true; $lblN.Margin = New-Object Windows.Forms.Padding(0, (S 9), (S 6), 0)
+    $txtName = New-Object System.Windows.Forms.TextBox; $txtName.Width = (S 200); $txtName.Margin = New-Object Windows.Forms.Padding(0, (S 5), (S 8), 0); $txtName.BackColor = $th.Panel; $txtName.ForeColor = $th.Text
+    $txtName.Text = 'my-preset-' + (Get-Date -Format 'yyyyMMdd')
+    $bSave = New-Object System.Windows.Forms.Button; Style-ModalButton $bSave 'Сохранить отмеченное в профиль' -Width 230 -Accent
+    $bOpenFile = New-Object System.Windows.Forms.Button; Style-ModalButton $bOpenFile 'Импорт внешнего JSON...' -Width 190
+    $top.Controls.AddRange(@($lblN, $txtName, $bSave, $bOpenFile))
+    $lay.Controls.Add($top, 0, 0)
+
+    $grid = New-Object System.Windows.Forms.DataGridView
+    Style-ModalGrid -Grid $grid
+    foreach ($colDef in @(@('Name', 'Профиль', 24), @('Model', 'Модель', 18), @('Count', 'Пакетов', 12), @('Notes', 'Заметка', 30), @('File', 'Файл', 16))) {
+        $c = New-Object System.Windows.Forms.DataGridViewTextBoxColumn
+        $c.Name = $colDef[0]; $c.HeaderText = (T $colDef[1]); $c.FillWeight = $colDef[2]; $c.ReadOnly = $true
+        [void]$grid.Columns.Add($c)
+    }
+    $wrap = New-Object System.Windows.Forms.Panel; $wrap.Dock = 'Fill'; $wrap.Padding = New-Object Windows.Forms.Padding(1); $wrap.BackColor = $th.Border
+    $wrap.Controls.Add((New-DarkScrollHost -Control $grid -Theme $th -BackRole 'panel'))
+    $lay.Controls.Add($wrap, 0, 1)
+
+    $fillPresets = {
+        $grid.Rows.Clear()
+        foreach ($p in (Get-UserPresets)) {
+            $idx = $grid.Rows.Add($p.Name, ($p.DeviceFamily + ' ' + $p.DeviceModel).Trim(), $p.Packages.Count, $p.Notes, $p.FileName)
+            $grid.Rows[$idx].Tag = $p.Path
+        }
+    }
+    & $fillPresets
+
+    $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 100; $bClose.DialogResult = 'Cancel'
+    $bApply = New-Object System.Windows.Forms.Button; Style-ModalButton $bApply 'Применить выбранный профиль' -Width 220 -Accent
+    $bPreview = New-Object System.Windows.Forms.Button; Style-ModalButton $bPreview 'Проверить совпадения' -Width 175
+    $bot.Controls.AddRange(@($bClose, $bApply, $bPreview))
+    $lay.Controls.Add($bot, 0, 2)
+
+    $bSave.Add_Click({
+        try {
+            $picked = @()
+            if ($script:Gui.Grid) {
+                foreach ($r in $script:Gui.Grid.Rows) {
+                    if ($r.Cells['Pick'].Value -eq $true -and $r.Cells['Package'].Value) { $picked += [string]$r.Cells['Package'].Value }
+                }
+            }
+            if ($picked.Count -eq 0 -and $script:ScanRows) {
+                $picked = @($script:ScanRows | Where-Object { $_.State -ne 'Включён' } | ForEach-Object { [string]$_.Package })
+            }
+            if ($picked.Count -eq 0) {
+                $null = Show-Msg (T 'Отметьте пакеты на вкладке «Очистка» или сначала отключите ненужное.'), (T 'Пресеты'), 'OK', 'Information'
+                return
+            }
+            [void](Export-UserPreset -Name $txtName.Text -Packages $picked -Notes ('Экспорт из GUI (' + $picked.Count + ' пакетов)'))
+            & $fillPresets
+        } catch {
+            $null = Show-Msg $_.Exception.Message, (T 'Пресеты'), 'OK', 'Warning'
+        }
+    })
+
+    $bPreview.Add_Click({
+        if ($grid.SelectedRows.Count -eq 0) { return }
+        $pPath = [string]$grid.SelectedRows[0].Tag
+        try {
+            $sum = Import-UserPreset -Path $pPath
+            $msg = (T 'Профиль') + ': ' + $sum.Name + "`r`n" +
+                   (T 'Всего пакетов в файле') + ': ' + $sum.TotalPackages + "`r`n" +
+                   (T 'Найдено на текущем телефоне') + ': ' + $sum.MatchedPackages.Count + "`r`n" +
+                   (T 'Отсутствует') + ': ' + $sum.MissingPackages.Count
+            $null = Show-Msg $msg, (T 'Предпросмотр профиля'), 'OK', 'Information'
+        } catch {
+            $null = Show-Msg $_.Exception.Message, (T 'Пресеты'), 'OK', 'Warning'
+        }
+    })
+
+    $bApply.Add_Click({
+        if ($grid.SelectedRows.Count -eq 0) { return }
+        $pPath = [string]$grid.SelectedRows[0].Tag
+        $ans = Show-Msg (T 'Применить профиль? Будет создана точка восстановления, а совпавшие пакеты будут отключены (с защитой системно важных).'), (T 'Пресеты'), 'YesNo', 'Question'
+        if ($ans -ne 'Yes') { return }
+        $dlg.Tag = $pPath
+        $dlg.DialogResult = 'OK'
+    })
+
+    $bOpenFile.Add_Click({
+        $ofd = New-Object System.Windows.Forms.OpenFileDialog
+        $ofd.Filter = 'JSON presets (*.json)|*.json'
+        if ($ofd.ShowDialog($dlg) -eq 'OK') {
+            try {
+                $sum = Import-UserPreset -Path $ofd.FileName
+                $ans = Show-Msg ((T 'Профиль') + ': ' + $sum.Name + "`r`n" + (T 'Найдено пакетов на телефоне') + ': ' + $sum.MatchedPackages.Count + "`r`n`r`n" + (T 'Применить сейчас?')), (T 'Импорт профиля'), 'YesNo', 'Question'
+                if ($ans -eq 'Yes') {
+                    $dlg.Tag = $ofd.FileName
+                    $dlg.DialogResult = 'OK'
+                }
+            } catch {
+                $null = Show-Msg $_.Exception.Message, (T 'Пресеты'), 'OK', 'Warning'
+            }
+        }
+    })
+
+    if ($dlg.ShowDialog($script:Gui.Form) -eq 'OK' -and $dlg.Tag) {
+        $pApply = [string]$dlg.Tag
+        Gui-Run 'Применение профиля' {
+            [void](Import-UserPreset -Path $pApply -Apply)
+            Gui-Scan
+            Gui-FillRestore
+            Gui-UpdateJournal
+        }
+    }
+    $dlg.Dispose()
+}
+
+function Gui-SetupWizardDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'Мастер первого запуска (Новый CN-телефон из коробки)' -Width 780 -Height 560 -MinW 660 -MinH 460
+
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 14))
+    $lay.ColumnCount = 1; $lay.RowCount = 4
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 48))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 42))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
+    $dlg.Controls.Add($lay)
+
+    $lblStep = New-Object System.Windows.Forms.Label
+    $lblStep.Dock = 'Fill'; $lblStep.UseMnemonic = $false; $lblStep.Font = (New-UiFont -Size 11 -Bold); $lblStep.ForeColor = $th.Ok
+    $lay.Controls.Add($lblStep, 0, 0)
+
+    $body = New-Object System.Windows.Forms.Panel
+    $body.Dock = 'Fill'; $body.BackColor = $th.Panel; $body.Padding = New-Object Windows.Forms.Padding((S 12))
+    $wrapBody = New-Object System.Windows.Forms.Panel; $wrapBody.Dock = 'Fill'; $wrapBody.Padding = New-Object Windows.Forms.Padding(1); $wrapBody.BackColor = $th.Border
+    $wrapBody.Controls.Add($body)
+    $lay.Controls.Add($wrapBody, 0, 1)
+
+    $lblStatus = New-Object System.Windows.Forms.Label
+    $lblStatus.Dock = 'Fill'; $lblStatus.ForeColor = $th.Muted; $lblStatus.TextAlign = 'MiddleLeft'
+    $lay.Controls.Add($lblStatus, 0, 2)
+
+    $nav = New-Object System.Windows.Forms.FlowLayoutPanel
+    $nav.Dock = 'Fill'; $nav.FlowDirection = 'RightToLeft'
+    $lay.Controls.Add($nav, 0, 3)
+
+    $bNext = New-Object System.Windows.Forms.Button; Style-ModalButton $bNext 'Далее ->' -Width 130 -Accent
+    $bPrev = New-Object System.Windows.Forms.Button; Style-ModalButton $bPrev '<- Назад' -Width 120
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 110; $bClose.DialogResult = 'Cancel'
+    $nav.Controls.AddRange(@($bClose, $bNext, $bPrev))
+
+    $script:WizStep = 1
+    $script:WizSum = $null
+    try {
+        Ensure-Device
+        $script:WizSum = Get-SetupWizardSummary
+    } catch { }
+
+    $renderStep = {
+        $body.Controls.Clear()
+        $s = $script:WizStep
+        $bPrev.Enabled = ($s -gt 1)
+        $bNext.Text = if ($s -ge 5) { (T 'Готово') } else { (T 'Далее ->') }
+
+        switch ($s) {
+            1 {
+                $lblStep.Text = (T 'Шаг 1 из 5: Проверка телефона и точка восстановления')
+                $devText = if ($script:WizSum) {
+                    (T 'Подключено:') + ' ' + $script:WizSum.Profile.Brand + ' ' + $script:WizSum.Profile.Model + ' (' + $script:WizSum.Profile.Family + ' ' + $script:WizSum.Profile.OsVersion + ')' + "`r`n" +
+                    (T 'Безопасных кандидатов очистки (Tier 1 / Tier 2):') + ' ' + $script:WizSum.Tier1Count + ' / ' + $script:WizSum.Tier2Count + "`r`n`r`n" +
+                    (T 'Перед любыми действиями рекомендуется создать точку восстановления — тогда всё можно будет откатить в один клик.')
+                } else {
+                    (T 'Телефон не обнаружен! Подключите устройство по USB с включённой отладкой по USB и нажмите «Проверить телефон».')
+                }
+                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point(10, 10); $info.Size = New-Object Drawing.Size((S 690), (S 130)); $info.Text = $devText
+                $btnCheck = New-Object System.Windows.Forms.Button; Style-ModalButton $btnCheck 'Проверить телефон и создать точку отката' -Width 320 -Accent
+                $btnCheck.Location = New-Object Drawing.Point(10, (S 155))
+                $btnCheck.Add_Click({
+                    try {
+                        Ensure-Device
+                        $script:WizSum = Get-SetupWizardSummary
+                        $snap = New-RestorePoint -Reason 'wizard-start' -Packages @($script:WizSum.Tier1Packages + $script:WizSum.Tier2Packages)
+                        $lblStatus.Text = (T 'Точка восстановления создана: ') + $snap.Id
+                        $lblStatus.ForeColor = $th.Ok
+                        & $renderStep
+                    } catch {
+                        $lblStatus.Text = $_.Exception.Message; $lblStatus.ForeColor = $th.Bad
+                    }
+                })
+                $body.Controls.AddRange(@($info, $btnCheck))
+            }
+            2 {
+                $lblStep.Text = (T 'Шаг 2 из 5: Безопасная очистка китайского хлама (без root)')
+                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point(10, 10); $info.Size = New-Object Drawing.Size((S 690), (S 90))
+                $t1 = if ($script:WizSum) { $script:WizSum.Tier1Count } else { 0 }
+                $t2 = if ($script:WizSum) { $script:WizSum.Tier2Count } else { 0 }
+                $info.Text = (T 'Тулкит отобрал только проверенный мусор (магазины приложений, китайские рекомендации, рекламные сервисы) с защитой звонилки, SMS, GMS и системных оболочек.') + "`r`n" +
+                             (T 'Доступно к безопасному отключению: Tier 1 = ') + $t1 + ', Tier 2 = ' + $t2
+                $chkT2 = New-Object System.Windows.Forms.CheckBox; $chkT2.Text = (T 'Включать рекомендуемые Tier 2 (безопасные встроенные сервисы)'); $chkT2.Checked = $true; $chkT2.AutoSize = $true; $chkT2.Location = New-Object Drawing.Point(10, (S 110))
+                $btnClean = New-Object System.Windows.Forms.Button; Style-ModalButton $btnClean 'Отключить найденный хлам (обратимо)' -Width 300 -Accent
+                $btnClean.Location = New-Object Drawing.Point(10, (S 150))
+                $btnClean.Add_Click({
+                    try {
+                        $tiers = if ($chkT2.Checked) { @('1', '2') } else { @('1') }
+                        Gui-Run 'Очистка (Мастер)' { Invoke-Debloat -Tiers $tiers -Action 'Disable' -Apply; Gui-Scan; Gui-FillRestore }
+                        $lblStatus.Text = (T 'Очистка выполнена!'); $lblStatus.ForeColor = $th.Ok
+                    } catch { $lblStatus.Text = $_.Exception.Message; $lblStatus.ForeColor = $th.Bad }
+                })
+                $body.Controls.AddRange(@($info, $chkT2, $btnClean))
+            }
+            3 {
+                $lblStep.Text = (T 'Шаг 3 из 5: Базовая глобализация и DNS без рекламы')
+                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point(10, 10); $info.Size = New-Object Drawing.Size((S 690), (S 70))
+                $info.Text = (T 'Применяет настройки оболочки без root: отключение рекламы/аналитики, отключение проверки APK, фиксы NFC (Mir Pay/SberPay), Link to Windows, поиск по точкам и Private DNS.')
+                $chkDns = New-Object System.Windows.Forms.CheckBox; $chkDns.Text = (T 'Включить AdGuard Private DNS (dns.adguard-dns.com)'); $chkDns.Checked = $true; $chkDns.AutoSize = $true; $chkDns.Location = New-Object Drawing.Point(10, (S 95))
+                $btnGlob = New-Object System.Windows.Forms.Button; Style-ModalButton $btnGlob 'Применить глобализацию без root' -Width 280 -Accent
+                $btnGlob.Location = New-Object Drawing.Point(10, (S 135))
+                $btnGlob.Add_Click({
+                    try {
+                        Gui-Run 'Глобализация (Мастер)' {
+                            Invoke-GlobalizePreset -Apply
+                            if ($chkDns.Checked) { Invoke-NetCli -Dns 'dns.adguard-dns.com' -NoScan -Apply }
+                            Gui-FillRestore
+                        }
+                        $lblStatus.Text = (T 'Глобализация и DNS применены!'); $lblStatus.ForeColor = $th.Ok
+                    } catch { $lblStatus.Text = $_.Exception.Message; $lblStatus.ForeColor = $th.Bad }
+                })
+                $body.Controls.AddRange(@($info, $chkDns, $btnGlob))
+            }
+            4 {
+                $lblStep.Text = (T 'Шаг 4 из 5: Установка стартовых FOSS / Global приложений')
+                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point(10, 10); $info.Size = New-Object Drawing.Size((S 690), (S 55))
+                $info.Text = (T 'Отметьте базовые замены китайским приложениям и open-source инструменты. Всё скачается напрямую из GitHub / проверенного зеркала:')
+                $cStore = New-Object System.Windows.Forms.CheckBox; $cStore.Text = (T 'Droid-ify (быстрый магазин открытых приложений F-Droid)'); $cStore.Checked = $true; $cStore.AutoSize = $true; $cStore.Location = New-Object Drawing.Point(12, (S 72))
+                $cKey = New-Object System.Windows.Forms.CheckBox; $cKey.Text = (T 'HeliBoard (офлайновая клавиатура без телеметрии)'); $cKey.Checked = $true; $cKey.AutoSize = $true; $cKey.Location = New-Object Drawing.Point(12, (S 100))
+                $cBr = New-Object System.Windows.Forms.CheckBox; $cBr.Text = (T 'Cromite (быстрый браузер со встроенным AdBlock)'); $cBr.Checked = $true; $cBr.AutoSize = $true; $cBr.Location = New-Object Drawing.Point(12, (S 128))
+                $cShi = New-Object System.Windows.Forms.CheckBox; $cShi.Text = (T 'Shizuku + LocalSend (ADB-мост и обмен файлами с ПК по Wi-Fi)'); $cShi.Checked = $true; $cShi.AutoSize = $true; $cShi.Location = New-Object Drawing.Point(12, (S 156))
+                $btnApps = New-Object System.Windows.Forms.Button; Style-ModalButton $btnApps 'Скачать и установить выбранное' -Width 260 -Accent
+                $btnApps.Location = New-Object Drawing.Point(10, (S 195))
+                $btnApps.Add_Click({
+                    $ids = @()
+                    if ($cStore.Checked) { $ids += 'droidify' }
+                    if ($cKey.Checked) { $ids += 'heliboard' }
+                    if ($cBr.Checked) { $ids += 'cromite' }
+                    if ($cShi.Checked) { $ids += @('shizuku', 'localsend') }
+                    if ($ids.Count -eq 0) { return }
+                    Gui-Run 'Стартовый софт (Мастер)' { Invoke-AppsCli -Ids $ids }
+                    $lblStatus.Text = (T 'Выбранные приложения установлены!'); $lblStatus.ForeColor = $th.Ok
+                })
+                $body.Controls.AddRange(@($info, $cStore, $cKey, $cBr, $cShi, $btnApps))
+            }
+            5 {
+                $lblStep.Text = (T 'Шаг 5 из 5: Уведомления и батарея для мессенджеров')
+                $msgPkgs = if ($script:WizSum) { @($script:WizSum.MessengerPackages) } else { @() }
+                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point(10, 10); $info.Size = New-Object Drawing.Size((S 690), (S 90))
+                $info.Text = (T 'На китайских прошивках мессенджеры часто «засыпают» без пушей. Найдено мессенджеров/почты:') + ' ' + $msgPkgs.Count + "`r`n" +
+                             ($(if ($msgPkgs.Count -gt 0) { ($msgPkgs -join ', ') } else { (T 'Установите мессенджеры и включите их на вкладках «Уведомления» и «Батарея».') }))
+                $btnMsg = New-Object System.Windows.Forms.Button; Style-ModalButton $btnMsg 'Разрешить пуши и «Без ограничений» для них' -Width 330 -Accent
+                $btnMsg.Location = New-Object Drawing.Point(10, (S 115)); $btnMsg.Enabled = ($msgPkgs.Count -gt 0)
+                $btnMsg.Add_Click({
+                    if ($msgPkgs.Count -eq 0) { return }
+                    Gui-Run 'Мессенджеры (Мастер)' {
+                        Invoke-Notify -Packages $msgPkgs -Apply
+                        Invoke-Battery -Packages $msgPkgs -Apply
+                        Gui-FillOverview
+                    }
+                    $lblStatus.Text = (T 'Готово! Уведомления и батарея настроены.'); $lblStatus.ForeColor = $th.Ok
+                })
+                $body.Controls.AddRange(@($info, $btnMsg))
+            }
+        }
+    }
+
+    $bPrev.Add_Click({ if ($script:WizStep -gt 1) { $script:WizStep--; & $renderStep } })
+    $bNext.Add_Click({
+        if ($script:WizStep -lt 5) { $script:WizStep++; & $renderStep }
+        else { $dlg.DialogResult = 'OK' }
+    })
+
+    & $renderStep
+    $null = $dlg.ShowDialog($script:Gui.Form)
+    $dlg.Dispose()
+}
+
+function Gui-TransferDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'Перенос приложений и данных (Телефон -> Телефон)' -Width 960 -Height 690 -MinW 800 -MinH 540
+
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 10))
+    $lay.ColumnCount = 1; $lay.RowCount = 5
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 38))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 155))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 74))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 42))))
+    $dlg.Controls.Add($lay)
+
+    # 0. Выбор метода
+    $modeRow = New-Object System.Windows.Forms.FlowLayoutPanel; $modeRow.Dock = 'Fill'
+    $rM1 = New-Object System.Windows.Forms.RadioButton; $rM1.Text = (T 'Метод 1: Оба телефона БЕЗ ROOT (APK / Split-APK / OBB)'); $rM1.Checked = $true; $rM1.AutoSize = $true; $rM1.Margin = New-Object Windows.Forms.Padding(0, (S 8), (S 18), 0)
+    $rM2 = New-Object System.Windows.Forms.RadioButton; $rM2.Text = (T 'Метод 2: Оба телефона С ROOT (полный перенос + /data/data)'); $rM2.AutoSize = $true; $rM2.Margin = New-Object Windows.Forms.Padding(0, (S 8), 0, 0)
+    $modeRow.Controls.AddRange(@($rM1, $rM2))
+    $lay.Controls.Add($modeRow, 0, 0)
+
+    # 1. Подробная памятка + алярм и Root-проверка
+    $infoPanel = New-Object System.Windows.Forms.TableLayoutPanel
+    $infoPanel.Dock = 'Fill'; $infoPanel.ColumnCount = 2; $infoPanel.RowCount = 1
+    [void]$infoPanel.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Percent, 64)))
+    [void]$infoPanel.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Percent, 36)))
+    $txtInfo = New-Object System.Windows.Forms.RichTextBox
+    $txtInfo.ReadOnly = $true; $txtInfo.ScrollBars = 'Vertical'; $txtInfo.Dock = 'Fill'
+    $txtInfo.BackColor = $th.Panel; $txtInfo.ForeColor = $th.Text; $txtInfo.BorderStyle = 'FixedSingle'
+    $txtInfo.Font = (New-UiFont -Size 8.5)
+    $infoHost = New-DarkScrollHost -Control $txtInfo -Theme $th -BackRole 'panel'
+
+    $rootBox = New-Object System.Windows.Forms.Panel; $rootBox.Dock = 'Fill'; $rootBox.BackColor = $th.Panel; $rootBox.Padding = New-Object Windows.Forms.Padding((S 8))
+    $chkAcceptRisk = New-Object System.Windows.Forms.CheckBox
+    $chkAcceptRisk.UseMnemonic = $false
+    $chkAcceptRisk.Text = (T 'Я понимаю, что данные сохраняются на ПК, и принимаю условия переноса с root'); $chkAcceptRisk.Location = New-Object Drawing.Point((S 6), (S 6)); $chkAcceptRisk.Size = New-Object Drawing.Size((S 310), (S 44)); $chkAcceptRisk.Enabled = $false
+    $btnCheckRoot = New-Object System.Windows.Forms.Button; Style-ModalButton $btnCheckRoot 'Сканировать ROOT (su) на телефоне' -Width 280 -Height 28
+    $btnCheckRoot.Location = New-Object Drawing.Point((S 6), (S 56)); $btnCheckRoot.Enabled = $false
+    $lblRootStatus = New-Object System.Windows.Forms.Label; $lblRootStatus.UseMnemonic = $false; $lblRootStatus.Location = New-Object Drawing.Point((S 6), (S 90)); $lblRootStatus.Size = New-Object Drawing.Size((S 310), (S 48)); $lblRootStatus.ForeColor = $th.Muted
+    $lblRootStatus.Text = (T 'Для Метода 1 root не требуется.')
+    $rootBox.Controls.AddRange(@($chkAcceptRisk, $btnCheckRoot, $lblRootStatus))
+    $infoPanel.Controls.Add($infoHost, 0, 0); $infoPanel.Controls.Add($rootBox, 1, 0)
+    $lay.Controls.Add($infoPanel, 0, 1)
+
+    # 2. Панель действий Шага A (Выгрузка) и Шага B (Импорт)
+    $actRow = New-Object System.Windows.Forms.FlowLayoutPanel; $actRow.Dock = 'Fill'; $actRow.WrapContents = $true
+    $chkPlay = New-Object System.Windows.Forms.CheckBox; $chkPlay.UseMnemonic = $false; $chkPlay.Text = (T 'Показывать также Google Play'); $chkPlay.AutoSize = $true; $chkPlay.Margin = New-Object Windows.Forms.Padding(0, (S 6), (S 10), (S 4))
+    $chkObb = New-Object System.Windows.Forms.CheckBox; $chkObb.UseMnemonic = $false; $chkObb.Text = (T 'Забирать OBB'); $chkObb.Checked = $true; $chkObb.AutoSize = $true; $chkObb.Margin = New-Object Windows.Forms.Padding(0, (S 6), (S 12), (S 4))
+    $bScanSrc = New-Object System.Windows.Forms.Button; Style-ModalButton $bScanSrc '1. Сканировать старый телефон' -Width 205
+    $bExport = New-Object System.Windows.Forms.Button; Style-ModalButton $bExport '2. Скачать на ПК' -Width 150 -Accent
+    $bCheckTarget = New-Object System.Windows.Forms.Button; Style-ModalButton $bCheckTarget '3. Проверить дубли (новый)' -Width 200
+    $bImport = New-Object System.Windows.Forms.Button; Style-ModalButton $bImport '4. Перенести на новый' -Width 185 -Accent
+    $actRow.Controls.AddRange(@($chkPlay, $chkObb, $bScanSrc, $bExport, $bCheckTarget, $bImport))
+    $lay.Controls.Add($actRow, 0, 2)
+
+    # 3. Таблица приложений / результатов / ошибок
+    $grid = New-Object System.Windows.Forms.DataGridView
+    Style-ModalGrid -Grid $grid
+    $cPick = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn
+    $cPick.Name = 'Pick'; $cPick.HeaderText = ''; $cPick.FillWeight = 5
+    [void]$grid.Columns.Add($cPick)
+    foreach ($colDef in @(@('Title', 'Приложение', 22), @('Package', 'Пакет', 22), @('Source', 'Источник / Тип', 16), @('Status', 'Статус', 14), @('Details', 'Причина / Детали ошибки', 31))) {
+        $c = New-Object System.Windows.Forms.DataGridViewTextBoxColumn
+        $c.Name = $colDef[0]; $c.HeaderText = (T $colDef[1]); $c.FillWeight = $colDef[2]; $c.ReadOnly = $true
+        [void]$grid.Columns.Add($c)
+    }
+    $wrap = New-Object System.Windows.Forms.Panel; $wrap.Dock = 'Fill'; $wrap.Padding = New-Object Windows.Forms.Padding(1); $wrap.BackColor = $th.Border
+    $wrap.Controls.Add((New-DarkScrollHost -Control $grid -Theme $th -BackRole 'panel'))
+    $lay.Controls.Add($wrap, 0, 3)
+
+    # 4. Низ: путь бандла + Закрыть
+    $bot = New-Object System.Windows.Forms.TableLayoutPanel; $bot.Dock = 'Fill'; $bot.ColumnCount = 3; $bot.RowCount = 1
+    [void]$bot.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$bot.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Absolute, (S 150))))
+    [void]$bot.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Absolute, (S 110))))
+    $lblBundle = New-Object System.Windows.Forms.Label; $lblBundle.Dock = 'Fill'; $lblBundle.TextAlign = 'MiddleLeft'; $lblBundle.ForeColor = $th.Muted
+    $lastDir = @(Get-ChildItem -LiteralPath (Get-TransferBaseDir) -Directory -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1)
+    $script:ActiveBundleDir = if ($lastDir.Count -gt 0) { $lastDir[0].FullName } else { '' }
+    $lblBundle.Text = if ($script:ActiveBundleDir) { (T 'Активный бандл: ') + $script:ActiveBundleDir } else { (T 'Бандл ещё не создан — выполните шаг 1 и 2 на старом телефоне.') }
+    $bBrowse = New-Object System.Windows.Forms.Button; Style-ModalButton $bBrowse 'Выбрать папку...' -Width 140
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 100; $bClose.DialogResult = 'Cancel'
+    $bot.Controls.Add($lblBundle, 0, 0); $bot.Controls.Add($bBrowse, 1, 0); $bot.Controls.Add($bClose, 2, 0)
+    $lay.Controls.Add($bot, 0, 4)
+
+    $script:RootVerified = $false
+    $syncMode = {
+        if ($rM1.Checked) {
+            $txtInfo.Text = (T (Get-TransferMethodDescription -Method 'rootless'))
+            $chkAcceptRisk.Enabled = $false; $btnCheckRoot.Enabled = $false
+            $lblRootStatus.Text = (T 'Для Метода 1 root не требуется.'); $lblRootStatus.ForeColor = $th.Muted
+        } else {
+            $txtInfo.Text = (T (Get-TransferMethodDescription -Method 'rooted'))
+            $chkAcceptRisk.Enabled = $true; $btnCheckRoot.Enabled = $true
+            $lblRootStatus.Text = if ($script:RootVerified) { (T '[OK] Root (su) подтверждён на текущем телефоне') } else { (T '[!] Нажмите «Сканировать ROOT» на старом и на новом телефоне') }
+            $lblRootStatus.ForeColor = if ($script:RootVerified) { $th.Ok } else { $th.Warn }
+        }
+    }
+    $rM1.Add_CheckedChanged($syncMode); $rM2.Add_CheckedChanged($syncMode)
+    & $syncMode
+
+    $verifyMethod2 = {
+        if (-not $rM2.Checked) { return $true }
+        if (-not $chkAcceptRisk.Checked) {
+            $null = Show-Msg (T 'Поставьте галочку «Я понимаю условия и принимаю риск» для Метода 2 с root!'), 'ROOT Warning', 'OK', 'Warning'
+            return $false
+        }
+        Ensure-Device
+        $st = Get-TransferRootState -Serial $script:Serial
+        $script:RootVerified = $st.HasRoot
+        & $syncMode
+        if (-not $st.HasRoot) {
+            $null = Show-Msg ((T 'На подключённом телефоне НЕТ ROOT прав:') + ' ' + $st.Summary + "`r`n" + (T 'Метод 2 заблокирован, чтобы не повредить систему. Переключитесь на Метод 1 (без root).')), 'Root Scan', 'OK', 'Error'
+            return $false
+        }
+        return $true
+    }
+
+    $btnCheckRoot.Add_Click({ try { [void](& $verifyMethod2) } catch { $null = Show-Msg $_.Exception.Message, 'Root Scan', 'OK', 'Warning' } })
+
+    $bScanSrc.Add_Click({
+        try {
+            Ensure-Device
+            if ($rM2.Checked -and -not (& $verifyMethod2)) { return }
+            $apps = @(Get-TransferCandidateApps -Serial $script:Serial -IncludePlayStore:$chkPlay.Checked)
+            $grid.Rows.Clear()
+            foreach ($a in $apps) {
+                $null = $grid.Rows.Add($a.Selected, $a.Title, $a.Package, (T $a.SourceText), (T 'К выгрузке'), '')
+            }
+            $lblBundle.Text = (T 'Найдено приложений для переноса: ') + $apps.Count
+        } catch {
+            $null = Show-Msg $_.Exception.Message, (T 'Перенос'), 'OK', 'Warning'
+        }
+    })
+
+    $bExport.Add_Click({
+        try {
+            Ensure-Device
+            if (-not (& $verifyMethod2)) { return }
+            $picked = @()
+            foreach ($r in $grid.Rows) {
+                if ($r.Cells['Pick'].Value -eq $true -and $r.Cells['Package'].Value) { $picked += [string]$r.Cells['Package'].Value }
+            }
+            if ($picked.Count -eq 0) { $null = Show-Msg (T 'Отметьте хотя бы одно приложение.'), (T 'Перенос'), 'OK', 'Information'; return }
+            $m = if ($rM2.Checked) { 'rooted' } else { 'rootless' }
+            $res = Export-TransferBundle -Serial $script:Serial -Packages $picked -Mode $m -AcceptedRootRisk:$chkAcceptRisk.Checked -IncludeObb:$chkObb.Checked
+            $script:ActiveBundleDir = $res.BundleDir
+            $lblBundle.Text = (T 'Выгружено в бандл: ') + $res.BundleDir
+            $grid.Rows.Clear()
+            foreach ($a in $res.Apps) {
+                $st = if ($a.exportStatus -eq 'OK') { (T 'Выгружено') } else { (T 'Ошибка') }
+                $null = $grid.Rows.Add(($a.exportStatus -eq 'OK'), $a.title, $a.package, ($a.apkFiles.Count.ToString() + ' APK'), $st, $a.exportError)
+            }
+        } catch {
+            $null = Show-Msg $_.Exception.Message, (T 'Выгрузка'), 'OK', 'Error'
+        }
+    })
+
+    $bCheckTarget.Add_Click({
+        try {
+            Ensure-Device
+            if (-not $script:ActiveBundleDir -or -not (Test-Path -LiteralPath $script:ActiveBundleDir)) {
+                $null = Show-Msg (T 'Сначала выгрузите старый телефон или выберите папку бандла.'), (T 'Перенос'), 'OK', 'Information'; return
+            }
+            $planObj = Get-TransferImportPlan -BundleDir $script:ActiveBundleDir -TargetSerial $script:Serial
+            $grid.Rows.Clear()
+            foreach ($p in $planObj.Plan) {
+                $null = $grid.Rows.Add(($p.Action -eq 'Install'), $p.Title, $p.Package, ('v' + $p.SourceVer), (T $p.Action), (T $p.Reason))
+            }
+            $lblBundle.Text = (T 'Проверен приёмник — готовых к установке: ') + (@($planObj.Plan | Where-Object { $_.Action -eq 'Install' }).Count)
+        } catch {
+            $null = Show-Msg $_.Exception.Message, (T 'Проверка дублей'), 'OK', 'Warning'
+        }
+    })
+
+    $bImport.Add_Click({
+        try {
+            Ensure-Device
+            if (-not $script:ActiveBundleDir -or -not (Test-Path -LiteralPath $script:ActiveBundleDir)) {
+                $null = Show-Msg (T 'Не выбран бандл для переноса.'), (T 'Перенос'), 'OK', 'Information'; return
+            }
+            $restoreData = $rM2.Checked
+            if ($restoreData -and -not (& $verifyMethod2)) { return }
+            $imp = Import-TransferBundle -BundleDir $script:ActiveBundleDir -TargetSerial $script:Serial -RestoreRootData:$restoreData -AcceptedRootRisk:$chkAcceptRisk.Checked
+            $grid.Rows.Clear()
+            foreach ($r in $imp.Results) {
+                $stTxt = (T $r.Status)
+                $rsTxt = (T $r.Reason)
+                $idx = $grid.Rows.Add($false, $r.Title, $r.Package, $r.Kind, $stTxt, $rsTxt)
+                if ($r.Status -eq 'Ошибка') { $grid.Rows[$idx].DefaultCellStyle.ForeColor = $th.Bad }
+                elseif ($r.Status -match 'Пропущено') { $grid.Rows[$idx].DefaultCellStyle.ForeColor = $th.Warn }
+                else { $grid.Rows[$idx].DefaultCellStyle.ForeColor = $th.Ok }
+            }
+            $lblBundle.Text = (T 'Отчёт сохранён: ') + $imp.ReportPath
+        } catch {
+            $null = Show-Msg $_.Exception.Message, (T 'Импорт на новый телефон'), 'OK', 'Error'
+        }
+    })
+
+    $bBrowse.Add_Click({
+        $fbd = New-Object System.Windows.Forms.FolderBrowserDialog
+        $fbd.SelectedPath = (Get-TransferBaseDir)
+        if ($fbd.ShowDialog($dlg) -eq 'OK') {
+            $script:ActiveBundleDir = $fbd.SelectedPath
+            $lblBundle.Text = (T 'Активный бандл: ') + $script:ActiveBundleDir
+        }
+    })
+
+    $null = $dlg.ShowDialog($script:Gui.Form)
+    $dlg.Dispose()
+}

@@ -9,6 +9,121 @@ function Get-DownloadsDir {
     return $dir
 }
 
+function Get-IconsDir {
+    $dir = Join-Path $script:DataDir 'icons'
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    return $dir
+}
+
+function Get-CatalogText {
+    param($Item, [string]$Field = 'title')
+    if (-not $Item) { return '' }
+    $lang = if (Get-Command -Name 'Get-Lang' -ErrorAction SilentlyContinue) { Get-Lang } else { 'ru' }
+    if ($lang -eq 'en') {
+        $enProp = $Field + '_en'
+        if ($Item.PSObject.Properties[$enProp] -and [string]$Item.$enProp) {
+            return [string]$Item.$enProp
+        }
+        $val = [string]$Item.$Field
+        if ($val -and (Get-Command -Name 'T' -ErrorAction SilentlyContinue)) { return (T $val) }
+        return $val
+    }
+    return [string]$Item.$Field
+}
+
+function Get-CatalogGroups {
+    $list = New-Object System.Collections.Generic.List[object]
+    $file = Get-ConfigFile 'catalog.json'
+    if (Test-Path -LiteralPath $file) {
+        try {
+            $j = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($g in @($j.groups)) { $list.Add($g) }
+        } catch { }
+    }
+    if ($list.Count -eq 0) {
+        $list.Add([pscustomobject]@{ id = 'foss'; title = 'FOSS'; title_en = 'FOSS' })
+        $list.Add([pscustomobject]@{ id = 'global'; title = 'Global'; title_en = 'Global' })
+        $list.Add([pscustomobject]@{ id = 'root'; title = 'Root'; title_en = 'Root' })
+    }
+    return $list.ToArray()
+}
+
+function New-CatalogBadgeBitmap {
+    param([string]$Title, [string]$Group = 'system', [int]$Size = 24)
+    $bmp = New-Object System.Drawing.Bitmap($Size, $Size)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+    $palette = @{
+        'stores'   = '#10B981'
+        'internet' = '#0284C7'
+        'media'    = '#E11D48'
+        'files'    = '#D97706'
+        'office'   = '#7C3AED'
+        'system'   = '#0F766E'
+        'global'   = '#2563EB'
+        'root'     = '#DC2626'
+    }
+    $hex = if ($palette.ContainsKey($Group)) { $palette[$Group] } else { '#10B981' }
+    $c = [System.Drawing.ColorTranslator]::FromHtml($hex)
+    $path = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $r = [int]([Math]::Max(4, [Math]::Round($Size * 0.24)))
+    $w = $Size - 1; $h = $Size - 1
+    $path.AddArc(0, 0, $r * 2, $r * 2, 180, 90)
+    $path.AddArc($w - $r * 2, 0, $r * 2, $r * 2, 270, 90)
+    $path.AddArc($w - $r * 2, $h - $r * 2, $r * 2, $r * 2, 0, 90)
+    $path.AddArc(0, $h - $r * 2, $r * 2, $r * 2, 90, 90)
+    $path.CloseFigure()
+    $br = New-Object System.Drawing.SolidBrush($c)
+    $g.FillPath($br, $path)
+    $br.Dispose(); $path.Dispose()
+    $clean = ([string]$Title).Trim()
+    $letter = if ($clean.Length -gt 0) { $clean.Substring(0, 1).ToUpperInvariant() } else { 'A' }
+    $fontSz = [float][Math]::Max(8, [Math]::Round($Size * 0.45))
+    $f = New-Object System.Drawing.Font('Segoe UI', $fontSz, [System.Drawing.FontStyle]::Bold)
+    $sf = New-Object System.Drawing.StringFormat
+    $sf.Alignment = [System.Drawing.StringAlignment]::Center
+    $sf.LineAlignment = [System.Drawing.StringAlignment]::Center
+    $g.DrawString($letter, $f, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF(0, 0, $Size, $Size)), $sf)
+    $f.Dispose(); $sf.Dispose(); $g.Dispose()
+    return $bmp
+}
+
+function Get-CatalogAppIcon {
+    param($Item, [switch]$AllowDownload, [int]$Size = 24)
+    $id = ([string]$Item.id) -replace '[^A-Za-z0-9_-]', '_'
+    if (-not $id) { $id = 'app' }
+    $iconDir = Get-IconsDir
+    $pngPath = Join-Path $iconDir ($id + '.png')
+    if (-not (Test-Path -LiteralPath $pngPath) -and $AllowDownload -and $Item.icon_url) {
+        try {
+            try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+            $tmp = $pngPath + '.part'
+            Invoke-WebRequest -Uri ([string]$Item.icon_url) -OutFile $tmp -UseBasicParsing -TimeoutSec 5 -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit' }
+            if ((Test-Path -LiteralPath $tmp) -and (Get-Item -LiteralPath $tmp).Length -gt 100) {
+                Move-Item -LiteralPath $tmp -Destination $pngPath -Force
+            } else {
+                Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+            }
+        } catch { }
+    }
+    if (Test-Path -LiteralPath $pngPath) {
+        try {
+            $bytes = [IO.File]::ReadAllBytes($pngPath)
+            $ms = New-Object IO.MemoryStream(, $bytes)
+            $src = [System.Drawing.Image]::FromStream($ms)
+            $bmp = New-Object System.Drawing.Bitmap($Size, $Size)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+            $g.DrawImage($src, 0, 0, $Size, $Size)
+            $g.Dispose(); $src.Dispose(); $ms.Dispose()
+            return $bmp
+        } catch { }
+    }
+    return (New-CatalogBadgeBitmap -Title ([string]$Item.title) -Group ([string]$Item.group) -Size $Size)
+}
+
 function Get-AppCatalog {
     $list = New-Object System.Collections.Generic.List[object]
     $seen = @{}
@@ -17,6 +132,8 @@ function Get-AppCatalog {
         try {
             $j = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
             foreach ($it in @($j.items)) {
+                if (-not $it.PSObject.Properties['group']) { Add-Member -InputObject $it -NotePropertyName 'group' -NotePropertyValue $(if ($it.category -eq 'global') { 'global' } elseif ($it.category -eq 'root_tool') { 'root' } else { 'system' }) }
+                if (-not $it.PSObject.Properties['tags']) { Add-Member -InputObject $it -NotePropertyName 'tags' -NotePropertyValue @([string]$it.category) }
                 $list.Add($it)
                 if ($it.file) { $seen[[string]$it.file] = $true }
             }
@@ -35,13 +152,18 @@ function Get-AppCatalog {
                 $list.Add([pscustomobject]@{
                     id           = $id
                     title        = [string]$g.title
+                    title_en     = [string]$g.title
                     category     = 'global_pack'
+                    group        = 'global'
+                    tags         = @('global', 'google', 'pack')
                     package      = [string]$g.package
                     cn_pkg       = [string]$g.cn_pkg
                     safe_keep_cn = ($g.cn_pkg -in @('com.android.contacts', 'com.android.mms'))
                     source_type  = 'globalizer_pack'
                     file         = $fn
+                    icon_url     = 'https://github.com/google.png?size=64'
                     note         = ('Global ColorOS 17 pack (' + $g.size_mb + ' MB, Tsifrokayf/ColorOS-Globalizer)')
+                    note_en      = ('Global ColorOS 17 pack (' + $g.size_mb + ' MB, Tsifrokayf/ColorOS-Globalizer)')
                 })
                 $seen[$fn] = $true
             }
@@ -139,11 +261,89 @@ function Get-CatalogFile {
 }
 
 function Install-LocalApkFile {
-    param([string]$ApkPath)
+    param([string]$ApkPath, [string]$Serial = '')
+    $targetSerial = if ($Serial) { $Serial } else { $script:Serial }
     if (-not (Test-Path -LiteralPath $ApkPath)) { throw ('Файл не найден: ' + $ApkPath) }
-    $out = Invoke-Adb -Arguments @('-s', $script:Serial, 'install', '-r', '-d', $ApkPath) -Timeout 300 -AllowFail
+    $out = Invoke-Adb -Arguments @('-s', $targetSerial, 'install', '-r', '-d', $ApkPath) -Timeout 300 -AllowFail
     if ($out -match 'Success') { return $true }
     throw (Format-AdbError $out)
+}
+
+function Install-LocalPackageBundle {
+    <#
+    .SYNOPSIS
+      Устанавливает одиночный .apk, папку split-APK или архивный бандл (.apks / .xapk / .zip с .apk и OBB).
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [string]$Serial = '',
+        [switch]$NoDowngrade
+    )
+    $targetSerial = if ($Serial) { $Serial } else { $script:Serial }
+    if (-not (Test-Path -LiteralPath $Path)) { throw ('Путь не найден: ' + $Path) }
+
+    $item = Get-Item -LiteralPath $Path
+    if ($item.PSIsContainer) {
+        $apks = @(Get-ChildItem -LiteralPath $item.FullName -Filter '*.apk' -File -Recurse | Sort-Object Name)
+        if ($apks.Count -eq 0) { throw ('В папке не найдены APK: ' + $Path) }
+        if ($apks.Count -eq 1) {
+            [void](Install-LocalApkFile -ApkPath $apks[0].FullName -Serial $targetSerial)
+            return [pscustomobject]@{ Kind = 'apk'; Parts = 1; Obb = 0 }
+        }
+        $cmdArgs = @('-s', $targetSerial, 'install-multiple', '-r')
+        if (-not $NoDowngrade) { $cmdArgs += '-d' }
+        foreach ($p in $apks) { $cmdArgs += $p.FullName }
+        $out = Invoke-Adb -Arguments $cmdArgs -Timeout 360 -AllowFail
+        if ($out -match 'Success') { return [pscustomobject]@{ Kind = 'split'; Parts = $apks.Count; Obb = 0 } }
+        throw (Format-AdbError $out)
+    }
+
+    $ext = $item.Extension.ToLowerInvariant()
+    if ($ext -eq '.apk') {
+        [void](Install-LocalApkFile -ApkPath $item.FullName -Serial $targetSerial)
+        return [pscustomobject]@{ Kind = 'apk'; Parts = 1; Obb = 0 }
+    }
+    if ($ext -notin @('.apks', '.xapk', '.zip')) {
+        throw ('Неподдерживаемый формат пакета: ' + $ext)
+    }
+
+    $stage = Join-Path ([IO.Path]::GetTempPath()) ('actg-bundle-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+    New-Item -ItemType Directory -Path $stage -Force | Out-Null
+    try {
+        try {
+            Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+            [System.IO.Compression.ZipFile]::ExtractToDirectory($item.FullName, $stage)
+        } catch {
+            Expand-Archive -LiteralPath $item.FullName -DestinationPath $stage -Force
+        }
+
+        $apks = @(Get-ChildItem -LiteralPath $stage -Filter '*.apk' -File -Recurse | Sort-Object Name)
+        if ($apks.Count -eq 0) {
+            throw ('Внутри архива ' + $item.Name + ' не найдено ни одного .apk файла')
+        }
+        $cmdArgs = @('-s', $targetSerial, 'install-multiple', '-r')
+        if (-not $NoDowngrade) { $cmdArgs += '-d' }
+        foreach ($p in $apks) { $cmdArgs += $p.FullName }
+        $out = Invoke-Adb -Arguments $cmdArgs -Timeout 420 -AllowFail
+        if ($out -notmatch 'Success') {
+            throw (Format-AdbError $out)
+        }
+
+        $obbCount = 0
+        $obbs = @(Get-ChildItem -LiteralPath $stage -Filter '*.obb' -File -Recurse)
+        foreach ($obb in $obbs) {
+            $pkgDir = $obb.Directory.Name
+            if ($pkgDir -match '^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$') {
+                $remoteDir = '/sdcard/Android/obb/' + $pkgDir
+                Invoke-Adb -Arguments @('-s', $targetSerial, 'shell', ('mkdir -p ' + $remoteDir)) -AllowFail | Out-Null
+                Invoke-Adb -Arguments @('-s', $targetSerial, 'push', $obb.FullName, ($remoteDir + '/' + $obb.Name)) -Timeout 300 -AllowFail | Out-Null
+                $obbCount++
+            }
+        }
+        return [pscustomobject]@{ Kind = $ext.TrimStart('.'); Parts = $apks.Count; Obb = $obbCount }
+    } finally {
+        Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }
 
 function Invoke-AppsCli {
@@ -172,7 +372,9 @@ function Invoke-AppsCli {
             if ($Category -and $it.category -ne $Category) { continue }
             $mark = ' '
             if ($it.package -and $installed.ContainsKey([string]$it.package)) { $mark = '*' }
-            Say ('  [' + $mark + '] ' + ([string]$it.id).PadRight(18) + ([string]$it.category).PadRight(12) + ([string]$it.title).PadRight(36) + [string]$it.note)
+            $titleOut = Get-CatalogText -Item $it -Field 'title'
+            $noteOut = Get-CatalogText -Item $it -Field 'note'
+            Say ('  [' + $mark + '] ' + ([string]$it.id).PadRight(18) + ([string]$it.category).PadRight(12) + $titleOut.PadRight(36) + $noteOut)
         }
         Say ''
         Say '  Установить: .\toolkit.ps1 apps -Install shizuku,canta,gboard'
@@ -192,8 +394,9 @@ function Invoke-AppsCli {
             Warn ('Неизвестный id в каталоге: ' + $id)
             continue
         }
+        $itemTitle = Get-CatalogText -Item $item -Field 'title'
         if ($item.category -eq 'root_tool') {
-            Warn ($item.title + ' — инструмент только для root-устройств.')
+            Warn ($itemTitle + ' — инструмент только для root-устройств.')
         }
         try {
             $file = Get-CatalogFile -Item $item -ForceDownload:$ForceDownload
@@ -206,7 +409,7 @@ function Invoke-AppsCli {
                 }
             } else {
                 [void](Install-LocalApkFile -ApkPath $file)
-                Ok ($item.title + ' установлен')
+                Ok ($itemTitle + ' установлен')
             }
         } catch {
             $failed++
@@ -251,7 +454,8 @@ function Invoke-ReplaceCli {
         foreach ($it in $targets) {
             $gState = if ($it.package -and $installed.ContainsKey([string]$it.package)) { 'установлен' } else { 'нет' }
             $cState = if (-not $it.cn_pkg) { '-' } elseif ($disabled.ContainsKey([string]$it.cn_pkg)) { 'откл.' } elseif ($installed.ContainsKey([string]$it.cn_pkg)) { 'вкл.' } else { 'нет' }
-            Say ('  ' + ([string]$it.id).PadRight(15) + ([string]$it.title).PadRight(30) + 'Global: ' + $gState.PadRight(12) + 'CN: ' + $cState)
+            $titleOut = Get-CatalogText -Item $it -Field 'title'
+            Say ('  ' + ([string]$it.id).PadRight(15) + $titleOut.PadRight(30) + 'Global: ' + $gState.PadRight(12) + 'CN: ' + $cState)
         }
         Say ''
         Say '  Установить и заменить: .\toolkit.ps1 replace -Id gboard,chrome,gcalendar -DisableCn -Apply'
@@ -299,6 +503,6 @@ function Invoke-ReplaceCli {
             Bad ($id + ' — ' + $_.Exception.Message)
         }
     }
-    if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+    if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
     if ($failed -gt 0) { Warn ('Не удалось: ' + $failed) }
 }

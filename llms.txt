@@ -26,7 +26,9 @@ Universal Windows GUI & CLI ADB toolkit for debloating, globalizing Chinese (CN)
 - `globalize` / `apkcheck` / `nfc` / `linkwin` / `roles` / `search` / `power` / `ads`: rootless ColorOS/Xiaomi CN->Global tweaks
 - `notify`: per-channel notification enabling and channel-count sorting
 - `battery`: power usage report, Unrestricted mode (`-Apply`), background restrict (`-Restrict`), force-stop (`-Stop`)
-- `apps` / `replace`: on-demand download & CN->Global replacement (`Droid-ify`, `F-Droid`, `Obtainium`, `Shizuku`, `Canta`, `LocalSend`, `NewPipe`, `Seal`, `Breezy Weather`, `Fossify`, `HeliBoard`, `Aegis`, `RethinkDNS`, `AdAway`, `Gboard`, `Chrome`, `Android Auto`, etc.)
+- `apps` / `replace`: App Catalog v3 (46+ FOSS & Global apps with icons, hashtags, search), `.apk`/`.apks`/`.xapk` bundle install (`Install-LocalPackageBundle`)
+- `transfer`: dual-mode phone-to-phone migration (Method 1 rootless APK/Split-APK/OBB; Method 2 rooted `/data/data` with dual-side `su` verification), smart `versionCode` / Play Store duplicate skipping, per-app error analysis
+- `preset` / `bg` / `type` / `screenshot` / `update`: export/import `profiles\*.json` presets, live background service monitor, PC-to-phone typing & screenshots, GitHub self-update check
 - `root` / `rootpatch` / `reboot -Soft`: kernel GKI compatibility inspection, official GitHub root/temp-root guides (`KernelSU`, `APatch`, `Magisk`, `Shizuku`, `OnePlus16-Jailbreak`), optional Magisk/KernelSU/APatch zip builder
 - `romwatch`: device-aware custom ROM release monitor (`tools\romwatch.ps1`)
 - `report` / `support`: anonymized diagnostic reports and Support ZIP bundles
