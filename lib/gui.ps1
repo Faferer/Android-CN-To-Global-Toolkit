@@ -492,7 +492,7 @@ function Gui-RefreshCapabilityStates {
             $script:Gui.RootBanner.Text = (T 'Root (su) АКТИВЕН на ') + $p.Model + (T '. Доступны модули Magisk/KernelSU/APatch, Overlay, EFS и перенос /data/data.')
             $script:Gui.RootBanner.ForeColor = $th.Ok
         } else {
-            $script:Gui.RootBanner.Text = (T 'Root (su) НЕ НАЙДЕН на ') + $p.Model + (T '. Кнопки системных Root-модификаций заблокированы; гайды по разблокировке, ARB и получению Root открыты справа.')
+            $script:Gui.RootBanner.Text = (T 'Root (su) НЕ НАЙДЕН на ') + $p.Model + (T '. Кнопки разблокировки, ARB и гайды Root активны сразу ниже; системные Root-модификации заблокированы без su.')
             $script:Gui.RootBanner.ForeColor = $th.Warn
         }
     }
@@ -2164,6 +2164,8 @@ public class Op16Dpi {
             }
         } -Hint 'Проверяет последний релиз Android-CN-To-Global-Toolkit на GitHub и сравнивает с текущей версией.'),
         (New-ServiceButton 'Проверить прошивки + Гайд (Unlock -> ROM)' { Gui-RomGuideDialog } -Hint 'Ищет кастомные прошивки под вашу модель и ведёт по маршруту: Этап 1 (разблокировка загрузчика и правила OEM / ARB) -> Этап 2 (пошаговая установка прошивки).'),
+        (New-ServiceButton 'Разблокировка загрузчика, ARB и гайды Root' { Gui-UnlockPrepDialog } -Hint 'Дублирующая кнопка: проверяет состояние загрузчика, ARB OnePlus (oparb.pages.dev), Knox Samsung, гайд для вашего бренда и поиск на XDA по модели.'),
+        (New-ServiceButton 'Получить Root / Temp-Root (гайды)' { Gui-RootGuideDialog } -Hint 'Дублирующая кнопка: открывает список гайдов KernelSU, APatch, Magisk, Temp-Root, Shizuku и поиск по вашей модели на XDA / 4PDA.'),
         (New-ServiceButton 'Открыть папку журнала / отчётов' { Start-Process -FilePath $script:ReportsDir } -Hint 'Открывает папку reports\ с текстовыми отчётами, скриншотами и Support ZIP.')
     )
     $colRight.Controls.Add($gReport)
@@ -2173,42 +2175,87 @@ public class Op16Dpi {
     $rootLay = New-Object System.Windows.Forms.TableLayoutPanel
     $rootLay.Dock = 'Fill'
     $rootLay.ColumnCount = 1
-    $rootLay.RowCount = 2
-    [void]$rootLay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
+    $rootLay.RowCount = 3
+    [void]$rootLay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::AutoSize)))
+    [void]$rootLay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::AutoSize)))
     [void]$rootLay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
     $pageRoot.Controls.Add($rootLay)
 
     $rootBannerWrap = New-Object System.Windows.Forms.Panel
     $rootBannerWrap.Dock = 'Fill'
+    $rootBannerWrap.AutoSize = $true
     $rootBannerWrap.Padding = New-Object Windows.Forms.Padding((S 10), (S 6), (S 10), (S 6))
     $rootBannerWrap.Margin = New-Object Windows.Forms.Padding(0, 0, 0, (S 6))
     $rootBannerWrap.BackColor = $theme.Panel
     Register-Themed -Control $rootBannerWrap -Role 'panel'
     $rootBanner = New-Object System.Windows.Forms.Label
-    $rootBanner.Dock = 'Fill'
-    $rootBanner.TextAlign = 'MiddleLeft'
+    $rootBanner.Dock = 'Top'
+    $rootBanner.AutoSize = $true
     $rootBanner.UseMnemonic = $false
     $rootBanner.ForeColor = $theme.TextDim
+    $rootBannerWrap.Add_SizeChanged({
+        try {
+            $w = [Math]::Max(240, ($rootBannerWrap.ClientSize.Width - (S 20)))
+            $rootBanner.MaximumSize = New-Object Drawing.Size($w, 0)
+        } catch { }
+    })
     Set-GuiText -Control $rootBanner -RuText 'Нажмите «Анализировать» сверху, чтобы проверить наличие Root (su), состояние загрузчика и совместимость модулей.'
     $rootBannerWrap.Controls.Add($rootBanner)
     $script:Gui.RootBanner = $rootBanner
     $rootLay.Controls.Add($rootBannerWrap, 0, 0)
 
+    $rootQuickStrip = New-Object System.Windows.Forms.FlowLayoutPanel
+    $rootQuickStrip.Dock = 'Fill'
+    $rootQuickStrip.AutoSize = $true
+    $rootQuickStrip.WrapContents = $true
+    $rootQuickStrip.Padding = New-Object Windows.Forms.Padding(0, (S 2), 0, (S 6))
+    $rootQuickStrip.BackColor = $theme.Back
+    Register-Themed -Control $rootQuickStrip -Role 'back'
+    foreach ($rq in @(
+        @{ Text = 'Разблокировка + ARB'; W = 175; Acc = $true;  Click = { Gui-UnlockPrepDialog } },
+        @{ Text = 'Гайды Root / Temp-Root'; W = 195; Acc = $true; Click = { Gui-RootGuideDialog } },
+        @{ Text = 'Прошивки: Unlock -> ROM'; W = 190; Acc = $false; Click = { Gui-RomGuideDialog } },
+        @{ Text = 'Поиск гайда модели (XDA)'; W = 195; Acc = $false; Click = {
+            $qParts = @('bootloader unlock')
+            if ($script:DeviceProfile) {
+                $qParts = @($script:DeviceProfile.Family, $script:DeviceProfile.Model, $script:DeviceProfile.Device, 'bootloader unlock') | Where-Object { $_ -and $_ -ne 'Другое' }
+            }
+            $url = 'https://xdaforums.com/search/?q=' + [uri]::EscapeDataString(($qParts -join ' '))
+            try { Start-Process -FilePath $url } catch { }
+        } }
+    )) {
+        $rqb = New-Object System.Windows.Forms.Button
+        $rqb.Text = $rq.Text
+        $rqb.UseMnemonic = $false; $rqb.UseCompatibleTextRendering = $true
+        $rqb.Width = (S $rq.W); $rqb.Height = (S 30)
+        $rqb.Margin = New-Object Windows.Forms.Padding(0, 0, (S 6), (S 4))
+        $rqb.FlatStyle = 'Flat'; $rqb.Cursor = [Windows.Forms.Cursors]::Hand
+        $rqb.Add_Click($rq.Click)
+        $rootQuickStrip.Controls.Add($rqb)
+        $script:Gui.Buttons.Add($rqb)
+        Register-Themed -Control $rqb -Role $(if ($rq.Acc) { 'accent' } else { 'button' })
+    }
+    $rootLay.Controls.Add($rootQuickStrip, 0, 1)
+
     $rootScroll = New-Object System.Windows.Forms.Panel
     $rootScroll.AutoScroll = $true
     $rootScroll.BackColor = $theme.Back
-    $rootGrid = New-Object System.Windows.Forms.TableLayoutPanel
+    $rootGrid = New-Object System.Windows.Forms.FlowLayoutPanel
     $rootGrid.Location = New-Object Drawing.Point(0, 0)
+    $rootGrid.FlowDirection = 'LeftToRight'
+    $rootGrid.WrapContents = $true
     $rootGrid.AutoSize = $true
     $rootGrid.AutoSizeMode = 'GrowAndShrink'
-    $rootGrid.ColumnCount = 2
-    $rootGrid.RowCount = 1
     $rootGrid.BackColor = $theme.Back
-    [void]$rootGrid.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::AutoSize)))
-    [void]$rootGrid.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::AutoSize)))
     $rootScroll.Controls.Add($rootGrid)
+    $rootScroll.Add_SizeChanged({
+        try {
+            $w = [Math]::Max(320, ($rootScroll.ClientSize.Width - 6))
+            $rootGrid.MaximumSize = New-Object Drawing.Size($w, 0)
+        } catch { }
+    })
     $rootHost = New-DarkScrollHost -Control $rootScroll -Theme $theme -BackRole 'back'
-    $rootLay.Controls.Add($rootHost, 0, 1)
+    $rootLay.Controls.Add($rootHost, 0, 2)
     Register-Themed -Control $rootScroll -Role 'back'
     Register-Themed -Control $rootGrid -Role 'back'
 
@@ -2228,8 +2275,21 @@ public class Op16Dpi {
     $rootColRight.BackColor = $theme.Back
     Register-Themed -Control $rootColRight -Role 'back'
 
-    $rootGrid.Controls.Add($rootColLeft, 0, 0)
-    $rootGrid.Controls.Add($rootColRight, 1, 0)
+    # Важно: блок Разблокировки и Гайдов ставим ПЕРВЫМ, чтобы на любом экране/DPI он был виден сразу без прокрутки вправо.
+    $gRootPrep = Gui-ServiceGroup -Title 'Загрузчик, ARB, получение Root и прошивка' -Buttons @(
+        (New-ServiceButton 'Подготовка к разблокировке + ARB (все бренды)' { Gui-UnlockPrepDialog } -Accent -Hint 'Без root: проверяет состояние загрузчика, индекс ARB для OnePlus (oparb.pages.dev), Knox для Samsung, правила Xiaomi/vivo/Honor/Pixel и 12 служб Deep Testing.'),
+        (New-ServiceButton 'Прошивки: Этап 1 Unlock -> Этап 2 Установка ROM' { Gui-RomGuideDialog } -Accent -Hint 'Сначала проверяет разблокировку загрузчика именно для вашей модели и даёт гайд по unlock, а затем — пошаговую инструкцию установки кастомной прошивки (Recovery -> Format Data -> adb sideload).'),
+        (New-ServiceButton 'Получить Root / Temp-Root (гайды GitHub + XDA)' { Gui-RootGuideDialog } -Hint 'Открывает официальные гайды получения Root и временного Root на GitHub (KernelSU, APatch, Magisk, OnePlus16-Jailbreak, Shizuku) и поиск под вашу модель.'),
+        (New-ServiceButton 'Проверить совместимость ядра (GKI) и Deep Testing' { Gui-Run 'Root и Deep Testing' { Show-RootInfo; Invoke-DeepTestingPrep } } -Hint 'Без root: проверяет версию ядра GKI (android12–17), состояние bootloader и активность 12 служб OPPO/HeyTap, нужных для заявки Deep Testing.'),
+        (New-ServiceButton 'Вернуть 12 служб Deep Testing (OPPO / OnePlus)' { Gui-Run 'Deep Testing' { Invoke-DeepTestingPrep -Apply; Gui-FillRestore } } -Hint 'Без root: включает обратно отключённые системные службы OPPO/HeyTap (аккаунт, OTA, Deep Testing), чтобы подать заявку на разблокировку загрузчика. [Постоянно]'),
+        (New-ServiceButton 'Найти кастомные прошивки сейчас (ROM Watch)' { Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @(); Gui-UpdateJournal } } -Hint 'Проверяет GitHub, LineageOS Wiki и crDroid на наличие кастомных прошивок под модель и кодовое имя устройства (результаты и маршрут Unlock -> ROM выводятся в журнал справа).'),
+        (New-ServiceButton 'Автопроверка ROM: Вкл / Список найденных' {
+            $ans = Show-Msg 'Включить ежедневную фоновую проверку новых прошивок (Windows Планировщик в 12:00)? Нажмите «Нет», чтобы показать уже найденные записи.', 'ROM Watch', 'YesNo', 'Question'
+            if ($ans -eq 'Yes') { Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @('-Register'); Gui-UpdateJournal } }
+            else { Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @('-List') } }
+        } -Hint 'Настраивает фоновое задание Планировщика Windows для уведомлений о новых кастомных ROM (единственная опциональная запись в систему) или показывает сохранённый список.')
+    )
+    $rootColLeft.Controls.Add($gRootPrep)
 
     $gRootMods = Gui-ServiceGroup -Title 'Root-модификации системы (требуется su)' -Buttons @(
         (New-ServiceButton 'Конструктор Root-патча (Magisk / KernelSU / APatch)' { Gui-RootPatchDialog } -Accent -CapKey 'root' -Hint 'Собирает и (при наличии su) прошивает ZIP-модуль: Global GMS Unlock, Wear OS фикс, Google Discover слева (REGION_NAME=IN), Global Doze, Extended Desktop Mode, VoLTE/VoWiFi. Нарушает Play Integrity. [Только Root · Постоянно]'),
@@ -2243,22 +2303,10 @@ public class Op16Dpi {
         (New-ServiceButton 'Перенос с /data/data (Метод 2: Root на обоих тел.)' { Gui-TransferDialog } -CapKey 'root' -Hint 'Открывает мастер переноса для Метода 2 (полный перенос данных и кэша программ из /data/data). Требует root (su) и на старом, и на новом телефоне!'),
         (New-ServiceButton 'LSPosed-модули в Каталоге (нужен Zygisk + LSPosed)' { Gui-CatalogDialog } -Hint 'В Каталоге открывается группа LSPosed-модулей (ColorOSNotifyIcon, Sumi, MIUINativeNotifyIcon, C17 Statusbar, HyperIsland) — для их работы нужен Root + Zygisk + LSPosed.')
     )
-    $rootColLeft.Controls.Add($gRootMods)
+    $rootColRight.Controls.Add($gRootMods)
 
-    $gRootPrep = Gui-ServiceGroup -Title 'Загрузчик, ARB, получение Root и прошивка' -Buttons @(
-        (New-ServiceButton 'Подготовка к разблокировке + ARB (все бренды)' { Gui-UnlockPrepDialog } -Accent -Hint 'Без root: проверяет состояние загрузчика, индекс ARB для OnePlus (oparb.pages.dev), Knox для Samsung, правила Xiaomi/vivo/Honor/Pixel и 12 служб Deep Testing.'),
-        (New-ServiceButton 'Прошивки: Этап 1 Unlock -> Этап 2 Установка ROM' { Gui-RomGuideDialog } -Accent -Hint 'Сначала проверяет разблокировку загрузчика именно для вашей модели и даёт гайд по unlock, а затем — пошаговую инструкцию установки кастомной прошивки (Recovery -> Format Data -> adb sideload).'),
-        (New-ServiceButton 'Получить Root / Temp-Root (гайды GitHub)' { Gui-RootGuideDialog } -Hint 'Открывает официальные гайды получения Root и временного Root на GitHub (KernelSU, APatch, Magisk, OnePlus16-Jailbreak, Shizuku).'),
-        (New-ServiceButton 'Проверить совместимость ядра (GKI) и Deep Testing' { Gui-Run 'Root и Deep Testing' { Show-RootInfo; Invoke-DeepTestingPrep } } -Hint 'Без root: проверяет версию ядра GKI (android12–17), состояние bootloader и активность 12 служб OPPO/HeyTap, нужных для заявки Deep Testing.'),
-        (New-ServiceButton 'Вернуть 12 служб Deep Testing (OPPO / OnePlus)' { Gui-Run 'Deep Testing' { Invoke-DeepTestingPrep -Apply; Gui-FillRestore } } -Hint 'Без root: включает обратно отключённые системные службы OPPO/HeyTap (аккаунт, OTA, Deep Testing), чтобы подать заявку на разблокировку загрузчика. [Постоянно]'),
-        (New-ServiceButton 'Найти кастомные прошивки сейчас (ROM Watch)' { Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @(); Gui-UpdateJournal } } -Hint 'Проверяет GitHub, LineageOS Wiki и crDroid на наличие кастомных прошивок под модель и кодовое имя устройства (результаты и маршрут Unlock -> ROM выводятся в журнал справа).'),
-        (New-ServiceButton 'Автопроверка ROM: Вкл / Список найденных' {
-            $ans = Show-Msg 'Включить ежедневную фоновую проверку новых прошивок (Windows Планировщик в 12:00)? Нажмите «Нет», чтобы показать уже найденные записи.', 'ROM Watch', 'YesNo', 'Question'
-            if ($ans -eq 'Yes') { Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @('-Register'); Gui-UpdateJournal } }
-            else { Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @('-List') } }
-        } -Hint 'Настраивает фоновое задание Планировщика Windows для уведомлений о новых кастомных ROM (единственная опциональная запись в систему) или показывает сохранённый список.')
-    )
-    $rootColRight.Controls.Add($gRootPrep)
+    $rootGrid.Controls.Add($rootColLeft)
+    $rootGrid.Controls.Add($rootColRight)
 
     # --- Постоянный журнал справа ---
     $rightPane = New-Object System.Windows.Forms.TableLayoutPanel
@@ -3057,7 +3105,15 @@ function Gui-RootGuideDialog {
         $dlg.Add_Shown({ $ovRg.Sync() }.GetNewClosure())
     }
 
-    $guides = @(
+    $guides = New-Object System.Collections.Generic.List[object]
+    if ($script:DeviceProfile) {
+        $qModel = (@($script:DeviceProfile.Family, $script:DeviceProfile.Model, $script:DeviceProfile.Device, 'bootloader unlock root') | Where-Object { $_ -and $_ -ne 'Другое' }) -join ' '
+        $mLabel = if ($script:DeviceProfile.Model) { $script:DeviceProfile.Model } else { 'устройства' }
+        $guides.Add(@{ Label = ("Поиск разблокировки и Root для $mLabel на XDA Forums"); Url = ('https://xdaforums.com/search/?q=' + [uri]::EscapeDataString($qModel)) })
+        $guides.Add(@{ Label = ("Поиск гайда разблокировки $mLabel на 4PDA / Google"); Url = ('https://www.google.com/search?q=' + [uri]::EscapeDataString($qModel + ' 4pda')) })
+    }
+    $guides.Add(@{ Label = 'Матрица разблокировки загрузчика 2026 по всем брендам (AdaUnlocked)'; Url = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status' })
+    foreach ($gBase in @(
         @{ Label = 'KernelSU — официальный root в ядре для GKI Android 12–17 (tiann/KernelSU)'; Url = 'https://github.com/tiann/KernelSU' },
         @{ Label = 'KernelSU-Next — расширенный форк KernelSU (KernelSU-Next)'; Url = 'https://github.com/KernelSU-Next/KernelSU-Next' },
         @{ Label = 'APatch — root в ядре/Android для любых boot.img (bmax121/APatch)'; Url = 'https://github.com/bmax121/APatch' },
@@ -3069,7 +3125,7 @@ function Gui-RootGuideDialog {
         @{ Label = 'OnePlus 16 Jailbreak — альтернативный гайд (xingranya)'; Url = 'https://github.com/xingranya/OnePlus16-Jailbreak' },
         @{ Label = 'ColorOS-Globalizer — твики и модули OnePlus / ColorOS (Tsifrokayf)'; Url = 'https://github.com/Tsifrokayf/ColorOS-Globalizer' },
         @{ Label = 'HyperOS / MIUI Bootloader Bypass & Unlock (MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass)'; Url = 'https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass' }
-    )
+    )) { $guides.Add($gBase) }
     foreach ($g in $guides) {
         $btnG = New-Object System.Windows.Forms.Button
         $btnG.Text = ('↗  ' + (T $g.Label))

@@ -928,17 +928,21 @@ function Gui-UnlockPrepDialog {
 
     $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
     $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 100; $bClose.DialogResult = 'Cancel'
-    $bRestore = New-Object System.Windows.Forms.Button; Style-ModalButton $bRestore 'Восстановить отключённые службы' -Width 250 -Accent
-    $bDev = New-Object System.Windows.Forms.Button; Style-ModalButton $bDev 'Параметры разработчика' -Width 195
-    $bGuide = New-Object System.Windows.Forms.Button; Style-ModalButton $bGuide 'Полный гайд (GitHub)' -Width 165
-    $bot.Controls.AddRange(@($bClose, $bRestore, $bDev, $bGuide))
+    $bRestore = New-Object System.Windows.Forms.Button; Style-ModalButton $bRestore 'Восстановить отключённые службы' -Width 230 -Accent
+    $bDev = New-Object System.Windows.Forms.Button; Style-ModalButton $bDev 'Параметры разработчика' -Width 180
+    $bSearchModel = New-Object System.Windows.Forms.Button; Style-ModalButton $bSearchModel 'Поиск по модели (XDA)' -Width 165
+    $bGuide = New-Object System.Windows.Forms.Button; Style-ModalButton $bGuide 'Полный гайд' -Width 115
+    $bot.Controls.AddRange(@($bClose, $bRestore, $bDev, $bSearchModel, $bGuide))
     $lay.Controls.Add($bot, 0, 2)
 
     $script:UnlockUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
+    $script:UnlockSearchUrl = 'https://xdaforums.com/'
     $script:UnlockRestoreList = @()
     try {
         $u = Get-MultiVendorUnlockStatus
         $script:UnlockUrl = $u.GuideUrl
+        $q = [uri]::EscapeDataString(((@($u.Profile.Family, $u.Profile.Model, $u.Profile.Device, 'bootloader unlock') | Where-Object { $_ -and $_ -ne 'Другое' }) -join ' '))
+        $script:UnlockSearchUrl = 'https://xdaforums.com/search/?q=' + $q
         $script:UnlockRestoreList = @($u.NeedsRestoreList)
         $lbl.Text = ($u.Profile.Family + ' ' + $u.Profile.Model + ' (' + $u.Profile.RomName + ') | ' + (T 'Загрузчик: ') + (T $u.BootState) + ' | OEM Unlock: ' + $u.OemAllowed + "`r`n`r`n" + (T $u.BrandRule))
         foreach ($s in $u.Services) {
@@ -952,6 +956,7 @@ function Gui-UnlockPrepDialog {
     }
 
     $bGuide.Add_Click({ try { Start-Process -FilePath $script:UnlockUrl } catch { } })
+    $bSearchModel.Add_Click({ try { Start-Process -FilePath $script:UnlockSearchUrl } catch { } })
     $bDev.Add_Click({ try { Invoke-DisplayTweaks -Action 'dev_menu' } catch { $null = Show-Msg $_.Exception.Message, 'ADB', 'OK', 'Warning' } })
     $bRestore.Add_Click({
         if ($script:UnlockRestoreList.Count -eq 0) { return }

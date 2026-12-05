@@ -784,6 +784,20 @@ Test-Case 'v2.4.0: вкладка Root, матрица Hz из dumpsys display, 
     return ($hzOk -and $eligOk -and $flowOk -and $pbOk -and $cirOk -and $enOk)
 }
 
+Test-Case 'v2.4.1: бэкап split-APK без чтения base.digests/oat (Permission denied фикс)' {
+    Reset-Fake
+    $env:OP16_FAKE_DIGESTS_LOCKED = '1'
+    try {
+        $out = Run @('debloat', '-Package', 'com.tencent.mtt', '-Remove', '-Apply', '-Yes')
+        $apks = @(Get-ChildItem -LiteralPath (Join-Path $Tmp 'data') -Filter '*.apk' -File -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.DirectoryName -match 'com\.tencent\.mtt' } | ForEach-Object { $_.Name })
+        $ok = ($out -match 'копия APK сохранена для отката') -and ($out -notmatch 'Permission denied') -and ('base.apk' -in $apks) -and ('split_config.arm64_v8a.apk' -in $apks)
+        if (-not $ok) { Write-Host ("DBG241 OUT=$out`nAPKS=$($apks -join ',')") }
+        return $ok
+    } finally {
+        Remove-Item Env:\OP16_FAKE_DIGESTS_LOCKED -ErrorAction SilentlyContinue
+    }
+}
+
 Write-Host ''
 Write-Host ('Пройдено: ' + $script:Pass + ', провалено: ' + $script:Fail)
 if ($script:Fail -gt 0) { exit 1 }

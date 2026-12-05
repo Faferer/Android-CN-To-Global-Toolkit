@@ -197,18 +197,34 @@ function Get-ApkBackupDir {
 function Backup-PackageApk {
     param([string]$Package)
     $out = Invoke-Sh ('pm path ' + $Package) -AllowFail
-    $base = ''
+    $remoteApks = New-Object System.Collections.Generic.List[string]
     foreach ($line in ($out -split "`r?`n")) {
         $t = $line.Trim()
-        if ($t -match '^package:(/.*\.apk)$') { $base = $Matches[1]; break }
+        if ($t -match '^package:(/.*\.apk)$') {
+            $rp = $Matches[1]
+            if (-not $remoteApks.Contains($rp)) { [void]$remoteApks.Add($rp) }
+        }
     }
-    if (-not $base) { throw 'не удалось определить путь к APK' }
-    $dir = [IO.Path]::GetDirectoryName($base) -replace '\\', '/'
+    if ($remoteApks.Count -eq 0) { throw 'не удалось определить путь к APK' }
     $local = Get-ApkBackupDir -Package $Package
     if (-not (Test-Path -LiteralPath $local)) { New-Item -ItemType Directory -Path $local -Force | Out-Null }
-    Invoke-Adb -Arguments @('-s', $script:Serial, 'pull', $dir, $local) -Timeout 300 | Out-Null
+    $lastErr = ''
+    foreach ($rp in $remoteApks) {
+        $fn = [IO.Path]::GetFileName($rp)
+        if (-not $fn) { $fn = 'base.apk' }
+        $dst = Join-Path $local $fn
+        try {
+            $pOut = Invoke-Adb -Arguments @('-s', $script:Serial, 'pull', $rp, $dst) -Timeout 300 -AllowFail
+            if (-not (Test-Path -LiteralPath $dst) -and $pOut) { $lastErr = ($pOut | Out-String).Trim() }
+        } catch {
+            $lastErr = $_.Exception.Message
+        }
+    }
     $files = @(Get-ChildItem -LiteralPath $local -Filter '*.apk' -File -Recurse)
-    if ($files.Count -eq 0) { throw 'копия APK не сохранилась' }
+    if ($files.Count -eq 0) {
+        if ($lastErr) { throw ('копия APK не сохранилась: ' + $lastErr) }
+        throw 'копия APK не сохранилась'
+    }
     return $files.FullName
 }
 

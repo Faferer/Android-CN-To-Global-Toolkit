@@ -318,6 +318,10 @@ if ($line -match '^pull\s+(\S+)\s+(.+)$') {
     $remote = $Matches[1]
     $local = $Matches[2].Trim('"')
     try {
+        if ($env:OP16_FAKE_DIGESTS_LOCKED -eq '1' -and $remote -notmatch '\.apk$') {
+            [Console]::Error.WriteLine("adb: error: failed to copy '$remote/base.digests': remote open failed: Permission denied")
+            exit 1
+        }
         if ($local -match '\.(jpg|jpeg)$') {
             $parent = Split-Path $local -Parent
             if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
@@ -444,6 +448,10 @@ if ($cmd -match '^pm path\s+(\S+)$') {
         Write-Output 'package:/data/app/~~abc==/moe.shizuku.privileged.api-1==/base.apk'
     } elseif ($paths.ContainsKey($p) -and $removed -notcontains $p) {
         Write-Output ('package:' + $paths[$p])
+        if ($env:OP16_FAKE_DIGESTS_LOCKED -eq '1') {
+            $splitPath = ([IO.Path]::GetDirectoryName($paths[$p]) -replace '\\', '/') + '/split_config.arm64_v8a.apk'
+            Write-Output ('package:' + $splitPath)
+        }
     }
     return
 }
