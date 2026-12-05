@@ -3,13 +3,20 @@
 
 $ErrorActionPreference = 'Stop'
 
+function Get-ConfigFile {
+    param([string]$Name)
+    $inCfg = Join-Path (Join-Path $script:Root 'config') $Name
+    if (Test-Path -LiteralPath $inCfg) { return $inCfg }
+    return (Join-Path $script:Root $Name)
+}
+
 function Initialize-Paths {
     $script:LogsDir    = $(if ($env:OP16_LOGS_DIR) { $env:OP16_LOGS_DIR } else { Join-Path $script:Root 'logs' })
     $script:DataDir    = $(if ($env:OP16_DATA_DIR) { $env:OP16_DATA_DIR } else { Join-Path $script:Root 'data' })
     $script:ReportsDir = $(if ($env:OP16_REPORTS_DIR) { $env:OP16_REPORTS_DIR } else { Join-Path $script:Root 'reports' })
     $script:ApkDir     = Join-Path $script:Root 'apks'
     $script:ToolsDir   = Join-Path $script:Root 'tools'
-    foreach ($d in @($script:LogsDir, $script:DataDir, $script:ReportsDir, $script:ApkDir)) {
+    foreach ($d in @($script:LogsDir, $script:DataDir, $script:ReportsDir)) {
         if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d | Out-Null }
     }
     $script:SessionLog = Join-Path $script:LogsDir ('session-' + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss') + '.log')
@@ -38,6 +45,10 @@ function Write-Ui {
         default { '  ' }
     }
     $line = $prefix + $Message
+    if ($script:Gui -and $null -ne $script:Gui.LogEntries) {
+        $script:Gui.LogEntries.Add([pscustomobject]@{ Line = $line; Kind = $Kind })
+        while ($script:Gui.LogEntries.Count -gt 600) { $script:Gui.LogEntries.RemoveAt(0) }
+    }
     if ($script:GuiActive -and $script:Gui -and $script:Gui.LogBox) {
         try {
             $box = $script:Gui.LogBox
@@ -54,7 +65,7 @@ function Write-Ui {
                 $box.SelectionLength = 0
                 $box.SelectionColor = $color
                 if ($Kind -eq 'head') {
-                    $box.SelectionFont = New-Object Drawing.Font($box.Font, [Drawing.FontStyle]::Bold)
+                    $box.SelectionFont = (New-UiFont -Size $box.Font.Size -Style Bold -Mono)
                 } else {
                     $box.SelectionFont = $box.Font
                 }
@@ -374,7 +385,7 @@ function Get-AppNames {
     )
     if (-not $script:Names) {
         $script:Names = @{}
-        $namesFile = Join-Path $script:Root 'names.json'
+        $namesFile = Get-ConfigFile 'names.json'
         if ((Get-Lang) -eq 'ru' -and (Test-Path -LiteralPath $namesFile)) {
             try {
                 $json = Get-Content -LiteralPath $namesFile -Raw -Encoding UTF8 | ConvertFrom-Json

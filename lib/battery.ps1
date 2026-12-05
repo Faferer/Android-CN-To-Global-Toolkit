@@ -74,7 +74,7 @@ function Set-AppUnrestricted {
             [void](Set-ToolAppOps -Package $Package -Op 'RUN_ANY_IN_BACKGROUND' -Mode 'allow')
             [void](Set-ToolDeviceIdle -Package $Package)
             Warn ('  запасной вариант применён для ' + $Package + '; проверьте вручную в Настройки -> Батарея.')
-            if ($snap) { Say ('  Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+            if ($snap) { Say ('  Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
             Ok ('Применён запасной вариант: ' + $Package)
             return
         } catch {
@@ -111,7 +111,7 @@ function Set-AppRestricted {
     }
     Invoke-Sh ('am set-standby-bucket ' + $Package + ' restricted') -AllowFail | Out-Null
     Ok ('Фон ограничен: ' + $Package)
-    if ($snap) { Say ('  Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+    if ($snap) { Say ('  Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
 
 function Stop-AppProcess {

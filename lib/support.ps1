@@ -84,7 +84,7 @@ function New-SupportBundle {
     $props = Get-SafeProps
     $profile = Get-DeviceProfile
     $sb = New-Object System.Text.StringBuilder
-    [void]$sb.AppendLine('Android Global & Debloat Toolkit ' + $script:Version + ' (OnePlus16-Toolkit)')
+    [void]$sb.AppendLine('Android CN-to-Global Toolkit ' + $script:Version + ' (Android-CN-To-Global-Toolkit)')
     [void]$sb.AppendLine('Дата: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
     [void]$sb.AppendLine('Устройство (хеш): ' + $script:DeviceHash)
     [void]$sb.AppendLine('Профиль: ' + (Format-DeviceProfile $profile))
@@ -159,17 +159,18 @@ function New-SupportBundle {
     }
 
     $readme = @'
-Это диагностический бандл OnePlus 16 Toolkit.
+Это диагностический бандл Android CN-to-Global Toolkit.
 
 Что внутри:
   device.txt    — модель, прошивка и свойства телефона без личных данных
   packages.txt  — списки пакетов телефона
   scan.json     — как программа увидела каждый пакет
   journal.txt   — журнал действий программы на этом телефоне
+  services.txt  — системные сервисы и роли устройства
   screens\      — разметка экранов уведомлений и батареи (если снимали)
 
 Как использовать:
-  1. Создайте issue на GitHub: https://github.com/Faferer/OnePlus16-Toolkit/issues
+  1. Создайте issue на GitHub: https://github.com/Faferer/Android-CN-To-Global-Toolkit/issues
   2. Опишите, что делали и что пошло не так.
   3. Прикрепите этот архив.
 

@@ -31,13 +31,13 @@ assignees: ''
 Соберите его командой и прикрепите архив к этому issue:
 
 ```
-op16.cmd support
+toolkit.cmd support
 ```
 
 Если проблема связана с экранами уведомлений или батареи, добавьте пакет:
 
 ```
-op16.cmd support -Package com.example.app
+toolkit.cmd support -Package com.example.app
 ```
 
 Архив появится в папке `reports\`. Личные данные (серийный номер, IMEI, аккаунты) в него не попадают.

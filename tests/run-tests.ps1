@@ -7,7 +7,7 @@ try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 
 $Tests = $PSScriptRoot
 $Root = Split-Path $Tests -Parent
-$Op16 = Join-Path $Root 'op16.ps1'
+$Op16 = Join-Path $Root 'toolkit.ps1'
 $Fake = Join-Path $Tests 'fake-adb\adb.cmd'
 $State = Join-Path $Tests 'fake-adb\state.json'
 $Tmp = Join-Path $Tests '.tmp'
@@ -62,7 +62,7 @@ function Test-Case {
     }
 }
 
-Write-Host 'Тесты OnePlus 16 Toolkit' -ForegroundColor Cyan
+Write-Host 'Тесты Android CN-to-Global Toolkit' -ForegroundColor Cyan
 
 Test-Case 'check читает свойства' {
     $out = Run @('check')
@@ -139,7 +139,7 @@ Test-Case 'report создаётся' {
 
 Test-Case 'неизвестная команда даёт справку' {
     $out = Run @('nonexistent')
-    return ($out -match 'op16.cmd gui')
+    return ($out -match 'toolkit\.cmd gui')
 }
 
 Test-Case 'check показывает профиль и поддержку' {
@@ -378,10 +378,10 @@ Test-Case 'check предупреждает о доп. профилях (App Clo
 }
 
 Test-Case 'JSON-конфиги и схема валидны, колонки packages.csv на месте' {
-    foreach ($jf in @('catalog.json', 'ui-lexicon.json', 'names.json', 'docs\profile.schema.json')) {
+    foreach ($jf in @('config\catalog.json', 'config\ui-lexicon.json', 'config\names.json', 'docs\profile.schema.json')) {
         [void](Get-Content -LiteralPath (Join-Path $Root $jf) -Raw -Encoding UTF8 | ConvertFrom-Json)
     }
-    $csv = Import-Csv -LiteralPath (Join-Path $Root 'packages.csv') -Encoding UTF8
+    $csv = Import-Csv -LiteralPath (Join-Path $Root 'config\packages.csv') -Encoding UTF8
     $first = $csv[0]
     return ($csv.Count -gt 100 -and $null -ne $first.PSObject.Properties['breaks'] -and $null -ne $first.PSObject.Properties['alt'])
 }
@@ -394,7 +394,7 @@ Test-Case 'battery -Restrict и -Stop ограничивают фон и ост�
 }
 
 Test-Case 'catalog.json v2 содержит FOSS-приложения (Droid-ify, Obtainium, LocalSend, Canta)' {
-    $cat = Get-Content -LiteralPath (Join-Path $Root 'catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $cat = Get-Content -LiteralPath (Join-Path $Root 'config\catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $ids = @($cat.items | ForEach-Object { [string]$_.id })
     $fossCount = @($cat.items | Where-Object { $_.category -eq 'foss' }).Count
     $hasAll = ('droidify' -in $ids) -and ('fdroid' -in $ids) -and ('obtainium' -in $ids) -and ('localsend' -in $ids) -and ('canta' -in $ids) -and ('shizuku' -in $ids)
@@ -402,7 +402,7 @@ Test-Case 'catalog.json v2 содержит FOSS-приложения (Droid-ify
 }
 
 Test-Case 'romwatch.ps1 поддерживает параметры устройства (-Model/-Device/-List) и UTF-8 BOM' {
-    $rwPath = Join-Path $Root 'romwatch.ps1'
+    $rwPath = Join-Path $Root 'tools\romwatch.ps1'
     $bytes = [IO.File]::ReadAllBytes($rwPath)
     $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
     $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $rwPath -Model 'Xiaomi 13' -Device 'fuxi' -Family 'Xiaomi' -List 2>&1 | Out-String

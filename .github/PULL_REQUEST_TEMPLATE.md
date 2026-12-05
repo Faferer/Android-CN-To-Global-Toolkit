@@ -7,7 +7,7 @@
 - [ ] `powershell -NoProfile -ExecutionPolicy Bypass -File tests\run-tests.ps1` — без провалов
 - [ ] Проверено на реальном телефоне (модель и прошивка): _указать_
 - [ ] Изменения в списках пакетов согласованы с `family` и `region`
-- [ ] Откат проверен: `op16.cmd restore -Point latest`
+- [ ] Откат проверен: `toolkit.cmd restore -Point latest`
 
 ## Связанные issue
 

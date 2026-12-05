@@ -337,15 +337,15 @@ function New-DarkScrollHost {
     $Control.Dock = 'None'
     $clipPanel.Controls.Add($Control)
     $ov = New-Object Op16DarkScrollOverlay($Control, $clipPanel)
+    $ov.DarkMode = $true
     if ($th) {
-        $ov.DarkMode = ($th.Name -eq 'dark')
         $ov.TrackColor = $th.Panel
         $ov.ThumbColor = $th.Border
-        $ov.ThumbHoverColor = $th.Muted
+        $ov.ThumbHoverColor = if ($th.Name -eq 'dark') { $th.Muted } else { $th.TextDim }
     }
     $hostPanel.Controls.Add($clipPanel)
     $hostPanel.Controls.Add($ov)
-    if ($script:Gui -and $script:Gui.ScrollOverlays) {
+    if ($script:Gui -and $null -ne $script:Gui.ScrollOverlays) {
         $script:Gui.ScrollOverlays.Add($ov)
     }
     $hostPanel.Tag = $ov

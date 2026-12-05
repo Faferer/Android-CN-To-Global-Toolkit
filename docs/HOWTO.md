@@ -5,16 +5,16 @@
 
 ## 1. Подготовка
 
-1. Скачайте архив и распакуйте в любую папку, например `C:\OnePlus16-Toolkit`.
+1. Скачайте архив и распакуйте в любую папку, например `C:\Android-CN-To-Global-Toolkit`.
 2. Положите `platform-tools` так, чтобы был путь
-   `C:\OnePlus16-Toolkit\platform-tools\adb.exe`.
+   `C:\Android-CN-To-Global-Toolkit\platform-tools\adb.exe`.
 3. Включите отладку по USB на телефоне — см. `docs\REQUIREMENTS.md`.
 4. Подключите кабель и подтвердите запрос на экране телефона.
 
 Проверка:
 
 ```
-op16.cmd check
+toolkit.cmd check
 ```
 
 Должны увидеть модель, прошивку, регион и уровень поддержки.
@@ -22,14 +22,14 @@ op16.cmd check
 ## 2. Окно или консоль
 
 * `Start.cmd` — окно с вкладками.
-* `op16.cmd <команда>` — консольные команды.
+* `toolkit.cmd <команда>` — консольные команды.
 
 Все действия в консоли можно повторить в окне и наоборот.
 
 ## 3. Анализ
 
 ```
-op16.cmd scan
+toolkit.cmd scan
 ```
 
 Программа читает свойства телефона, списки пакетов, роли по умолчанию, текущую
@@ -41,17 +41,17 @@ op16.cmd scan
 ## 4. План очистки
 
 ```
-op16.cmd plan              только безопасное
-op16.cmd plan -All         включая то, что требует решения
-op16.cmd plan -Tier 1,2    по уровням
-op16.cmd plan -Package com.example.app
+toolkit.cmd plan              только безопасное
+toolkit.cmd plan -All         включая то, что требует решения
+toolkit.cmd plan -Tier 1,2    по уровням
+toolkit.cmd plan -Package com.example.app
 ```
 
 План — это список без изменений на телефоне. Всегда смотрите его перед применением.
 
 Что попадает в план:
 
-* пакеты из `packages.csv` и `packages-xiaomi.csv` для вашей прошивки;
+* пакеты из `config\packages.csv` и `config\packages-xiaomi.csv` для вашей прошивки;
 * приложения предзагрузки ColorOS;
 * пакеты из ваших профилей в `profiles\`.
 
@@ -65,11 +65,11 @@ op16.cmd plan -Package com.example.app
 ## 5. Очистка
 
 ```
-op16.cmd debloat -Apply -Yes
-op16.cmd debloat -All -Apply -Yes
-op16.cmd debloat -Remove -Apply -Yes
-op16.cmd debloat -Package com.example.app -Apply -Yes
-op16.cmd debloat -NoFallback -Apply -Yes
+toolkit.cmd debloat -Apply -Yes
+toolkit.cmd debloat -All -Apply -Yes
+toolkit.cmd debloat -Remove -Apply -Yes
+toolkit.cmd debloat -Package com.example.app -Apply -Yes
+toolkit.cmd debloat -NoFallback -Apply -Yes
 ```
 
 * без `-Apply` программа только показывает план;
@@ -102,10 +102,10 @@ op16.cmd debloat -NoFallback -Apply -Yes
 Перед каждым изменением программа сама делает снимок состояния телефона:
 
 ```
-op16.cmd snapshot            сделать точку вручную
-op16.cmd restore -List       показать точки
-op16.cmd restore -Point latest
-op16.cmd restore -Point 20261204-165849
+toolkit.cmd snapshot            сделать точку вручную
+toolkit.cmd restore -List       показать точки
+toolkit.cmd restore -Point latest
+toolkit.cmd restore -Point 20261204-165849
 ```
 
 Снимок хранит состояние пакетов, настроек, режимов appops и белого списка
@@ -116,9 +116,9 @@ op16.cmd restore -Point 20261204-165849
 ## 7. Возврат
 
 ```
-op16.cmd restore -All        вернуть всё, что убирали
-op16.cmd restore -Factory    вернуть заводские приложения
-op16.cmd restore -Package com.example.app
+toolkit.cmd restore -All        вернуть всё, что убирали
+toolkit.cmd restore -Factory    вернуть заводские приложения
+toolkit.cmd restore -Package com.example.app
 ```
 
 * `restore -All` работает по журналу этого телефона;
@@ -129,9 +129,9 @@ op16.cmd restore -Package com.example.app
 ## 8. Уведомления
 
 ```
-op16.cmd notify -Package org.telegram.messenger,com.whatsapp
-op16.cmd notify -All3rd
-op16.cmd notify -Mute -Package com.example.app
+toolkit.cmd notify -Package org.telegram.messenger,com.whatsapp
+toolkit.cmd notify -All3rd
+toolkit.cmd notify -Mute -Package com.example.app
 ```
 
 Телефон должен быть разблокирован. На Xiaomi дополнительно включите
@@ -144,8 +144,8 @@ op16.cmd notify -Mute -Package com.example.app
 ## 9. Батарея
 
 ```
-op16.cmd battery
-op16.cmd battery -Apply -Package com.example.app
+toolkit.cmd battery
+toolkit.cmd battery -Apply -Package com.example.app
 ```
 
 Показывает расход с последней зарядки и переводит приложение в режим
@@ -156,10 +156,10 @@ op16.cmd battery -Apply -Package com.example.app
 ## 10. Реклама и автозапуск (Xiaomi)
 
 ```
-op16.cmd ads
-op16.cmd ads -Apply
-op16.cmd ads -Apply -Remove
-op16.cmd autostart
+toolkit.cmd ads
+toolkit.cmd ads -Apply
+toolkit.cmd ads -Apply -Remove
+toolkit.cmd autostart
 ```
 
 `ads` сначала печатает, как отключить рекламу в настройках, и только по `-Apply`
@@ -169,10 +169,10 @@ Xiaomi не даёт выдать автозапуск через adb.
 ## 11. Google и приложения
 
 ```
-op16.cmd gms
-op16.cmd install
-op16.cmd wear
-op16.cmd circle
+toolkit.cmd gms
+toolkit.cmd install
+toolkit.cmd wear
+toolkit.cmd circle
 ```
 
 `gms` включает сервисы Google, если они отключены, и подсказывает дальнейшие шаги.
@@ -181,8 +181,8 @@ op16.cmd circle
 ## 12. Root и загрузчик
 
 ```
-op16.cmd root
-op16.cmd unlock
+toolkit.cmd root
+toolkit.cmd unlock
 ```
 
 Это справочные команды: программа ничего не разблокирует и не ставит root.
@@ -190,9 +190,9 @@ op16.cmd unlock
 ## 13. Диагностика и помощь
 
 ```
-op16.cmd support
-op16.cmd support -Package com.example.app
-op16.cmd report
+toolkit.cmd support
+toolkit.cmd support -Package com.example.app
+toolkit.cmd report
 ```
 
 `support` собирает архив в `reports\` — свойства телефона без личных данных,
@@ -223,14 +223,14 @@ powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1
 |---|---|
 | `OP16_GUI_THEME` | `light` или `dark` — тема на запуск |
 | `OP16_GUI_AUTORUN` | `1` — сразу найти телефон и сделать анализ |
-| `OP16_GUI_TAB` | номер вкладки: 0 обзор, 1 очистка, 2 уведомления, 3 батарея, 4 откат, 5 сервис, 6 журнал |
+| `OP16_GUI_TAB` | номер вкладки: 0 обзор, 1 очистка, 2 уведомления, 3 батарея, 4 откат, 5 сервис |
 | `OP16_GUI_TEST` | `1` — закрыть окно автоматически |
 | `OP16_GUI_TEST_MS` | через сколько миллисекунд закрыть (по умолчанию 1500) |
 
 Пример:
 
 ```
-$env:OP16_GUI_AUTORUN='1'; $env:OP16_GUI_THEME='dark'; .\op16.ps1 gui
+$env:OP16_GUI_AUTORUN='1'; $env:OP16_GUI_THEME='dark'; .\toolkit.ps1 gui
 ```
 
 Тема сохраняется кнопкой «Тема» в шапке окна, переменная нужна только чтобы

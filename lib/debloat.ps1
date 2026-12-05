@@ -12,7 +12,7 @@ function Get-CsvRows {
     }
     $map = @{}
     foreach ($file in @('packages.csv', 'packages-xiaomi.csv')) {
-        $path = Join-Path $script:Root $file
+        $path = Get-ConfigFile $file
         if (-not (Test-Path -LiteralPath $path)) { continue }
         foreach ($r in (Import-Csv -LiteralPath $path -Encoding UTF8)) {
             if (-not $r.package) { continue }
@@ -509,8 +509,8 @@ function Invoke-DebloatPlan {
             foreach ($f in $failed) { Warn ('  ' + $f.Package + ' — ' + $f.Error) }
         }
         if (Test-Path -LiteralPath $removedLog) { Say ('Журнал удаления: ' + $removedLog) }
-        if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
-        Say 'Вернуть всё: .\op16.ps1 restore -All'
+        if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
+        Say 'Вернуть всё: .\toolkit.ps1 restore -All'
     } finally {
         $lock.Dispose()
     }

@@ -186,7 +186,7 @@ function Invoke-Scan {
             Warn ('  Доп. профили / клоны: ' + ($script:SecondaryUsers -join ', ') + ' (пакеты могут оставаться там)')
         }
         if ($script:OtaChanged) {
-            Warn ('  Обнаружено обновление прошивки: ' + $script:OtaChanged + '. Проверьте возврат пакетов: .\op16.ps1 post-ota')
+            Warn ('  Обнаружено обновление прошивки: ' + $script:OtaChanged + '. Проверьте возврат пакетов: .\toolkit.ps1 post-ota')
         }
     }
     return $rows

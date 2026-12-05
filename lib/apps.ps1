@@ -12,7 +12,7 @@ function Get-DownloadsDir {
 function Get-AppCatalog {
     $list = New-Object System.Collections.Generic.List[object]
     $seen = @{}
-    $file = Join-Path $script:Root 'catalog.json'
+    $file = Get-ConfigFile 'catalog.json'
     if (Test-Path -LiteralPath $file) {
         try {
             $j = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -175,8 +175,8 @@ function Invoke-AppsCli {
             Say ('  [' + $mark + '] ' + ([string]$it.id).PadRight(18) + ([string]$it.category).PadRight(12) + ([string]$it.title).PadRight(36) + [string]$it.note)
         }
         Say ''
-        Say '  Установить: .\op16.ps1 apps -Install shizuku,canta,gboard'
-        Say '  Обновить полный список Global APK: .\op16.ps1 apps -RefreshPack'
+        Say '  Установить: .\toolkit.ps1 apps -Install shizuku,canta,gboard'
+        Say '  Обновить полный список Global APK: .\toolkit.ps1 apps -RefreshPack'
         return
     }
 
@@ -239,7 +239,7 @@ function Invoke-ReplaceCli {
         if ($DisableCn -and $CnPkg -and (Test-PackageName $CnPkg)) {
             [void](Invoke-PackageToggleBatch -Packages @($CnPkg) -Action 'Disable' -Reason 'replace-apk' -Note 'заменён на глобальный')
         }
-        if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+        if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
         return
     }
 
@@ -254,7 +254,7 @@ function Invoke-ReplaceCli {
             Say ('  ' + ([string]$it.id).PadRight(15) + ([string]$it.title).PadRight(30) + 'Global: ' + $gState.PadRight(12) + 'CN: ' + $cState)
         }
         Say ''
-        Say '  Установить и заменить: .\op16.ps1 replace -Id gboard,chrome,gcalendar -DisableCn -Apply'
+        Say '  Установить и заменить: .\toolkit.ps1 replace -Id gboard,chrome,gcalendar -DisableCn -Apply'
         return
     }
 

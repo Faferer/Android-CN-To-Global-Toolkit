@@ -70,8 +70,8 @@ APK остаётся в системном разделе, данные прил
 результат:
 
 ```
-op16.cmd restore -List
-op16.cmd restore -Point latest
+toolkit.cmd restore -List
+toolkit.cmd restore -Point latest
 ```
 
 Хранятся последние 20 точек на каждое устройство.
@@ -111,9 +111,9 @@ op16.cmd restore -Point latest
 
 ## Если что-то пошло не так
 
-1. `op16.cmd restore -Point latest` — откат к последней точке.
-2. `op16.cmd restore -All` — вернуть всё по журналу.
-3. `op16.cmd restore -Factory` — вернуть заводские приложения.
+1. `toolkit.cmd restore -Point latest` — откат к последней точке.
+2. `toolkit.cmd restore -All` — вернуть всё по журналу.
+3. `toolkit.cmd restore -Factory` — вернуть заводские приложения.
 4. Не помогло — сброс настроек телефона из режима восстановления. Это крайняя
    мера: она стирает данные.
 

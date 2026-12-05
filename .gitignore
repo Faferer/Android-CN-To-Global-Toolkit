@@ -2,6 +2,7 @@ logs/
 data/
 reports/
 dist/
+apks/
 *.zip
 tests/fake-adb/state.json
 tests/.tmp/

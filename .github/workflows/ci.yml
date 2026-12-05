@@ -23,7 +23,7 @@ jobs:
             [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$t, [ref]$e)
             if ($e.Count -gt 0) { throw "$($_.FullName): $($e[0].Message)" }
           }
-          foreach ($jf in @('catalog.json', 'ui-lexicon.json', 'names.json', 'docs/profile.schema.json')) {
+          foreach ($jf in @('config/catalog.json', 'config/ui-lexicon.json', 'config/names.json', 'docs/profile.schema.json')) {
             if (Test-Path -LiteralPath $jf) { [void](Get-Content -LiteralPath $jf -Raw -Encoding UTF8 | ConvertFrom-Json) }
           }
           Get-ChildItem profiles -Filter *.json -ErrorAction SilentlyContinue | ForEach-Object {

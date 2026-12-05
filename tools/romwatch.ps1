@@ -2,11 +2,11 @@
   romwatch.ps1 - поиск кастомных прошивок (LineageOS, crDroid, Evolution X и др.)
   для подключённого устройства или указанной модели.
 
-  .\romwatch.ps1                                 проверить для OnePlus 16 (PYB110)
-  .\romwatch.ps1 -Model "2211133G" -Device fuxi  проверить для конкретной модели
-  .\romwatch.ps1 -Register                       ежедневная проверка в 12:00
-  .\romwatch.ps1 -Unregister                     убрать задачу
-  .\romwatch.ps1 -List                           что уже найдено
+  .\tools\romwatch.ps1                                 проверить для подключённого телефона
+  .\tools\romwatch.ps1 -Model "2211133G" -Device fuxi  проверить для конкретной модели
+  .\tools\romwatch.ps1 -Register                       ежедневная проверка в 12:00
+  .\tools\romwatch.ps1 -Unregister                     убрать задачу
+  .\tools\romwatch.ps1 -List                           что уже найдено
 #>
 
 param(
@@ -23,11 +23,11 @@ $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$Root      = $PSScriptRoot
+$Root      = Split-Path -Parent $PSScriptRoot
 $LogsDir   = Join-Path $Root 'logs'
 $StateFile = Join-Path $LogsDir 'romwatch-state.json'
 $LogFile   = Join-Path $LogsDir 'romwatch.log'
-$TaskName  = 'OnePlus16-Toolkit-ROM-Watch'
+$TaskName  = 'Android-CN-To-Global-Toolkit-ROM-Watch'
 $Aumid     = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
 
 if (-not (Test-Path $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir | Out-Null }

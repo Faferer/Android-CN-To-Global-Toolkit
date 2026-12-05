@@ -82,18 +82,7 @@ function Initialize-ThemedCombo {
     try {
         if ('Op16ComboWindow' -as [type]) {
             $painter = New-Object Op16ComboWindow($Combo)
-            if ($script:Gui.ScrollOverlays) {
-        foreach ($ov in $script:Gui.ScrollOverlays) {
-            try {
-                $ov.DarkMode = $isDark
-                $ov.TrackColor = $Theme.Panel
-                $ov.ThumbColor = $Theme.Border
-                $ov.ThumbHoverColor = $Theme.Muted
-                $ov.Sync()
-            } catch { }
-        }
-    }
-    if ($script:Gui.ComboPainters) { $script:Gui.ComboPainters.Add($painter) }
+            if ($script:Gui -and $null -ne $script:Gui.ComboPainters) { $script:Gui.ComboPainters.Add($painter) }
         }
     } catch { }
 }
@@ -221,6 +210,7 @@ function Apply-Language {
                 if ($typeName -in @('Label', 'Button', 'CheckBox', 'RadioButton', 'TabPage', 'GroupBox', 'Form')) {
                     if (-not $src.ContainsKey($c)) { $src[$c] = [string]$c.Text }
                     $c.Text = (T $src[$c])
+                    if ($typeName -eq 'Button' -and $c.Tag -eq 'wrapbtn') { Resize-WrappedButton -Button $c }
                 }
             }
         } catch { }
@@ -264,6 +254,9 @@ function Select-GuiTab {
         $script:Gui.TabPages[$i].Visible = ($i -eq $Index)
     }
     Update-TabStyles
+    if ($null -ne $script:Gui.ScrollOverlays) {
+        foreach ($ov in $script:Gui.ScrollOverlays) { try { $ov.Sync() } catch { } }
+    }
 }
 
 function Apply-Theme {
@@ -382,18 +375,19 @@ function Apply-Theme {
             }
         } catch { }
     }
-    if ($script:Gui.ScrollOverlays) {
+    if ($null -ne $script:Gui.ScrollOverlays) {
         foreach ($ov in $script:Gui.ScrollOverlays) {
             try {
-                $ov.DarkMode = $isDark
+                $ov.DarkMode = $true
                 $ov.TrackColor = $Theme.Panel
                 $ov.ThumbColor = $Theme.Border
-                $ov.ThumbHoverColor = $Theme.Muted
+                $ov.ThumbHoverColor = if ($isDark) { $Theme.Muted } else { $Theme.TextDim }
+                $ov.Invalidate()
                 $ov.Sync()
             } catch { }
         }
     }
-    if ($script:Gui.ComboPainters) {
+    if ($null -ne $script:Gui.ComboPainters) {
         foreach ($p in $script:Gui.ComboPainters) {
             try {
                 $p.BorderColor = $Theme.Border
@@ -1012,18 +1006,33 @@ function Gui-ServiceGroup {
     return $group
 }
 
+function Resize-WrappedButton {
+    param([System.Windows.Forms.Button]$Button, [int]$MinHeight = 40)
+    if (-not $Button) { return }
+    try {
+        $availW = [Math]::Max(80, ($Button.Width - $Button.Padding.Horizontal - (S 12)))
+        $g = [Drawing.Graphics]::FromHwnd([IntPtr]::Zero)
+        $sz = $g.MeasureString([string]$Button.Text, $Button.Font, $availW)
+        $g.Dispose()
+        $needH = [Math]::Max((S $MinHeight), ([int][Math]::Ceiling($sz.Height) + $Button.Padding.Vertical + (S 22)))
+        if ($Button.Height -ne $needH) { $Button.Height = $needH }
+    } catch { }
+}
+
 function New-ServiceButton {
     param([string]$Text, [scriptblock]$Click, [switch]$Accent, [switch]$Disabled, [string]$Hint = '')
     $b = New-Object System.Windows.Forms.Button
     $b.Text = $Text
     $b.UseMnemonic = $false
-    $b.Width = (S 274)
-    $b.Height = (S 38)
-    $b.Padding = New-Object Windows.Forms.Padding((S 8), (S 2), (S 8), (S 2))
-    $b.Font = (New-UiFont -Size 8.75)
+    $b.UseCompatibleTextRendering = $true
+    $b.Tag = 'wrapbtn'
+    $b.Width = (S 310)
+    $b.Padding = New-Object Windows.Forms.Padding((S 10), (S 5), (S 10), (S 5))
+    $b.Font = (New-UiFont -Size 9)
     $b.TextAlign = 'MiddleLeft'
     $b.FlatStyle = 'Flat'
     $b.Cursor = [Windows.Forms.Cursors]::Hand
+    Resize-WrappedButton -Button $b -MinHeight 40
     if ($Click) { $b.Add_Click($Click) }
     if ($Disabled) {
         $b.Tag = 'off'
@@ -1037,6 +1046,35 @@ function New-ServiceButton {
     return $b
 }
 
+function Gui-RefreshLogColors {
+    if (-not $script:Gui -or -not $script:Gui.LogBox -or -not $script:Gui.LogEntries) { return }
+    $box = $script:Gui.LogBox
+    $th = $script:Gui.Theme
+    if (-not ($box -is [Windows.Forms.RichTextBox]) -or -not $th) { return }
+    $box.SuspendLayout()
+    try {
+        $box.Clear()
+        foreach ($item in $script:Gui.LogEntries) {
+            $color = switch ($item.Kind) {
+                'ok'   { $th.Ok }
+                'warn' { $th.Warn }
+                'bad'  { $th.Bad }
+                'head' { $th.Accent }
+                default { $th.Text }
+            }
+            $s = $box.TextLength
+            $box.AppendText($item.Line + "`r`n")
+            $box.Select($s, $item.Line.Length)
+            $box.SelectionColor = $color
+            $box.SelectionFont = if ($item.Kind -eq 'head') { (New-UiFont -Size $box.Font.Size -Style Bold -Mono) } else { $box.Font }
+        }
+        $box.Select($box.TextLength, 0)
+        $box.ScrollToCaret()
+    } finally {
+        $box.ResumeLayout()
+    }
+}
+
 function Gui-ToggleTheme {
     $next = if ($script:Gui.Theme.Name -eq 'dark') { 'light' } else { 'dark' }
     Set-UiSetting -Name 'theme' -Value $next
@@ -1047,6 +1085,7 @@ function Gui-ToggleTheme {
     Gui-FillNotify
     Gui-FillBattery
     Gui-FillRestore
+    Gui-RefreshLogColors
     Gui-UpdateJournal
 }
 
@@ -1099,6 +1138,7 @@ public class Op16Dpi {
         Themed        = New-Object System.Collections.Generic.List[object]
         ComboPainters = New-Object System.Collections.Generic.List[object]
         ScrollOverlays = New-Object System.Collections.Generic.List[object]
+        LogEntries     = New-Object System.Collections.Generic.List[object]
         TabButtons    = New-Object System.Collections.Generic.List[object]
         TabPages      = New-Object System.Collections.Generic.List[object]
         ActiveTab     = 0
@@ -1108,7 +1148,7 @@ public class Op16Dpi {
     }
 
     $form = New-Object System.Windows.Forms.Form
-    $form.Text = 'Android Global & Debloat Toolkit ' + $script:Version + ' · ColorOS · OxygenOS · HyperOS · Android'
+    $form.Text = 'Android CN-to-Global Toolkit ' + $script:Version + ' · ColorOS · OxygenOS · HyperOS · Android'
     $form.StartPosition = 'CenterScreen'
     $form.Size = New-Object Drawing.Size((S 1380), (S 860))
     $form.MinimumSize = New-Object Drawing.Size((S 1140), (S 720))
@@ -1162,7 +1202,7 @@ public class Op16Dpi {
     $headerLayout.Controls.Add($headerText, 0, 0)
 
     $title = New-Object System.Windows.Forms.Label
-    $title.Text = 'Android Global & Debloat Toolkit'
+    $title.Text = 'Android CN-to-Global Toolkit'
     $title.UseMnemonic = $false
     $title.Font = (New-UiFont -Size 15.5 -Style Bold)
     $title.ForeColor = $theme.HeaderText
@@ -2019,6 +2059,7 @@ public class Op16Dpi {
     $btnClearLog.Margin = New-Object Windows.Forms.Padding(0, (S 5), 0, 0)
     $btnClearLog.FlatStyle = 'Flat'
     $btnClearLog.Add_Click({
+        if ($script:Gui.LogEntries) { $script:Gui.LogEntries.Clear() }
         if ($script:Gui.LogBox) { $script:Gui.LogBox.Clear() }
         if ($script:Gui.LogStatusBadge) {
             Set-GuiText -Control $script:Gui.LogStatusBadge -RuText 'Ожидание'
@@ -2123,7 +2164,7 @@ public class Op16Dpi {
         if ($env:OP16_GUI_TAB) {
             try { $script:Gui.Tabs.SelectedIndex = [int]$env:OP16_GUI_TAB } catch { }
         }
-        if ($script:Gui.ScrollOverlays) {
+        if ($null -ne $script:Gui.ScrollOverlays) {
             foreach ($ov in $script:Gui.ScrollOverlays) { try { $ov.Sync() } catch { } }
         }
         if ($script:GuiTestTimer) { $script:GuiTestTimer.Start() }
@@ -2360,7 +2401,7 @@ function Gui-RootGuideDialog {
     $dlg.StartPosition = 'CenterParent'
     $dlg.FormBorderStyle = 'FixedDialog'
     $dlg.MaximizeBox = $false; $dlg.MinimizeBox = $false
-    $dlg.ClientSize = New-Object Drawing.Size((S 640), (S 540))
+    $dlg.ClientSize = New-Object Drawing.Size((S 680), (S 580))
     $dlg.BackColor = $th.Back; $dlg.ForeColor = $th.Text
     $dlg.Font = (New-UiFont -Size 9)
     try { Set-DarkTitleBar -Form $dlg -Dark ($th.Name -eq 'dark') } catch { }
@@ -2446,15 +2487,17 @@ function Gui-RootGuideDialog {
         $btnG = New-Object System.Windows.Forms.Button
         $btnG.Text = ('↗  ' + (T $g.Label))
         $btnG.UseMnemonic = $false
-        $btnG.Width = (S 588)
-        $btnG.Height = (S 32)
-        $btnG.Padding = New-Object Windows.Forms.Padding((S 8), 0, (S 8), 0)
+        $btnG.UseCompatibleTextRendering = $true
+        $btnG.Width = (S 618)
+        $btnG.Padding = New-Object Windows.Forms.Padding((S 10), (S 5), (S 10), (S 5))
+        $btnG.Font = (New-UiFont -Size 9)
         $btnG.TextAlign = 'MiddleLeft'
         $btnG.FlatStyle = 'Flat'
         $btnG.BackColor = $th.Panel
         $btnG.ForeColor = $th.Text
         $btnG.FlatAppearance.BorderColor = $th.Border
-        $btnG.Margin = New-Object Windows.Forms.Padding(0, 0, 0, (S 5))
+        $btnG.Margin = New-Object Windows.Forms.Padding(0, 0, 0, (S 6))
+        Resize-WrappedButton -Button $btnG -MinHeight 36
         $btnG.Tag = $g.Url
         $btnG.Add_Click({
             param($s, $e)

@@ -242,7 +242,7 @@ function Show-RestorePoints {
         Say ('  ' + $p.Id + '  ' + $p.Time + '  ' + $p.Reason + '  пакетов: ' + $p.Packages)
     }
     Say ''
-    Say 'Откатить: .\op16.ps1 restore -Point <id>   (или -Point latest)'
+    Say 'Откатить: .\toolkit.ps1 restore -Point <id>   (или -Point latest)'
 }
 
 function Get-JournalEntries {

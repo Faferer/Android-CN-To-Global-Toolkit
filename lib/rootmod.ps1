@@ -56,11 +56,11 @@ function Build-GlobalRootPatchZip {
     if ($Carrier) { $parts.Add('VoLTE/VoWiFi props') }
 
     $moduleProp = @(
-        'id=op16_global_patch'
-        'name=OnePlus 16 Toolkit Global Patch'
+        'id=android_cn_global_patch'
+        'name=Android CN-to-Global Toolkit Patch'
         'version=v1.0'
         'versionCode=100'
-        'author=OnePlus16-Toolkit (bind-mount method adapted from ColorOS-Globalizer)'
+        'author=Android-CN-To-Global-Toolkit (bind-mount method adapted from ColorOS-Globalizer)'
         ('description=' + $(if ($parts.Count -gt 0) { $parts -join ', ' } else { 'ColorOS Global Patch' }))
     ) -join "`n"
 
@@ -191,7 +191,7 @@ function Build-GlobalRootPatchZip {
     ) -join "`n"
     $customizeSh = @(
         '#!/system/bin/sh',
-        "ui_print '- Installing OnePlus 16 Toolkit Global Patch...'",
+        "ui_print '- Installing Android CN-to-Global Toolkit Patch...'",
         'chmod 0755 $MODPATH/apply.sh $MODPATH/post-fs-data.sh $MODPATH/service.sh $MODPATH/boot-completed.sh $MODPATH/uninstall.sh',
         'sh "$MODPATH/apply.sh" 2>/dev/null || true',
         "ui_print '- Done! Use Soft Reboot (zygote restart) if on temp-root.'"
@@ -304,10 +304,10 @@ function Invoke-RootPatchCli {
     $zip = Build-GlobalRootPatchZip -Gms:$Gms -WearOS:$WearOS -Discover:$Discover -GlobalDoze:$GlobalDoze -Desktop:$Desktop -Carrier:$Carrier
     Ok ('ZIP-модуль собран: ' + $zip)
     if (-not $Apply) {
-        Say '  Прошить через su (KernelSU/Magisk/APatch): .\op16.ps1 rootpatch -Apply'
-        Say '  Удалить модуль: .\op16.ps1 rootpatch -Remove'
+        Say '  Прошить через su (KernelSU/Magisk/APatch): .\toolkit.ps1 rootpatch -Apply'
+        Say '  Удалить модуль: .\toolkit.ps1 rootpatch -Remove'
         return
     }
     Install-RootModuleZip -ZipPath $zip
-    Say '  Чтобы изменения вступили в силу без потери temp-root: .\op16.ps1 reboot -Soft'
+    Say '  Чтобы изменения вступили в силу без потери temp-root: .\toolkit.ps1 reboot -Soft'
 }

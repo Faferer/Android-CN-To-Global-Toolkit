@@ -15,7 +15,7 @@ function Get-UiLexicon {
     param([string]$Key, [string[]]$Fallback = @())
     if ($null -eq $script:UiLexiconCache) {
         $script:UiLexiconCache = @{}
-        $lexFile = Join-Path $script:Root 'ui-lexicon.json'
+        $lexFile = Get-ConfigFile 'ui-lexicon.json'
         if (Test-Path -LiteralPath $lexFile) {
             try {
                 $j = Get-Content -LiteralPath $lexFile -Raw -Encoding UTF8 | ConvertFrom-Json

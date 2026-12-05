@@ -72,7 +72,7 @@ function Invoke-PlanCli {
         Say (('  ' + (Format-Action $s.Action)).PadRight(20) + $s.Package.PadRight(44) + $s.Name)
     }
     Say ''
-    Say 'Выполнить: .\op16.ps1 debloat -Apply'
+    Say 'Выполнить: .\toolkit.ps1 debloat -Apply'
 }
 
 function Invoke-DebloatCli {
@@ -134,7 +134,7 @@ function Invoke-NotifyCli {
     }
     Say ''
     if ($failed -eq 0) { Ok 'Готово.' } else { Warn ('Не удалось: ' + $failed + '. Смотрите журнал.') }
-    if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+    if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
 
 function Invoke-BatteryCli {
@@ -145,7 +145,7 @@ function Invoke-BatteryCli {
         [switch]$Stop
     )
     if ($Restrict) {
-        if (-not $Packages -or $Packages.Count -eq 0) { throw 'Укажите пакеты: .\op16.ps1 battery -Restrict -Package com.example.app' }
+        if (-not $Packages -or $Packages.Count -eq 0) { throw 'Укажите пакеты: .\toolkit.ps1 battery -Restrict -Package com.example.app' }
         Head ('Ограничение фона: ' + $Packages.Count + ' приложений')
         foreach ($p in ($Packages | Sort-Object -Unique)) {
             if ($Stop) { Stop-AppProcess -Package $p }
@@ -154,7 +154,7 @@ function Invoke-BatteryCli {
         return
     }
     if ($Stop) {
-        if (-not $Packages -or $Packages.Count -eq 0) { throw 'Укажите пакеты: .\op16.ps1 battery -Stop -Package com.example.app' }
+        if (-not $Packages -or $Packages.Count -eq 0) { throw 'Укажите пакеты: .\toolkit.ps1 battery -Stop -Package com.example.app' }
         Head ('Остановка процессов: ' + $Packages.Count + ' приложений')
         foreach ($p in ($Packages | Sort-Object -Unique)) {
             Stop-AppProcess -Package $p
@@ -163,7 +163,7 @@ function Invoke-BatteryCli {
     }
     if (-not $Apply) { Show-BatteryReport; return }
     if (-not $Packages -or $Packages.Count -eq 0) {
-        Warn 'Укажите пакеты: .\op16.ps1 battery -Apply -Package com.example.app'
+        Warn 'Укажите пакеты: .\toolkit.ps1 battery -Apply -Package com.example.app'
         Show-BatteryReport
         return
     }
@@ -194,7 +194,7 @@ function Enable-Gms {
     if ($steps.Count -gt 0) { Invoke-DebloatPlan -Steps $steps -Apply -Yes -Reason 'gms' }
     if (-not $installed.ContainsKey('com.android.vending')) {
         Warn 'Play Store не установлен'
-        Say '  Поставьте APK: .\op16.ps1 install  (файлы в apks\)'
+        Say '  Поставьте APK: .\toolkit.ps1 install  (файлы в apks\)'
     } else {
         Ok 'Play Store установлен'
     }
@@ -277,7 +277,7 @@ function Show-WearInfo {
                 Bad ($p + ' — ' + (Format-AdbError $_.Exception.Message))
             }
         }
-        if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+        if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
     } else {
         Say 'Ограничения батареи не менялись.'
     }
@@ -312,7 +312,7 @@ function Show-CircleInfo {
     if (-not $installed.ContainsKey($ga)) { Bad 'Приложение Google не установлено' }
     elseif ($disabled.ContainsKey($ga)) { Warn 'Приложение Google отключено — включите: pm enable ' + $ga }
     else { Ok 'Приложение Google установлено' }
-    if ($disabled.ContainsKey('com.google.android.gms')) { Bad 'GMS отключён — сначала .\op16.ps1 gms' }
+    if ($disabled.ContainsKey('com.google.android.gms')) { Bad 'GMS отключён — сначала .\toolkit.ps1 gms' }
     else { Ok 'GMS активен' }
 
     Say ''
@@ -352,8 +352,8 @@ function Invoke-Ads {
     Say '   3. В приложениях «Безопасность», «Проводник», «Темы», «Загрузки» выключите рекомендации.'
     if (-not $Apply) {
         Say ''
-        Say '  Отключить рекламные пакеты: .\op16.ps1 ads -Apply'
-        Say '  Удалить их: .\op16.ps1 ads -Apply -Remove'
+        Say '  Отключить рекламные пакеты: .\toolkit.ps1 ads -Apply'
+        Say '  Удалить их: .\toolkit.ps1 ads -Apply -Remove'
         return
     }
     $rows = $script:ScanRows
@@ -421,7 +421,7 @@ function Enable-Search {
     $installed = Get-PackageSet
     foreach ($qs in @('com.heytap.quicksearchbox', 'com.oppo.quicksearchbox')) {
         if ($disabled.ContainsKey($qs)) {
-            Warn ('Пакет глобального поиска отключён (' + $qs + ') — включите: op16.cmd unfreeze ' + $qs)
+            Warn ('Пакет глобального поиска отключён (' + $qs + ') — включите: toolkit.cmd unfreeze ' + $qs)
         }
     }
     if (-not $installed.ContainsKey('com.heytap.quicksearchbox') -and -not $installed.ContainsKey('com.oppo.quicksearchbox')) {
@@ -455,7 +455,7 @@ function Enable-Search {
         Warn ('Автопроверка не удалась: ' + $_.Exception.Message)
         Say '  Разблокируйте экран и проверьте нажатием на точки рабочего стола.'
     }
-    if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+    if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
 
 function Disable-PowerAssistant {
@@ -476,7 +476,7 @@ function Disable-PowerAssistant {
     try { $snap = New-RestorePoint -Reason 'power' } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
     Set-ToolSetting -Namespace 'secure' -Key 'speech_assist_power_wakeup' -Value '0'
     Ok 'Долгое удержание кнопки питания больше не вызывает Breeno.'
-    if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+    if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
 
 function Show-RootInfo {
@@ -551,8 +551,8 @@ function Show-UnlockInfo {
 
 function Invoke-RomWatch {
     param([string[]]$Arguments)
-    $scriptFile = Join-Path $script:Root 'romwatch.ps1'
-    if (-not (Test-Path -LiteralPath $scriptFile)) { throw 'romwatch.ps1 не найден.' }
+    $scriptFile = Join-Path $script:Root 'tools\romwatch.ps1'
+    if (-not (Test-Path -LiteralPath $scriptFile)) { throw 'tools\romwatch.ps1 не найден.' }
     $finalArgs = New-Object System.Collections.Generic.List[string]
     if ($Arguments) { foreach ($a in $Arguments) { $finalArgs.Add([string]$a) } }
     if ($script:DeviceProfile -and (-not $Arguments -or $Arguments.Count -eq 0)) {
@@ -598,7 +598,7 @@ function New-Report {
     $disabled = Get-PackageSet @('-d')
     $file = Join-Path $script:ReportsDir ('report-' + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss') + '.txt')
     $lines = New-Object System.Collections.Generic.List[string]
-    $lines.Add('Android Global & Debloat Toolkit ' + $script:Version + ' (OnePlus16-Toolkit)')
+    $lines.Add('Android CN-to-Global Toolkit ' + $script:Version)
     $lines.Add('Дата: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
     $lines.Add('Устройство: ' + $script:DeviceHash + ' | Brand: ' + $props['ro.product.brand'] + ' | Model: ' + $props['ro.product.model'] + ' (' + $props['ro.product.device'] + ')')
     $lines.Add('Профиль: ' + (Format-DeviceProfile $profile))

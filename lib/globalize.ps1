@@ -90,7 +90,7 @@ function Invoke-ApkCheckTweak {
     )
     $changed = Invoke-PackageToggleBatch -Packages @('com.oplus.appdetail') -Action 'Disable' -Reason 'apkcheck' -Note 'проверка APK ColorOS'
     if (-not $changed) { Say '  com.oplus.appdetail уже отключён или отсутствует.' }
-    if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+    if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
 
 function Invoke-NfcTweak {
@@ -105,7 +105,7 @@ function Invoke-NfcTweak {
     $changed = Invoke-PackageToggleBatch -Packages $targets -Action 'Disable' -Reason 'nfc' -Note 'конфликт NFC-оплаты'
     if (-not $changed) { Say '  FinShell Wallet и UnionPay TSM уже отключены или отсутствуют.' }
     Say '  На телефоне: Настройки -> Подключение и общий доступ -> NFC -> Бесконтактная оплата -> выберите ваш банк.'
-    if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+    if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
 
 function Invoke-LinkWindowsTweak {
@@ -130,7 +130,7 @@ function Invoke-LinkWindowsTweak {
     } else {
         Warn 'Microsoft Link to Windows (com.microsoft.appmanager) не установлен — поставьте из Play Store.'
     }
-    if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+    if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
 
 function Invoke-ColorOsAds {
@@ -144,8 +144,8 @@ function Invoke-ColorOsAds {
     Say '   - Рекламные и телеметрические сервисы: opos.ads, statistics.rom, metis, logkit, crashbox, commercial, instant.platform.'
     if (-not $Apply) {
         Say ''
-        Say '  Применить: .\op16.ps1 ads -Apply'
-        Say '  Удалить для профиля (где разрешено): .\op16.ps1 ads -Apply -Remove'
+        Say '  Применить: .\toolkit.ps1 ads -Apply'
+        Say '  Удалить для профиля (где разрешено): .\toolkit.ps1 ads -Apply -Remove'
         return
     }
     $snap = $null
@@ -157,7 +157,7 @@ function Invoke-ColorOsAds {
     $act = if ($Remove) { 'Remove' } else { 'Disable' }
     $changed = Invoke-PackageToggleBatch -Packages $script:ColorOsAdPackages -Action $act -Reason 'ads-coloros' -Note 'реклама и телеметрия ColorOS'
     if (-not $changed) { Ok 'Рекламные и телеметрические пакеты ColorOS уже отключены или отсутствуют.' }
-    if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+    if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
 
 function Invoke-GoogleRoles {
@@ -220,13 +220,13 @@ function Invoke-DeepTestingPrep {
     }
     if (-not $Apply) {
         Say ''
-        Say ('  Можно восстановить (' + $needRestore.Count + '): .\op16.ps1 deeptesting -Apply')
+        Say ('  Можно восстановить (' + $needRestore.Count + '): .\toolkit.ps1 deeptesting -Apply')
         return
     }
     $snap = $null
     try { $snap = New-RestorePoint -Reason 'deeptesting' -Packages @($needRestore) } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
     [void](Invoke-PackageToggleBatch -Packages @($needRestore) -Action 'Restore' -Reason 'deeptesting' -Note 'подготовка Deep Testing')
-    if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+    if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
 
 function Invoke-GlobalizePreset {
@@ -254,7 +254,7 @@ function Invoke-GlobalizePreset {
             else { Say ('  ' + $c.Name + ': сейчас ' + $cur + ', нужно ' + $c.Want) }
         }
         Say ''
-        Say '  Применить всё разом: .\op16.ps1 globalize -Apply'
+        Say '  Применить всё разом: .\toolkit.ps1 globalize -Apply'
         return
     }
     $snap = $null
@@ -267,7 +267,7 @@ function Invoke-GlobalizePreset {
     try { Disable-PowerAssistant } catch { Warn ('Кнопка питания: ' + $_.Exception.Message) }
     Say ''
     Ok 'Базовая глобализация ColorOS (без root) выполнена.'
-    if ($snap) { Say ('Общая точка отката: .\op16.ps1 restore -Point ' + $snap.Id) }
+    if ($snap) { Say ('Общая точка отката: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
 
 function Invoke-LocaleCli {
@@ -300,11 +300,11 @@ function Invoke-LocaleCli {
             Say ('  ' + $p.PadRight(36) + $(if ($loc) { $loc } else { 'системный' }))
         }
         Say ''
-        Say '  Задать язык приложению: .\op16.ps1 locale -Package com.example.app -Lang ru-RU -Apply'
+        Say '  Задать язык приложению: .\toolkit.ps1 locale -Package com.example.app -Lang ru-RU -Apply'
         return
     }
     if (-not $Packages -or $Packages.Count -eq 0) {
-        throw 'Укажите пакеты: .\op16.ps1 locale -Package com.example.app -Lang ru-RU -Apply'
+        throw 'Укажите пакеты: .\toolkit.ps1 locale -Package com.example.app -Lang ru-RU -Apply'
     }
     $targetLang = ([string]$Lang).Trim()
     if ($targetLang -notmatch '^[a-z]{2,3}(-[A-Za-z0-9]{2,4})*$') {
@@ -347,8 +347,8 @@ function Invoke-NetCli {
     if (-not $Apply) {
         Say ''
         Say '  Примеры:'
-        Say '   .\op16.ps1 net -Dns dns.adguard-dns.com -NoScan -Apply'
-        Say '   .\op16.ps1 net -DnsOff -Apply'
+        Say '   .\toolkit.ps1 net -Dns dns.adguard-dns.com -NoScan -Apply'
+        Say '   .\toolkit.ps1 net -DnsOff -Apply'
         return
     }
     $items = New-Object System.Collections.Generic.List[object]
@@ -374,7 +374,7 @@ function Invoke-NetCli {
     $snap = $null
     try { $snap = New-RestorePoint -Reason 'net' } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
     Set-SettingsSafe $items.ToArray()
-    if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+    if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
 
 function Invoke-PairCli {
@@ -388,9 +388,9 @@ function Invoke-PairCli {
     if (-not $Address -and -not $Connect) {
         Say '  На телефоне: Для разработчиков -> Отладка по Wi-Fi.'
         Say '  1. Первое сопряжение (если ещё не привязан ПК):'
-        Say '     .\op16.ps1 pair -Address 192.168.1.50:37123 -Code 123456 -Connect 192.168.1.50:41234'
+        Say '     .\toolkit.ps1 pair -Address 192.168.1.50:37123 -Code 123456 -Connect 192.168.1.50:41234'
         Say '  2. Повторное подключение:'
-        Say '     .\op16.ps1 pair -Connect 192.168.1.50:41234'
+        Say '     .\toolkit.ps1 pair -Connect 192.168.1.50:41234'
         return
     }
     $addrRx = '^([0-9]{1,3}\.){3}[0-9]{1,3}:[0-9]{1,5}$'
@@ -482,7 +482,7 @@ function Invoke-PermsCli {
     }
     if (-not ($Revoke -and $Apply)) {
         Say ''
-        Say '  Отозвать у пакета: .\op16.ps1 perms -Package com.example.app -Revoke -Apply'
+        Say '  Отозвать у пакета: .\toolkit.ps1 perms -Package com.example.app -Revoke -Apply'
         return
     }
     if (-not $Packages -or $Packages.Count -eq 0) {
@@ -512,7 +512,7 @@ function Invoke-PermsCli {
         Write-Journal 'perm' $p 'Revoke' 'ok' '' $perm 'granted' 'revoked'
         Ok ($p + ' -/-> ' + $perm)
     }
-    if ($snap) { Say ('Откатить: .\op16.ps1 restore -Point ' + $snap.Id) }
+    if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
 
 function Invoke-PostOtaCli {
@@ -551,7 +551,7 @@ function Invoke-PostOtaCli {
     }
     if (-not $Apply) {
         Say ''
-        Say '  Повторно применить план: .\op16.ps1 post-ota -Apply'
+        Say '  Повторно применить план: .\toolkit.ps1 post-ota -Apply'
         return
     }
     Invoke-DebloatPlan -Steps $steps.ToArray() -Apply -Yes -Fallback:$true -Reason 'post-ota'

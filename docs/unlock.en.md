@@ -43,7 +43,7 @@ you start: the waiting time you spend cannot be recovered.
 ## If you do not need unlocking
 
 Unlocking is **not required** for installing Google, removing Chinese apps,
-fixing notifications or battery behaviour. OnePlus 16 Toolkit does all of that
+fixing notifications or battery behaviour. Android CN-to-Global Toolkit does all of that
 over ADB. Root is not needed either.
 
 ## Links

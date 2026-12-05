@@ -1,17 +1,17 @@
 ﻿# pack.ps1 - сборка архива для публикации.
-# .\pack.ps1            собрать dist\OnePlus16-Toolkit-<версия>.zip
-# .\pack.ps1 -NoZip     только папка dist\OnePlus16-Toolkit-<версия>
+# .\tools\pack.ps1            собрать dist\Android-CN-To-Global-Toolkit-<версия>.zip
+# .\tools\pack.ps1 -NoZip     только папка dist\Android-CN-To-Global-Toolkit-<версия>
 
 param([switch]$NoZip)
 
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 
-$Root = $PSScriptRoot
+$Root = Split-Path -Parent $PSScriptRoot
 $Version = (Get-Content -LiteralPath (Join-Path $Root 'VERSION') -Raw).Trim()
 if (-not $Version) { throw 'VERSION пуст.' }
 
-$Name = 'OnePlus16-Toolkit-' + $Version
+$Name = 'Android-CN-To-Global-Toolkit-' + $Version
 $Dist = Join-Path $Root 'dist'
 $Stage = Join-Path $Dist $Name
 $Zip = Join-Path $Dist ($Name + '.zip')
@@ -27,11 +27,10 @@ if (Test-Path -LiteralPath $Zip)   { Remove-Item -LiteralPath $Zip -Force }
 New-Item -ItemType Directory -Path $Stage -Force | Out-Null
 
 $items = @(
-    'AndroidToolkit.exe', 'Start.cmd', 'op16.cmd', 'op16.ps1', 'romwatch.ps1', 'pack.ps1',
-    'packages.csv', 'packages-xiaomi.csv', 'names.json', 'catalog.json', 'ui-lexicon.json',
-    'README.md', 'README.en.md', 'LICENSE', 'VERSION', 'llms.txt'
+    'AndroidToolkit.exe', 'Start.cmd', 'toolkit.cmd', 'toolkit.ps1',
+    'README.md', 'README.en.md', 'CONTRIBUTING.md', 'LICENSE', 'VERSION', 'llms.txt'
 )
-$dirs = @('lib', 'docs', 'tools', 'apks', 'profiles', 'fonts', 'assets')
+$dirs = @('assets', 'config', 'docs', 'fonts', 'lib', 'profiles', 'tools')
 
 foreach ($f in $items) {
     $src = Join-Path $Root $f
@@ -55,8 +54,13 @@ foreach ($d in $dirs) {
     Ok ($d + '\')
 }
 
+# В релизном архиве создаём пустую папку apks\ с инструкцией.
+$apksStage = Join-Path $Stage 'apks'
+New-Item -ItemType Directory -Path $apksStage -Force | Out-Null
+[IO.File]::WriteAllText((Join-Path $apksStage 'README.txt'), "APKS`r`n`r`nПоложите сюда *.apk (или папки со split-APK) для установки через GUI (Сервис -> Установить APK) или toolkit.cmd install.`r`n", (New-Object Text.UTF8Encoding($true)))
+
 # Все модули, которые подключает точка входа, должны быть в сборке.
-$entry = Get-Content -LiteralPath (Join-Path $Stage 'op16.ps1') -Raw -Encoding UTF8
+$entry = Get-Content -LiteralPath (Join-Path $Stage 'toolkit.ps1') -Raw -Encoding UTF8
 foreach ($m in [regex]::Matches($entry, "lib\\([A-Za-z0-9_\-]+\.ps1)")) {
     $p = Join-Path $Stage ('lib\' + $m.Groups[1].Value)
     if (-not (Test-Path -LiteralPath $p)) { throw ('В сборке нет модуля ' + $m.Groups[1].Value) }

@@ -10,11 +10,11 @@ internal static class ToolkitLauncher {
     [STAThread]
     private static int Main(string[] args) {
         string root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
-        string script = Path.Combine(root, "op16.ps1");
+        string script = Path.Combine(root, "toolkit.ps1");
         if (!File.Exists(script)) {
             MessageBox.Show(
-                "Не найден файл op16.ps1 рядом с лаунчером:\n" + script,
-                "Android Global & Debloat Toolkit",
+                "Не найден файл toolkit.ps1 рядом с лаунчером:\n" + script,
+                "Android CN-to-Global Toolkit",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error
             );
@@ -65,7 +65,7 @@ internal static class ToolkitLauncher {
         } catch (Exception ex) {
             MessageBox.Show(
                 "Не удалось запустить PowerShell:\n" + ex.Message,
-                "Android Global & Debloat Toolkit",
+                "Android CN-to-Global Toolkit",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error
             );
