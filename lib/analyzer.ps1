@@ -438,7 +438,7 @@ function Invoke-DisplayTweaks {
             Ok 'Возвращена адаптивная герцовка (Авто)'
         }
         'feed_off' {
-            $targets = @('com.coloros.assistantscreen', 'com.heytap.pictorial', 'com.mi.globalminusscreen', 'com.miui.android.fashiongallery')
+            $targets = @('com.coloros.assistantscreen', 'com.heytap.pictorial', 'com.mi.globalminusscreen', 'com.miui.android.fashiongallery', 'com.samsung.android.app.spage')
             $snap = $null
             try { $snap = New-RestorePoint -Reason 'feed-off' -Packages $targets } catch { }
             $changed = Invoke-PackageToggleBatch -Packages $targets -Action 'Disable' -Reason 'feed-off' -Note 'отключение китайского бокового экрана'
@@ -768,4 +768,93 @@ function Invoke-ShizukuManage {
         Ok 'Shizuku открыт на телефоне.'
     }
     return $st
+}
+
+function Get-AppUsageStats {
+    param(
+        [int]$MinDaysUnused = 0,
+        [switch]$IncludeSystem
+    )
+    Ensure-Device
+    $prof = Get-DeviceProfile
+    $third = Get-PackageSet @('-3')
+    $installed = Get-PackageSet
+    $launchable = Get-Launchable
+    $hard = Get-FamilyHardBlock -Profile $prof
+
+    $targetPkgs = New-Object System.Collections.Generic.List[string]
+    foreach ($p in $installed.Keys) {
+        if ($third.ContainsKey($p)) { [void]$targetPkgs.Add($p) }
+        elseif ($IncludeSystem -and $launchable.ContainsKey($p) -and -not $hard.ContainsKey($p)) { [void]$targetPkgs.Add($p) }
+    }
+    $names = @{}
+    if ($targetPkgs.Count -gt 0 -and (Get-Command -Name 'Get-AppNames' -ErrorAction SilentlyContinue)) {
+        try { $names = Get-AppNames -Packages ($targetPkgs.ToArray()) } catch { }
+    }
+
+    $raw = Invoke-Sh 'dumpsys usagestats' -AllowFail
+    $bestDate = @{}
+    $bestTimeStr = @{}
+    $bestTotal = @{}
+    $bestCount = @{}
+
+    $rx = 'package=(\S+)\s+totalTimeUsed="([^"]+)"\s+lastTimeUsed="([^"]+)"(?:.*?appLaunchCount=(\d+))?'
+    foreach ($line in @($raw -split "`r?`n")) {
+        if ($line -notmatch 'lastTimeUsed="') { continue }
+        $m = [regex]::Match($line, $rx)
+        if (-not $m.Success) { continue }
+        $pkg = $m.Groups[1].Value
+        $tot = $m.Groups[2].Value
+        $dtStr = $m.Groups[3].Value
+        $cnt = if ($m.Groups[4].Success) { [int]$m.Groups[4].Value } else { 0 }
+
+        $dt = [datetime]::MinValue
+        if ($dtStr -and $dtStr -notmatch '^1970-') {
+            [void][datetime]::TryParseExact($dtStr, 'yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::None, [ref]$dt)
+        }
+        if (-not $bestDate.ContainsKey($pkg) -or $dt -gt $bestDate[$pkg]) {
+            $bestDate[$pkg] = $dt
+            $bestTimeStr[$pkg] = $dtStr
+            $bestTotal[$pkg] = $tot
+        }
+        if (-not $bestCount.ContainsKey($pkg) -or $cnt -gt $bestCount[$pkg]) {
+            $bestCount[$pkg] = $cnt
+        }
+    }
+
+    $now = Get-Date
+    $rows = New-Object System.Collections.Generic.List[object]
+    foreach ($p in $installed.Keys) {
+        $isThird = $third.ContainsKey($p)
+        if (-not $isThird) {
+            if (-not $IncludeSystem) { continue }
+            if (-not $launchable.ContainsKey($p)) { continue }
+            if ($hard.ContainsKey($p)) { continue }
+        }
+        $dt = if ($bestDate.ContainsKey($p)) { $bestDate[$p] } else { [datetime]::MinValue }
+        $isNever = ($dt.Year -lt 2000)
+        $days = if ($isNever) { 9999 } else { [int][Math]::Max(0, [Math]::Floor(($now - $dt).TotalDays)) }
+        if ($MinDaysUnused -gt 0 -and $days -lt $MinDaysUnused) { continue }
+
+        $lastTxt = if ($isNever) {
+            T 'Никогда не открывалось'
+        } elseif ($days -eq 0) {
+            (T 'Сегодня (') + $dt.ToString('HH:mm') + ')'
+        } else {
+            ([string]$days + ' ' + (T 'дн. назад (') + $dt.ToString('yyyy-MM-dd') + ')')
+        }
+        $title = if ($names.ContainsKey($p) -and $names[$p]) { [string]$names[$p] } else { $p }
+        $rows.Add([pscustomobject]@{
+            Package      = $p
+            Title        = $title
+            UserApp      = $isThird
+            DaysUnused   = $days
+            LastUsedText = $lastTxt
+            TotalTime    = $(if ($bestTotal.ContainsKey($p)) { $bestTotal[$p] } else { '00:00' })
+            LaunchCount  = $(if ($bestCount.ContainsKey($p)) { $bestCount[$p] } else { 0 })
+            ActionHint   = $(if ($isThird) { 'Remove' } else { 'Disable' })
+        })
+    }
+
+    return @($rows | Sort-Object @{ Expression = 'DaysUnused'; Descending = $true }, @{ Expression = 'LaunchCount'; Descending = $false }, @{ Expression = 'Title'; Descending = $false })
 }

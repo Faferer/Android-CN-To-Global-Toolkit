@@ -398,7 +398,7 @@ Test-Case 'catalog.json v6 содержит GCam, LSPosed-модули, VPN, Mor
     $ids = @($cat.items | ForEach-Object { [string]$_.id })
     $grpIds = @($cat.groups | ForEach-Object { [string]$_.id })
     $fossCount = @($cat.items | Where-Object { $_.category -eq 'foss' }).Count
-    $hasAll = ('droidify' -in $ids) -and ('fdroid' -in $ids) -and ('obtainium' -in $ids) -and ('localsend' -in $ids) -and ('canta' -in $ids) -and ('shizuku' -in $ids) -and ('cromite' -in $ids) -and ('bitwarden' -in $ids) -and ('termux' -in $ids) -and ('sai' -in $ids) -and ('morphe' -in $ids) -and ('morphe_patches' -in $ids) -and ('revanced_gmscore' -in $ids) -and ('v2rayng' -in $ids) -and ('husi' -in $ids) -and ('happ' -in $ids) -and ('mihon' -in $ids) -and ('tiktok_you' -in $ids) -and ('gcam_hub' -in $ids) -and ('apkmirror_web' -in $ids) -and ('coloros_notify_icon' -in $ids) -and ('miui_notify_icon' -in $ids) -and ('c17_statusbar' -in $ids) -and ('hyperisland' -in $ids) -and ('sumi_notify' -in $ids) -and ('rustore' -notin $ids) -and ('tiktok_fix' -notin $ids)
+    $hasAll = ('droidify' -in $ids) -and ('fdroid' -in $ids) -and ('obtainium' -in $ids) -and ('localsend' -in $ids) -and ('canta' -in $ids) -and ('shizuku' -in $ids) -and ('cromite' -in $ids) -and ('bitwarden' -in $ids) -and ('termux' -in $ids) -and ('sai' -in $ids) -and ('morphe' -in $ids) -and ('morphe_patches' -in $ids) -and ('morphe_desktop' -in $ids) -and ('revanced_gmscore' -in $ids) -and ('v2rayng' -in $ids) -and ('husi' -in $ids) -and ('happ' -in $ids) -and ('mihon' -in $ids) -and ('tiktok_you' -in $ids) -and ('gcam_hub' -in $ids) -and ('apkmirror_web' -in $ids) -and ('coloros_notify_icon' -in $ids) -and ('miui_notify_icon' -in $ids) -and ('c17_statusbar' -in $ids) -and ('hyperisland' -in $ids) -and ('sumi_notify' -in $ids) -and ('rustore' -notin $ids) -and ('tiktok_fix' -notin $ids)
     $hasTags = (@($cat.items | Where-Object { -not $_.tags -or @($_.tags).Count -eq 0 -or -not $_.group }).Count -eq 0)
     $noAvatars = (@($cat.items | Where-Object { [string]$_.icon_url -match '^https://github\.com/[^/]+\.png' }).Count -eq 0)
     return ($cat.version -ge 6 -and ('vpn' -in $grpIds) -and @($cat.groups).Count -ge 8 -and $fossCount -ge 40 -and $hasAll -and $hasTags -and $noAvatars)
@@ -704,6 +704,32 @@ Test-Case 'v2.2.0: фикс Performing Streamed Install (stderr + pm fallback), 
         Write-Host ("DBG22 fbOk=$fbOk errOk=$errOk apkmOk=$apkmOk shzOk=$shzOk`nFB=$fbOut`nERR=$errOut`nAPKM=$apkmOut`nSHZ=$shzOut`nSHZEN=$shzEn")
     }
     return ($fbOk -and $errOk -and $apkmOk -and $shzOk)
+}
+
+Test-Case 'v2.3.0: Samsung One UI 9.0, статистика Last-Used (unused) и Morphe Desktop + EN' {
+    Reset-Fake
+
+    # 1. Samsung SM-A546E (One UI 9.0, регион XME, Совместимо)
+    $samChk = With-Device 'samsung' { Run @('check') }
+    $samOk = ($samChk -match 'One UI 9\.0') -and ($samChk -match '\bXME\b') -and ($samChk -match 'Совместимо')
+
+    # 2. EN перевод unused до заполнения RU-кэша labels + проверка отсутствия кириллицы
+    $unEn = With-Lang 'en' { Run @('unused') }
+    $unEnOk = ($unEn -match 'Never launched') -and ($unEn -match 'days ago \(') -and ($unEn -notmatch '\p{IsCyrillic}')
+
+    # 3. Неиспользуемые приложения (unused) RU: никогда не открывавшиеся первыми, затем давно неиспользуемые
+    $unRu = Run @('unused')
+    $idxNever = $unRu.IndexOf('com.example.game')
+    $idxOld   = $unRu.IndexOf('ru.rostel')
+    $unRuOk = ($idxNever -ge 0) -and ($idxOld -gt $idxNever) -and ($unRu -match 'Никогда не открывалось') -and ($unRu -match 'дн\. назад')
+
+    $appsOut = Run @('apps')
+    $mdOk = ($appsOut -match 'Morphe Desktop')
+
+    if (-not ($samOk -and $unRuOk -and $unEnOk -and $mdOk)) {
+        Write-Host ("DBG23 samOk=$samOk unRuOk=$unRuOk unEnOk=$unEnOk mdOk=$mdOk`nSAM=$samChk`nUNRU=$unRu`nUNEN=$unEn")
+    }
+    return ($samOk -and $unRuOk -and $unEnOk -and $mdOk)
 }
 
 Write-Host ''

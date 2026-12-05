@@ -40,7 +40,12 @@ function Get-SmartAdProfile {
         $uiRecipes.Add([pscustomobject]@{ Title = 'Honor Browser'; Cmd = 'am start -f 0x10008000 -p com.hihonor.baidu.browser' })
     } else {
         $flagList.Add(@{ Ns = 'global'; Key = 'limit_ad_tracking'; Val = '1' })
-        foreach ($s in @('com.sec.android.app.samsungapps', 'com.sec.android.app.sbrowser', 'com.android.vending')) { [void]$storePkgs.Add($s) }
+        if ($Profile.Family -eq 'Samsung' -or $Profile.RomFamily -eq 'oneui') {
+            foreach ($p in @('com.aura.oobe.samsung.gl', 'com.aura.oobe.samsung', 'com.ironsource.appcloud.oobe', 'com.samsung.android.knox.analytics.uploader', 'com.samsung.android.mapsagent')) { [void]$pureAdPkgs.Add($p) }
+            foreach ($s in @('com.sec.android.app.samsungapps', 'com.sec.android.app.sbrowser', 'com.samsung.android.themestore', 'com.samsung.android.app.spage', 'com.samsung.android.game.gamehome')) { [void]$storePkgs.Add($s) }
+        } else {
+            foreach ($s in @('com.sec.android.app.samsungapps', 'com.sec.android.app.sbrowser', 'com.android.vending')) { [void]$storePkgs.Add($s) }
+        }
     }
 
     return [pscustomobject]@{

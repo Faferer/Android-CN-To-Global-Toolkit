@@ -2012,7 +2012,8 @@ public class Op16Dpi {
         }),
         (New-ServiceButton 'Отключить рекламные пакеты (ads -Apply)' { Gui-Run 'Реклама' { Invoke-Ads -Apply; Gui-FillRestore } } -Hint 'Жёстко отключает системные рекламные пакеты ColorOS и HyperOS / MIUI с созданием точки восстановления.'),
         (New-ServiceButton 'Твики экрана, анимаций и сети (0.5x / 120 Гц)' { Gui-DisplayTweaksDialog } -Hint '0.5x анимации, принудительные 120 Гц, удаление Breeno Feed / Minus Screen, *#*#4636#*#* и Wi-Fi ADB 5555 в 1 клик.'),
-        (New-ServiceButton 'Включить GMS и проверить Play Маркет' { Gui-Run 'GMS' { Enable-Gms } })
+        (New-ServiceButton 'Включить GMS и проверить Play Маркет' { Gui-Run 'GMS' { Enable-Gms } }),
+        (New-ServiceButton 'Morphe Desktop (патчер APK на ПК, Java 21+)' { Gui-Run 'Morphe Desktop' { Invoke-AppsCli -Ids @('morphe_desktop') } } -Hint 'Скачивает официальный morphe-desktop-all.jar с GitHub (для патчинга RuStore/YouTube на ПК с Java 21+) и запускает или открывает папку.')
     )
     $colLeft.Controls.Add($gGlobalize)
 
@@ -2062,6 +2063,7 @@ public class Op16Dpi {
     $gApk = Gui-ServiceGroup -Title 'Программы, Shizuku и бэкапы' -Buttons @(
         (New-ServiceButton 'Каталог приложений (FOSS / Izzy / GCam / Global)' { Gui-CatalogDialog } -Accent),
         (New-ServiceButton 'Shizuku: скачать и запустить через ADB' { Gui-ShizukuDialog } -Accent -Hint 'Скачивает актуальный Shizuku с GitHub, ставит по USB и запускает сервер по ADB без root.'),
+        (New-ServiceButton 'Неиспользуемые приложения (Last Used)' { Gui-UnusedAppsDialog } -Hint 'Показывает, когда каждое приложение запускалось последний раз (dumpsys usagestats) — удобно удалять забытый хлам.'),
         (New-ServiceButton 'Перенос с телефона на телефон (APK / данные)' { Gui-TransferDialog }),
         (New-ServiceButton 'Мастер первого запуска (из коробки)' { Gui-SetupWizardDialog }),
         (New-ServiceButton 'Анализатор APK (права, подпись -> установить)' { Gui-ApkAnalyzerDialog } -Hint 'Разбирает .apk/.apks/.apkm/.xapk ДО установки: опасные права, SHA-256 подписи, SDK и сверка с телефоном.'),

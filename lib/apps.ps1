@@ -788,6 +788,20 @@ function Invoke-AppsCli {
                 } else {
                     Ok ('Модуль скачан: ' + $file + ' (прошейте через Magisk / KernelSU или добавьте -FlashModule)')
                 }
+            } elseif ($item.is_desktop -or $file -match '\.jar$') {
+                Ok ('ПК-инструмент скачан: ' + $file)
+                $javaCmd = Get-Command javaw.exe -ErrorAction SilentlyContinue
+                if (-not $javaCmd) { $javaCmd = Get-Command java.exe -ErrorAction SilentlyContinue }
+                if ($javaCmd) {
+                    try {
+                        Start-Process -FilePath $javaCmd.Source -ArgumentList @('-jar', $file) | Out-Null
+                        Ok 'Запущен через Java!'
+                    } catch {
+                        Say ('  Запуск вручную: java -jar "' + $file + '"')
+                    }
+                } else {
+                    Warn 'Java 21+ (JRE) не найдена — откройте папку data\downloads и установите Eclipse Temurin / Java 21 для запуска .jar.'
+                }
             } else {
                 [void](Install-LocalApkFile -ApkPath $file)
                 Ok ($itemTitle + ' установлен')

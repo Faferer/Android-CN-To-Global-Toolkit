@@ -85,6 +85,7 @@ function Get-DeviceProfile {
     $oplusRom = [string]$Props['ro.build.version.oplusrom']
     if (-not $oplusRom) { $oplusRom = [string]$Props['ro.build.version.opporom'] }
     if (-not $oplusRom) { $oplusRom = [string]$Props['ro.build.version.realmeui'] }
+    $oneUiRaw = [string]$Props['ro.build.version.oneui']
 
     $miOsName = [string]$Props['ro.mi.os.version.name']
     $miOsCode = [string]$Props['ro.mi.os.version.code']
@@ -131,17 +132,25 @@ function Get-DeviceProfile {
         $romFamily = 'miui'
         $romName = 'MIUI'
         $romVersion = $miuiName
+    } elseif ($oneUiRaw -match '^\d+$' -and [int]$oneUiRaw -gt 0) {
+        $romFamily = 'oneui'
+        $romName = 'One UI'
+        $vNum = [int]$oneUiRaw
+        $romVersion = ([string][int][Math]::Floor($vNum / 10000)) + '.' + ([string][int][Math]::Floor(($vNum % 10000) / 100))
     }
 
     $customHint = ($build + ' ' + $fingerprint + ' ' + $incremental) -match
                   '(?i)lineage|crdroid|pixelos|evolution|aosp|arrow|rising|havoc|paranoid|derp'
     if ($customHint) { $romFamily = 'custom' }
 
-    # Регион прошивки: у Xiaomi есть явное свойство, у ColorOS — признак CN в номере сборки.
+    # Регион прошивки: у Xiaomi, ColorOS/OxygenOS и Samsung CSC определяем автоматически.
     $region = ''
     if ($miRegion) { $region = $miRegion.ToLowerInvariant() }
     elseif ($build -match '\(CN\d+\)' -or $fingerprint -match '(?i)/CN') { $region = 'cn' }
     elseif ($incremental -match '(?i)CN[A-Z]{2}$') { $region = 'cn' }
+    elseif ($Props['ro.csc.sales_code']) { $region = ([string]$Props['ro.csc.sales_code']).Trim().ToLowerInvariant() }
+    elseif ($Props['ro.vendor.oplus.regionmark']) { $region = ([string]$Props['ro.vendor.oplus.regionmark']).Trim().ToLowerInvariant() }
+    elseif ($Props['ro.oplus.pipeline_key']) { $region = ([string]$Props['ro.oplus.pipeline_key']).Trim().ToLowerInvariant() }
     $isCn = ($region -eq 'cn')
 
     if ($customHint) {
@@ -160,6 +169,10 @@ function Get-DeviceProfile {
         $level = 'compatible'
         $levelLabel = 'Совместимо'
         $detail = 'Списки HyperOS/MIUI применимы. Экраны и автозапуск могут отличаться — проверяйте результат. Функции ColorOS недоступны.'
+    } elseif ($romFamily -eq 'oneui') {
+        $level = 'compatible'
+        $levelLabel = 'Совместимо'
+        $detail = 'One UI распознана: работают умная рекламорезка (AppCloud/Knox), уведомления, неиспользуемые приложения, перенос и APK.'
     } else {
         $level = 'unknown'
         $levelLabel = 'Не проверено'
@@ -239,6 +252,10 @@ function Get-FeatureSupport {
             $f.Ads = $true
             $f.Autostart = $true
         }
+        'oneui' {
+            $f.Notifications = $true
+            $f.Ads = $true
+        }
     }
     return $f
 }
@@ -252,6 +269,11 @@ function Get-FamilyHardBlock {
     }
     if ($Profile.RomFamily -in @('hyperos', 'miui')) {
         foreach ($kv in $script:XiaomiHardBlock.GetEnumerator()) { $map[$kv.Key] = $kv.Value }
+    }
+    if ($Profile.RomFamily -eq 'oneui' -or $Profile.Family -eq 'Samsung') {
+        foreach ($k in @('com.sec.android.app.launcher', 'com.samsung.android.incallui', 'com.samsung.android.dialer', 'com.samsung.android.messaging', 'com.samsung.android.honeyboard', 'com.sec.android.app.myfiles', 'com.samsung.knox.securefolder')) {
+            $map[$k] = 'Системный компонент Samsung One UI: защита от случайного отключения'
+        }
     }
     return $map
 }

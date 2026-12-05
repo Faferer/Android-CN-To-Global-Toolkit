@@ -1329,6 +1329,25 @@
       "icon_url": "",
       "note": "База оригинальных подписанных APK/.apkm (сайт закрыт Cloudflare; скачанные .apkm устанавливаются через наш инсталлятор)",
       "note_en": "Original signed APKs & .apkm bundles (browser link due to Cloudflare; downloaded .apkm installs cleanly here)"
+    },
+    {
+      "id": "morphe_desktop",
+      "title": "Morphe Desktop (патчер APK на ПК — нужен Java 21+)",
+      "title_en": "Morphe Desktop (PC APK Patcher — requires Java 21+)",
+      "category": "foss",
+      "group": "media",
+      "tags": ["youtube", "morphe", "adblock", "desktop", "patch"],
+      "package": "",
+      "cn_pkg": "",
+      "safe_keep_cn": true,
+      "is_desktop": true,
+      "source_type": "github_release",
+      "repo": "MorpheApp/morphe-desktop",
+      "asset_regex": "\\.jar$",
+      "file": "morphe-desktop-all.jar",
+      "icon_url": "https://raw.githubusercontent.com/MorpheApp/morphe-branding/main/morphe/logo/morphe_logo.png",
+      "note": "Скачивает .jar патчера Morphe для ПК (RuStore без слежки, YouTube и др.) — запуск через Java 21+ (java -jar)",
+      "note_en": "Downloads Morphe Desktop .jar patcher for PC (requires Java JRE 21+; launches via java -jar)"
     }
   ]
 }

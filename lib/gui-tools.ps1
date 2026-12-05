@@ -1160,3 +1160,98 @@ function Gui-ShizukuDialog {
     $null = $dlg.ShowDialog($script:Gui.Form)
     $dlg.Dispose()
 }
+
+function Gui-UnusedAppsDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'Неиспользуемые приложения (когда запускались последний раз)' -Width 860 -Height 560 -MinW 680 -MinH 420
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 10))
+    $lay.ColumnCount = 1; $lay.RowCount = 3
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 40))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
+    $dlg.Controls.Add($lay)
+
+    $top = New-Object System.Windows.Forms.FlowLayoutPanel; $top.Dock = 'Fill'
+    $cmbFlt = New-Object System.Windows.Forms.ComboBox; $cmbFlt.DropDownStyle = 'DropDownList'; $cmbFlt.Width = (S 280); $cmbFlt.FlatStyle = 'Flat'; $cmbFlt.BackColor = $th.Panel; $cmbFlt.ForeColor = $th.Text; $cmbFlt.Margin = New-Object Windows.Forms.Padding(0, (S 5), (S 8), 0)
+    [void]$cmbFlt.Items.Add((T 'Все сторонние (сначала самые давние)'))
+    [void]$cmbFlt.Items.Add((T 'Не открывались 30+ дней / Никогда'))
+    [void]$cmbFlt.Items.Add((T 'Включая системные приложения с иконкой'))
+    $cmbFlt.SelectedIndex = 0
+    $bRef = New-Object System.Windows.Forms.Button; Style-ModalButton $bRef 'Обновить' -Width 110
+    $lblCnt = New-Object System.Windows.Forms.Label; $lblCnt.AutoSize = $true; $lblCnt.ForeColor = $th.Muted; $lblCnt.Margin = New-Object Windows.Forms.Padding((S 8), (S 9), 0, 0)
+    $top.Controls.AddRange(@($cmbFlt, $bRef, $lblCnt))
+    $lay.Controls.Add($top, 0, 0)
+
+    $grid = New-Object System.Windows.Forms.DataGridView
+    Style-ModalGrid -Grid $grid
+    $cPick = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn; $cPick.Name = 'Pick'; $cPick.HeaderText = ''; $cPick.FillWeight = 5
+    [void]$grid.Columns.Add($cPick)
+    foreach ($cd in @(@('Title', 'Приложение', 28), @('Package', 'Пакет', 28), @('LastUsed', 'Последний запуск', 24), @('Stats', 'Время / Запусков', 15))) {
+        $c = New-Object System.Windows.Forms.DataGridViewTextBoxColumn; $c.Name = $cd[0]; $c.HeaderText = (T $cd[1]); $c.FillWeight = $cd[2]; $c.ReadOnly = $true
+        [void]$grid.Columns.Add($c)
+    }
+    $wrap = New-Object System.Windows.Forms.Panel; $wrap.Dock = 'Fill'; $wrap.Padding = New-Object Windows.Forms.Padding(1); $wrap.BackColor = $th.Border
+    $wrap.Controls.Add((New-DarkScrollHost -Control $grid -Theme $th -BackRole 'panel'))
+    $lay.Controls.Add($wrap, 0, 1)
+
+    $fillUsage = {
+        $grid.Rows.Clear()
+        try {
+            $mode = $cmbFlt.SelectedIndex
+            $days = if ($mode -eq 1) { 30 } else { 0 }
+            $incSys = ($mode -eq 2)
+            $items = @(Get-AppUsageStats -MinDaysUnused $days -IncludeSystem:$incSys)
+            foreach ($u in $items) {
+                $idx = $grid.Rows.Add($false, $u.Title, $u.Package, $u.LastUsedText, ($u.TotalTime + ' / ' + $u.LaunchCount))
+                $grid.Rows[$idx].Tag = $u
+                if ($u.DaysUnused -ge 9999) { $grid.Rows[$idx].Cells['LastUsed'].Style.ForeColor = $th.Warn }
+                elseif ($u.DaysUnused -ge 30) { $grid.Rows[$idx].Cells['LastUsed'].Style.ForeColor = $th.Info }
+            }
+            $lblCnt.Text = (T 'Показано: ') + $grid.Rows.Count
+        } catch {
+            $null = Show-Msg $_.Exception.Message, (T 'Статистика запуска'), 'OK', 'Warning'
+        }
+    }
+    $cmbFlt.Add_SelectedIndexChanged($fillUsage)
+    $bRef.Add_Click($fillUsage)
+    & $fillUsage
+
+    $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 100; $bClose.DialogResult = 'Cancel'
+    $bClean = New-Object System.Windows.Forms.Button; Style-ModalButton $bClean 'Удалить / отключить выбранные' -Width 255 -Accent
+    $bot.Controls.AddRange(@($bClose, $bClean))
+    $lay.Controls.Add($bot, 0, 3 - 1)
+
+    $bClean.Add_Click({
+        $picked = @()
+        foreach ($r in $grid.Rows) { if ($r.Cells['Pick'].Value -eq $true -and $r.Tag) { $picked += $r.Tag } }
+        if ($picked.Count -eq 0) { return }
+        $ans = Show-Msg ((T 'Удалить/отключить выбранных приложений: ') + $picked.Count + (T '? Для сторонних APK сохранится резервная копия в data\apk-backup\ и создастся точка восстановления.')), (T 'Очистка неиспользуемых'), 'YesNo', 'Question'
+        if ($ans -eq 'Yes') {
+            $dlg.Tag = $picked
+            $dlg.DialogResult = 'OK'
+        }
+    })
+
+    if ($dlg.ShowDialog($script:Gui.Form) -eq 'OK' -and $dlg.Tag) {
+        $targets = @($dlg.Tag)
+        Gui-Run 'Удаление неиспользуемых приложений' {
+            $steps = @()
+            foreach ($u in $targets) {
+                $steps += [pscustomobject]@{
+                    Package = $u.Package
+                    Action  = $u.ActionHint
+                    Name    = $u.Title
+                    Note    = ('не использовалось: ' + $u.LastUsedText)
+                }
+            }
+            if ($steps.Count -gt 0) {
+                Invoke-DebloatPlan -Steps $steps -Apply -Yes -Reason 'unused-clean'
+                $script:ScanRows = Invoke-Scan -Quiet
+                Gui-FillCleanup; Gui-FillOverview; Gui-FillRestore; Gui-UpdateJournal
+            }
+        }
+    }
+    $dlg.Dispose()
+}

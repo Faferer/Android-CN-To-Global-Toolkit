@@ -107,6 +107,7 @@ function Show-Help {
         '  toolkit.cmd unlockprep                              мультивендорная подготовка к разблокировке загрузчика'
         '  toolkit.cmd smartads [-Apply] [-MuteChannels] [-UiAuto]  умная рекламорезка (сохранить Магазин/Браузер)'
         '  toolkit.cmd shizuku [-Install] [-Start]                 установка и запуск Shizuku через ADB'
+        '  toolkit.cmd unused [-Days 30] [-All]                    когда последний раз запускались приложения'
         '  toolkit.cmd wear                        часы Huawei / Wear OS / OHealth'
         '  toolkit.cmd root                        совместимость с временным root'
         '  toolkit.cmd unlock                      условия разблокировки загрузчика'
@@ -125,7 +126,7 @@ if ($args.Count -gt 0) { $Command = ([string]$args[0]).ToLowerInvariant() }
 
 $Opt = @{}
 $Pos = @()
-$valueOptions = @('tier', 'package', 'serial', 'point', 'lang', 'dns', 'address', 'code', 'connect', 'install', 'id', 'apk', 'cnpkg', 'category', 'perm', 'path', 'import', 'mode', 'out', 'text', 'action', 'hz')
+$valueOptions = @('tier', 'package', 'serial', 'point', 'lang', 'dns', 'address', 'code', 'connect', 'install', 'id', 'apk', 'cnpkg', 'category', 'perm', 'path', 'import', 'mode', 'out', 'text', 'action', 'hz', 'days')
 for ($i = 1; $i -lt $args.Count; $i++) {
     $a = [string]$args[$i]
     if ($a -match '^-([A-Za-z]+)(?::(.+))?$') {
@@ -360,6 +361,15 @@ try {
         }
         'shizuku' {
             [void](Invoke-ShizukuManage -Install:(Has-Opt 'install') -Start:(Has-Opt 'start'))
+        }
+        'unused' {
+            $daysLim = if ($Opt['days']) { [int]$Opt['days'] } else { 0 }
+            $list = @(Get-AppUsageStats -MinDaysUnused $daysLim -IncludeSystem:(Has-Opt 'all'))
+            Head ((T 'Последнее использование приложений: ') + $list.Count)
+            foreach ($u in @($list | Select-Object -First 60)) {
+                $pkgCol = if ($u.Package.Length -ge 38) { $u.Package + '  ' } else { $u.Package.PadRight(38) }
+                Say ('  ' + $pkgCol + $u.LastUsedText.PadRight(28) + ('cnt:' + $u.LaunchCount).PadRight(9) + $u.Title)
+            }
         }
         'wear' {
             Show-WearInfo

@@ -401,7 +401,8 @@ function Get-AppNames {
     foreach ($kv in $script:Names.GetEnumerator()) { $names[$kv.Key] = $kv.Value }
     if (-not $Props) { $Props = Get-PropMap }
     $revision = Get-ShortHash ($Props['ro.build.fingerprint'] + '|' + $Props['ro.build.display.id'])
-    $cacheFile = Join-Path $script:DataDir ('labels-' + $script:DeviceHash + '.json')
+    $langTag = if ((Get-Lang) -eq 'en') { '-en' } else { '' }
+    $cacheFile = Join-Path $script:DataDir ('labels-' + $script:DeviceHash + $langTag + '.json')
     if (Test-Path -LiteralPath $cacheFile) {
         try {
             $saved = Get-Content -LiteralPath $cacheFile -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -426,13 +427,15 @@ function Get-AppNames {
             $p = $lines[$i]
             if ($batch -contains $p) {
                 $label = ''
-                if ($i + 1 -lt $lines.Count) { $label = $lines[$i + 1] }
+                if (($i + 1) -lt $lines.Count -and ($batch -notcontains $lines[$i + 1])) {
+                    $label = $lines[$i + 1]
+                    $i++
+                }
                 if ($label -and $label -notmatch '^(Error|error|Unknown|unknown|Exception|@|res/)') {
                     $label = ($label -split ' -> ')[-1].Trim()
                     $isPackageName = ($label -match '^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$')
                     if (-not $isPackageName -and $label.Length -gt 0 -and $label.Length -lt 90) { $names[$p] = $label }
                 }
-                $i++
             }
         }
     }

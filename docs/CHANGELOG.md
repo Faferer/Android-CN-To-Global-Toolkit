@@ -1,5 +1,19 @@
 ﻿# История версий
 
+## 2.3.0 — 05.12.2026
+
+**Калибровка Samsung One UI (`SM-A546E`) и OnePlus (`EB2103`), аудит неиспользуемых приложений (`unused` / Last Used) и Morphe Desktop (`.jar`)**
+
+* **Распознавание Samsung One UI, CSC-региона и региона OxygenOS (`lib\device.ps1`):**
+  * По данным реальных устройств и Support ZIP добавлена поддержка `ro.build.version.oneui` (`90000` -> `One UI 9.0`, статус `Совместимо`), кода региона Samsung CSC (`ro.csc.sales_code`, например `XME`) и региона OxygenOS (`ro.vendor.oplus.regionmark` / `ro.oplus.pipeline_key`).
+  * В `lib\core.ps1` исправлен разбор `cmd overlay lookup` на прошивках, где пакет возвращает пустой `app_name` (устранено смещение подписей в кэше `labels-*.json`).
+* **Samsung в Умной рекламорезке (`lib\smartads.ps1`, `lib\analyzer.ps1`):**
+  * Добавлены реальные ad-SDK Samsung (`com.aura.oobe.samsung*` AppCloud, `knox.analytics.uploader`, `mapsagent`), промо-каналы уведомлений (`com.samsung.android.themestore`) и `com.samsung.android.app.spage` (`Samsung Free`) в очистку бокового экрана `feed_off`.
+* **Аудит давно неиспользуемых приложений (`Get-AppUsageStats`, `Gui-UnusedAppsDialog`, `toolkit.cmd unused`):**
+  * Читает `dumpsys usagestats` (`lastTimeUsed`, `appLaunchCount`), ставит «Никогда не открывалось» и самые давние программы первыми и позволяет безопасно удалить или отключить ненужное с бэкапом APK и точкой восстановления.
+* **Карточка и кнопка `Morphe Desktop (.jar)` (`config\catalog.json`, `lib\apps.ps1`, `lib\gui.ps1`):**
+  * Скачивает свежий универсальный `.jar` из `MorpheApp/morphe-desktop` и запускает внешний ПК-патчер (требуется Java 21+) прямо из вкладки «Сервис» или Каталога приложений.
+
 ## 2.2.0 — 05.12.2026
 
 **Управление Shizuku по ADB, фикс `Performing Streamed Install`, поддержка `.apkm` (APKMirror) и переработанная 2-колоночная вкладка «Сервис»**

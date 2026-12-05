@@ -211,11 +211,13 @@ function Get-FakeProps {
         'samsung' {
             return @{
                 'ro.product.brand' = 'samsung'; 'ro.product.manufacturer' = 'samsung'
-                'ro.product.model' = 'SM-S938B'; 'ro.product.device' = 'pa3q'
-                'ro.build.display.id' = 'AP3A.240905.015.A2'
-                'ro.build.version.release' = '15'; 'ro.build.version.sdk' = '35'
+                'ro.product.model' = 'SM-A546E'; 'ro.product.device' = 'a54x'
+                'ro.build.display.id' = 'CP2A.260605.016.A546EXXUNGZJ5'
+                'ro.build.version.oneui' = '90000'
+                'ro.csc.sales_code' = 'XME'
+                'ro.build.version.release' = '17'; 'ro.build.version.sdk' = '37'
                 'ro.boot.verifiedbootstate' = 'green'; 'ro.boot.flash.locked' = '1'
-                'ro.build.fingerprint' = 'samsung/pa3qxx/pa3q:15/AP3A.240905.015.A2/S938BXX:user/release-keys'
+                'ro.build.fingerprint' = 'samsung/a54xnsxx/a54x:17/CP2A/1:user/release-keys'
                 'persist.sys.locale' = 'ru-RU'
             }
         }
@@ -521,6 +523,13 @@ if ($cmd -match '^dumpsys package\s+([A-Za-z0-9_.]+)$' -and $Matches[1] -ne 'pac
 if ($cmd -match '^dumpsys activity services') {
     Write-Output '  * ServiceRecord{a1 u0 org.telegram.messenger/.NotificationService}'
     Write-Output '  * ServiceRecord{b2 u0 ru.rostel/.BgWorkerService}'
+    return
+}
+if ($cmd -match '^dumpsys usagestats') {
+    $todayStr = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+    Write-Output ("      package=org.telegram.messenger totalTimeUsed=`"09:47`" lastTimeUsed=`"$todayStr`" appLaunchCount=4")
+    Write-Output ('      package=com.example.game totalTimeUsed="00:00" lastTimeUsed="1970-01-01 07:00:00" appLaunchCount=0')
+    Write-Output ('      package=ru.rostel totalTimeUsed="01:10" lastTimeUsed="2025-05-01 12:00:00" appLaunchCount=1')
     return
 }
 if ($cmd -match '^ps -A -o RSS,NAME') {
