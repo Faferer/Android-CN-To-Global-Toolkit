@@ -77,17 +77,34 @@ function Invoke-PackageToggleBatch {
 function Invoke-ApkCheckTweak {
     Ensure-Device
     $profile = Get-DeviceProfile
-    if (-not $profile.IsColorOs) {
-        Warn 'Твик ориентирован на ColorOS, OxygenOS и Realme UI.'
-    }
     Head 'Проверка установки APK'
+    if (-not $profile.IsColorOs) {
+        Ok 'На этой прошивке нет китайской проверки APK ColorOS (appdetail) — применение не требуется.'
+        return
+    }
+    $installed = Get-PackageSet
+    $disabled = Get-PackageSet @('-d')
+    if (-not $profile.IsCn -and (-not $installed.ContainsKey('com.oplus.appdetail') -or $disabled.ContainsKey('com.oplus.appdetail'))) {
+        Ok 'На Global-прошивке китайская проверка APK ColorOS отсутствует — действие не требуется.'
+        return
+    }
     $snap = $null
     try { $snap = New-RestorePoint -Reason 'apkcheck' -Packages @('com.oplus.appdetail') } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
-    Set-SettingsSafe @(
+    $settingKeys = @(
         @{ Ns = 'global'; Key = 'package_verifier_enable'; Val = '0' }
         @{ Ns = 'global'; Key = 'verifier_verify_adb_installs'; Val = '0' }
-        @{ Ns = 'secure'; Key = 'oplus_app_install_check'; Val = '0' }
     )
+    if ($profile.IsCn) {
+        $settingKeys += @{ Ns = 'secure'; Key = 'oplus_app_install_check'; Val = '0' }
+    }
+    foreach ($item in $settingKeys) {
+        try {
+            $res = Set-ToolSetting -Namespace $item.Ns -Key $item.Key -Value $item.Val
+            Ok ('  ' + $item.Ns + '/' + $item.Key + ' = ' + $res)
+        } catch {
+            Say ('  ' + $item.Ns + '/' + $item.Key + ' — ' + 'ограничено политикой Android или не используется на этой сборке (не критично).')
+        }
+    }
     $changed = Invoke-PackageToggleBatch -Packages @('com.oplus.appdetail') -Action 'Disable' -Reason 'apkcheck' -Note 'проверка APK ColorOS'
     if (-not $changed) { Say '  com.oplus.appdetail уже отключён или отсутствует.' }
     if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
@@ -150,10 +167,17 @@ function Invoke-ColorOsAds {
     }
     $snap = $null
     try { $snap = New-RestorePoint -Reason 'ads-coloros' -Packages $script:ColorOsAdPackages } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
-    Set-SettingsSafe @(
+    foreach ($item in @(
         @{ Ns = 'system'; Key = 'oplus_customize_ad_switch'; Val = '0' }
         @{ Ns = 'secure'; Key = 'ad_switch'; Val = '0' }
-    )
+    )) {
+        try {
+            $res = Set-ToolSetting -Namespace $item.Ns -Key $item.Key -Value $item.Val
+            Ok ('  ' + $item.Ns + '/' + $item.Key + ' = ' + $res)
+        } catch {
+            Say ('  ' + $item.Ns + '/' + $item.Key + ' — флаг на этой сборке не используется (опираемся на отключение рекламных сервисов).')
+        }
+    }
     $act = if ($Remove) { 'Remove' } else { 'Disable' }
     $changed = Invoke-PackageToggleBatch -Packages $script:ColorOsAdPackages -Action $act -Reason 'ads-coloros' -Note 'реклама и телеметрия ColorOS'
     if (-not $changed) { Ok 'Рекламные и телеметрические пакеты ColorOS уже отключены или отсутствуют.' }
@@ -251,6 +275,7 @@ function Invoke-GlobalizePreset {
         foreach ($c in $checks) {
             $cur = (Invoke-Sh ('settings get ' + $c.Ns + ' ' + $c.Key) -AllowFail).Trim()
             if ($cur -eq $c.Want) { Ok ('  ' + $c.Name + ' (' + $cur + ')') }
+            elseif ($cur -eq 'null' -and -not $profile.IsCn) { Say ('  ' + $c.Name + ': не используется на этой сборке (не требуется)') }
             else { Say ('  ' + $c.Name + ': сейчас ' + $cur + ', нужно ' + $c.Want) }
         }
         Say ''
@@ -263,7 +288,7 @@ function Invoke-GlobalizePreset {
     Invoke-NfcTweak
     Invoke-LinkWindowsTweak
     Invoke-ColorOsAds -Apply
-    Enable-Search
+    try { Enable-Search } catch { Warn ('Поиск по точкам: ' + $_.Exception.Message) }
     try { Disable-PowerAssistant } catch { Warn ('Кнопка питания: ' + $_.Exception.Message) }
     Say ''
     Ok 'Базовая глобализация ColorOS (без root) выполнена.'

@@ -808,7 +808,7 @@ function Gui-MediaBackupDialog {
 
 function Gui-GlobalizeChecklistDialog {
     $th = $script:Gui.Theme
-    $dlg = New-ThemedModalForm -Title 'Твики глобализации (Статус и применение без root)' -Width 860 -Height 560 -MinW 680 -MinH 420
+    $dlg = New-ThemedModalForm -Title 'Твики глобализации (Статус, срок действия и причины)' -Width 960 -Height 580 -MinW 740 -MinH 440
     $lay = New-Object System.Windows.Forms.TableLayoutPanel
     $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 10))
     $lay.ColumnCount = 1; $lay.RowCount = 3
@@ -818,7 +818,7 @@ function Gui-GlobalizeChecklistDialog {
     $dlg.Controls.Add($lay)
 
     $top = New-Object System.Windows.Forms.FlowLayoutPanel; $top.Dock = 'Fill'
-    $bRec = New-Object System.Windows.Forms.Button; Style-ModalButton $bRec 'Выбрать не применённые' -Width 210
+    $bRec = New-Object System.Windows.Forms.Button; Style-ModalButton $bRec 'Выбрать доступные' -Width 185
     $bNone = New-Object System.Windows.Forms.Button; Style-ModalButton $bNone 'Снять выбор' -Width 120
     $bRechk = New-Object System.Windows.Forms.Button; Style-ModalButton $bRechk 'Перепроверить статус' -Width 175
     $top.Controls.AddRange(@($bRec, $bNone, $bRechk))
@@ -826,9 +826,9 @@ function Gui-GlobalizeChecklistDialog {
 
     $grid = New-Object System.Windows.Forms.DataGridView
     Style-ModalGrid -Grid $grid
-    $cPick = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn; $cPick.Name = 'Pick'; $cPick.HeaderText = ''; $cPick.FillWeight = 5
+    $cPick = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn; $cPick.Name = 'Pick'; $cPick.HeaderText = ''; $cPick.FillWeight = 4
     [void]$grid.Columns.Add($cPick)
-    foreach ($cd in @(@('Title', 'Твик глобализации', 38), @('Category', 'Раздел', 12), @('Status', 'Статус', 14), @('Desc', 'Описание', 31))) {
+    foreach ($cd in @(@('Title', 'Твик глобализации', 29), @('Status', 'Статус', 16), @('Persist', 'Срок действия', 15), @('Desc', 'Описание / причина', 36))) {
         $c = New-Object System.Windows.Forms.DataGridViewTextBoxColumn; $c.Name = $cd[0]; $c.HeaderText = (T $cd[1]); $c.FillWeight = $cd[2]; $c.ReadOnly = $true
         [void]$grid.Columns.Add($c)
     }
@@ -840,10 +840,19 @@ function Gui-GlobalizeChecklistDialog {
         $grid.Rows.Clear()
         try {
             foreach ($it in (Get-GlobalizationStatus)) {
-                $st = if ($it.Applied) { (T 'Применён') } else { (T 'Не применён') }
-                $idx = $grid.Rows.Add((-not $it.Applied), (T $it.Title), (T $it.Category), $st, (T $it.Desc))
-                $grid.Rows[$idx].Tag = $it.Id
-                if ($it.Applied) { $grid.Rows[$idx].Cells['Status'].Style.ForeColor = $th.Ok }
+                $checked = ($it.Eligible -and -not $it.Applied)
+                $idx = $grid.Rows.Add($checked, (T $it.Title), (T $it.StatusText), (T $it.Persistence), (T $it.Desc))
+                $row = $grid.Rows[$idx]
+                $row.Tag = $it
+                if ($it.Applied) {
+                    $row.Cells['Status'].Style.ForeColor = $th.Ok
+                } elseif (-not $it.Eligible) {
+                    $row.Cells['Pick'].ReadOnly = $true
+                    $row.Cells['Title'].Style.ForeColor = $th.Muted
+                    $row.Cells['Status'].Style.ForeColor = $th.Muted
+                } else {
+                    $row.Cells['Status'].Style.ForeColor = $th.Warn
+                }
             }
         } catch {
             $null = Show-Msg $_.Exception.Message, (T 'Твики глобализации'), 'OK', 'Warning'
@@ -857,12 +866,12 @@ function Gui-GlobalizeChecklistDialog {
     $bot.Controls.AddRange(@($bClose, $bApply))
     $lay.Controls.Add($bot, 0, 2)
 
-    $bRec.Add_Click({ foreach ($r in $grid.Rows) { $r.Cells['Pick'].Value = ($r.Cells['Status'].Value -eq (T 'Не применён')) } })
+    $bRec.Add_Click({ foreach ($r in $grid.Rows) { if ($r.Tag -and $r.Tag.Eligible -and -not $r.Tag.Applied) { $r.Cells['Pick'].Value = $true } else { $r.Cells['Pick'].Value = $false } } })
     $bNone.Add_Click({ foreach ($r in $grid.Rows) { $r.Cells['Pick'].Value = $false } })
     $bRechk.Add_Click($fillG)
     $bApply.Add_Click({
         $ids = @()
-        foreach ($r in $grid.Rows) { if ($r.Cells['Pick'].Value -eq $true -and $r.Tag) { $ids += [string]$r.Tag } }
+        foreach ($r in $grid.Rows) { if ($r.Cells['Pick'].Value -eq $true -and $r.Tag -and $r.Tag.Eligible) { $ids += [string]$r.Tag.Id } }
         if ($ids.Count -eq 0) { return }
         $dlg.Tag = ($ids -join ',')
         $dlg.DialogResult = 'OK'
@@ -962,24 +971,68 @@ function Gui-UnlockPrepDialog {
 
 function Gui-DisplayTweaksDialog {
     $th = $script:Gui.Theme
-    $dlg = New-ThemedModalForm -Title 'Твики экрана, анимаций и сети (без root)' -Width 560 -Height 370 -MinW 480 -MinH 320
+    $dlg = New-ThemedModalForm -Title 'Твики экрана, герцовки, анимаций и сети (без root)' -Width 640 -Height 490 -MinW 540 -MinH 420
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 14))
+    $lay.ColumnCount = 1; $lay.RowCount = 2
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 48))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    $dlg.Controls.Add($lay)
+
+    $caps = $null
+    try { $caps = Get-DisplayCapabilities } catch { }
+
+    $lblCaps = New-Object System.Windows.Forms.Label
+    $lblCaps.Dock = 'Fill'; $lblCaps.UseMnemonic = $false; $lblCaps.ForeColor = $th.TextDim
+    if ($caps) {
+        $rTxt = if ($caps.Rates.Count -gt 0) { ($caps.Rates -join '/') + ' Гц (макс. ' + $caps.MaxHz + ' Гц)' } else { (T 'не определена') }
+        $fTxt = if ($caps.FeedPresentCount -eq 0) { T 'боковой экран отсутствует' } elseif ($caps.FeedActiveCount -eq 0) { T 'боковой экран уже отключён' } else { T 'боковой экран активен' }
+        $lblCaps.Text = (T 'Матрица: ') + $rTxt + ' · ' + (T 'Анимации: ') + $caps.CurAnimScale + 'x · ' + $fTxt
+    } else {
+        $lblCaps.Text = T 'Подключите телефон и нажмите «Анализировать» для авто-определения частот матрицы.'
+    }
+    $lay.Controls.Add($lblCaps, 0, 0)
+
     $flow = New-Object System.Windows.Forms.FlowLayoutPanel
-    $flow.Dock = 'Fill'; $flow.Padding = New-Object Windows.Forms.Padding((S 14))
-    $dlg.Controls.Add($flow)
+    $flow.Dock = 'Fill'; $flow.AutoScroll = $true
+    $lay.Controls.Add($flow, 0, 1)
+
+    $maxHzText = if ($caps -and $caps.MaxHz -gt 0) {
+        if ($caps.SupportsHighHz) { "Макс. частота матрицы ($($caps.MaxHz) Гц)  [Постоянно]" }
+        else { "Макс. частота ($($caps.MaxHz) Гц — не требуется, только 60 Гц)" }
+    } else {
+        'Макс. частота экрана (по матрице устройства)  [Постоянно]'
+    }
+    $maxHzOn = (-not $caps) -or $caps.SupportsHighHz -or ($caps.MaxHz -eq 0)
+    $feedNeeded = (-not $caps) -or ($caps.FeedActiveCount -gt 0)
+    $feedText = if ($caps -and $caps.FeedPresentCount -eq 0) {
+        'Убрать Breeno Feed / Minus Screen  [Не требуется: отсутствует]'
+    } elseif ($caps -and $caps.FeedActiveCount -eq 0) {
+        'Убрать Breeno Feed / Minus Screen  [Уже отключён]'
+    } else {
+        'Убрать Breeno Feed / Minus Screen  [Постоянно]'
+    }
 
     foreach ($btnDef in @(
-        @{ Text = 'Ускорить анимации (0.5x)'; Act = 'anim05'; Acc = $true },
-        @{ Text = 'Вернуть анимации (1.0x)'; Act = 'anim10'; Acc = $false },
-        @{ Text = 'Принудительно 120 Гц'; Act = 'maxhz'; Acc = $true },
-        @{ Text = 'Вернуть Авто-герцовку'; Act = 'autohz'; Acc = $false },
-        @{ Text = 'Убрать китайский Breeno Feed / Minus Screen'; Act = 'feed_off'; Acc = $true },
-        @{ Text = 'Включить Wi-Fi ADB в 1 клик (TCP 5555)'; Act = 'wifi_adb_on'; Acc = $true },
-        @{ Text = 'Открыть Параметры разработчика на телефоне'; Act = 'dev_menu'; Acc = $false },
-        @{ Text = 'Открыть скрытое меню сети (*#*#4636#*#*)'; Act = 'radio_menu'; Acc = $false }
+        @{ Text = 'Ускорить анимации (0.5x)  [Постоянно]'; Act = 'anim05'; Acc = $true; On = $true; Hint = 'Меняет window / transition / animator scale на 0.5x через settings global. Сохраняется после перезагрузки до смены вручную.' },
+        @{ Text = 'Вернуть анимации (1.0x)  [Постоянно]'; Act = 'anim10'; Acc = $false; On = $true; Hint = 'Возвращает стандартную скорость анимаций Android (1.0x). Сохраняется после перезагрузки.' },
+        @{ Text = $maxHzText; Act = 'maxhz'; Acc = $true; On = $maxHzOn; Hint = 'Читает supportedModes из dumpsys display и ставит min/peak_refresh_rate на реальный максимум вашей матрицы (60/90/120/144 Гц). Сохраняется после ребута, но LTPO/энергосбережение могут снижать частоту в простое.' },
+        @{ Text = 'Вернуть Авто-герцовку (адаптивную)  [Постоянно]'; Act = 'autohz'; Acc = $false; On = $true; Hint = 'Удаляет ручное переопределение min/peak_refresh_rate и возвращает заводскую адаптивную герцовку. Сохраняется постоянно.' },
+        @{ Text = $feedText; Act = 'feed_off'; Acc = $true; On = $feedNeeded; Hint = 'Отключает китайскую/фирменную ленту слева (Breeno Feed, Mi Minus Screen, Samsung Free) с точкой восстановления. Сохраняется постоянно, но может вернуться после крупного OTA.' },
+        @{ Text = 'Включить Wi-Fi ADB (TCP 5555)  [До перезагрузки]'; Act = 'wifi_adb_on'; Acc = $true; On = $true; Hint = 'Открывает отладку по Wi-Fi (adb tcpip 5555 + adb connect). ДЕЙСТВУЕТ ТОЛЬКО ДО ПЕРЕЗАГРУЗКИ ТЕЛЕФОНА — после ребута нужно включить снова по кабелю.' },
+        @{ Text = 'Открыть Параметры разработчика  [Однократно]'; Act = 'dev_menu'; Acc = $false; On = $true; Hint = 'Открывает системный экран Параметров разработчика на телефоне для ручных тумблеров (OEM Unlock, USB-отладка и т.п.).' },
+        @{ Text = 'Открыть скрытое меню сети (*#*#4636#*#*)  [Однократно]'; Act = 'radio_menu'; Acc = $false; On = $true; Hint = 'Открывает инженерный экран RadioInfo (выбор NR/LTE/VoLTE, диагностика сети). На некоторых прошивках может быть заблокировано вендором.' }
     )) {
         $b = New-Object System.Windows.Forms.Button
-        Style-ModalButton $b $btnDef.Text -Width 510 -Height 30 -Accent:$btnDef.Acc
+        Style-ModalButton $b $btnDef.Text -Width 590 -Height 34 -Accent:$btnDef.Acc
+        $b.TextAlign = 'MiddleLeft'
+        $b.Padding = New-Object Windows.Forms.Padding((S 8), 0, (S 8), 0)
         $b.Margin = New-Object Windows.Forms.Padding(0, 0, 0, (S 6))
+        $b.Enabled = $btnDef.On
+        if (-not $btnDef.On) { $b.BackColor = $th.Panel; $b.ForeColor = $th.Muted }
+        if ($btnDef.Hint -and (Get-Command -Name 'Set-UiTooltip' -ErrorAction SilentlyContinue)) {
+            Set-UiTooltip -Control $b -Text (T $btnDef.Hint)
+        }
         $actCode = $btnDef.Act
         $b.Add_Click({
             try { Invoke-DisplayTweaks -Action $actCode } catch { $null = Show-Msg $_.Exception.Message, (T 'Твики экрана'), 'OK', 'Warning' }
@@ -1251,6 +1304,125 @@ function Gui-UnusedAppsDialog {
                 $script:ScanRows = Invoke-Scan -Quiet
                 Gui-FillCleanup; Gui-FillOverview; Gui-FillRestore; Gui-UpdateJournal
             }
+        }
+    }
+    $dlg.Dispose()
+}
+
+function Gui-RomGuideDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'Прошивки, разблокировка загрузчика и гайд установки (Этап 1 -> Этап 2)' -Width 840 -Height 600 -MinW 680 -MinH 480
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
+    $lay.ColumnCount = 1; $lay.RowCount = 4
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 52))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 48)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 52)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
+    $dlg.Controls.Add($lay)
+
+    $lblHead = New-Object System.Windows.Forms.Label; $lblHead.Dock = 'Fill'; $lblHead.UseMnemonic = $false; $lblHead.ForeColor = $th.Text
+    $lay.Controls.Add($lblHead, 0, 0)
+
+    $gb1 = New-Object System.Windows.Forms.GroupBox; $gb1.Dock = 'Fill'; $gb1.Text = (T 'Этап 1: Разблокировка загрузчика (обязательно перед прошивкой)'); $gb1.ForeColor = $th.Text; $gb1.BackColor = $th.Panel
+    $txt1 = New-Object System.Windows.Forms.TextBox; $txt1.Multiline = $true; $txt1.ReadOnly = $true; $txt1.ScrollBars = 'Vertical'; $txt1.Dock = 'Fill'; $txt1.BackColor = $th.Panel; $txt1.ForeColor = $th.Text; $txt1.BorderStyle = 'None'
+    $gb1.Controls.Add($txt1)
+    $lay.Controls.Add($gb1, 0, 1)
+
+    $gb2 = New-Object System.Windows.Forms.GroupBox; $gb2.Dock = 'Fill'; $gb2.Text = (T 'Этап 2: Пошаговая установка кастомной прошивки (ПОСЛЕ разблокировки)'); $gb2.ForeColor = $th.Text; $gb2.BackColor = $th.Panel
+    $txt2 = New-Object System.Windows.Forms.TextBox; $txt2.Multiline = $true; $txt2.ReadOnly = $true; $txt2.ScrollBars = 'Vertical'; $txt2.Dock = 'Fill'; $txt2.BackColor = $th.Panel; $txt2.ForeColor = $th.Text; $txt2.BorderStyle = 'None'
+    $gb2.Controls.Add($txt2)
+    $lay.Controls.Add($gb2, 0, 2)
+
+    $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 95; $bClose.DialogResult = 'Cancel'
+    $bFlashUrl = New-Object System.Windows.Forms.Button; Style-ModalButton $bFlashUrl '2. Гайд установки ROM' -Width 185 -Accent
+    $bUnlockUrl = New-Object System.Windows.Forms.Button; Style-ModalButton $bUnlockUrl '1. Гайд разблокировки' -Width 185 -Accent
+    $bPrep = New-Object System.Windows.Forms.Button; Style-ModalButton $bPrep 'Подготовка / Deep Testing' -Width 195
+    $bCheckRom = New-Object System.Windows.Forms.Button; Style-ModalButton $bCheckRom 'Поиск ROM на GitHub/Wiki' -Width 195
+    $bot.Controls.AddRange(@($bClose, $bFlashUrl, $bUnlockUrl, $bPrep, $bCheckRom))
+    $lay.Controls.Add($bot, 0, 3)
+
+    $script:RomFlowUrls = @{ Unlock = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'; Flash = 'https://wiki.lineageos.org/devices/' }
+    $loadFlow = {
+        try {
+            $fl = Get-RomFlashFlow
+            $p = $fl.Unlock.Profile
+            $stateTxt = if ($fl.IsUnlocked) { T 'РАЗБЛОКИРОВАН' } elseif ($fl.UnlockBlocked) { T 'ЗАКРЫТ ПРОИЗВОДИТЕЛЕМ' } else { T 'ЗАБЛОКИРОВАН' }
+            $lblHead.Text = ($p.Family + ' ' + $p.Model + ' (' + $p.Device + ') · ' + $p.RomName + ' | ' + (T 'Загрузчик: ') + $stateTxt + ' | OEM Unlock: ' + $fl.Unlock.OemAllowed)
+            $txt1.Text = (($fl.UnlockSteps | ForEach-Object { T $_ }) -join "`r`n`r`n")
+            $txt2.Text = (($fl.FlashSteps | ForEach-Object { T $_ }) -join "`r`n`r`n")
+            $script:RomFlowUrls.Unlock = $fl.UnlockUrl
+            $script:RomFlowUrls.Flash = $fl.FlashUrl
+            $bFlashUrl.Enabled = (-not $fl.UnlockBlocked)
+        } catch {
+            $lblHead.Text = $_.Exception.Message
+        }
+    }
+    & $loadFlow
+
+    $bUnlockUrl.Add_Click({ try { Start-Process -FilePath $script:RomFlowUrls.Unlock } catch { } })
+    $bFlashUrl.Add_Click({ try { Start-Process -FilePath $script:RomFlowUrls.Flash } catch { } })
+    $bPrep.Add_Click({ Gui-UnlockPrepDialog; & $loadFlow })
+    $bCheckRom.Add_Click({ Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @(); Gui-UpdateJournal } })
+
+    $null = $dlg.ShowDialog($script:Gui.Form)
+    $dlg.Dispose()
+}
+
+function Gui-CnPushBoostDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'CN ColorOS Пуш-буст и анти-заморозка уведомлений (без root)' -Width 720 -Height 460 -MinW 600 -MinH 380
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
+    $lay.ColumnCount = 1; $lay.RowCount = 4
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 30))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 30))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
+    $dlg.Controls.Add($lay)
+
+    $info = New-Object System.Windows.Forms.TextBox
+    $info.Multiline = $true; $info.ReadOnly = $true; $info.ScrollBars = 'Vertical'; $info.Dock = 'Fill'
+    $info.BackColor = $th.Panel; $info.ForeColor = $th.Text; $info.BorderStyle = 'FixedSingle'
+    $info.Text = ((T 'Что делает Пуш-буст без root (взамен CrossProfileTestApp + ADB AppControl + oppo_script):') + "`r`n" +
+        (T '• Добавляет GMS/Play/Google Поиск и установленные сторонние программы в Doze whitelist и разрешает RUN_ANY_IN_BACKGROUND + WAKE_LOCK [Постоянно].') + "`r`n" +
+        (T '• Выключает агрессивное убийство дочерних процессов (settings_enable_monitor_phantom_procs=0) и заморозку кеша (use_freezer=false) [Постоянно, проверить после OTA].') + "`r`n" +
+        (T '• Работает без установки сторонних мостов и без смены языка на английский, с точкой восстановления.') + "`r`n`r`n" +
+        (T 'ВАЖНЫЕ РУЧНЫЕ ПРОВЕРКИ НА CN COLOROS 16/17:') + "`r`n" +
+        (T '1. Если приложения переносились КЛОНИРОВАНИЕМ (Clone Phone), FCM-пуши часто ломаются — переустановите проблемные банки/мессенджеры с нуля.') + "`r`n" +
+        (T '2. В телефоне: Автозапуск = вкл, Связанный запуск = вкл, повесьте «замочек» в недавних (для моделей вроде Find X6 обязательно).') + "`r`n" +
+        (T '3. Gmail: Настройки -> аккаунт -> «Уведомления о входящих» -> «Уведомлять о каждом сообщении = вкл» (иначе писем не будет!).'))
+    $lay.Controls.Add($info, 0, 0)
+
+    $chkAllThird = New-Object System.Windows.Forms.CheckBox
+    $chkAllThird.Text = (T 'Разрешить фон не только GMS, но и всем сторонним приложениям (-3) [как oppo_script.bat]')
+    $chkAllThird.Checked = $true; $chkAllThird.AutoSize = $true; $chkAllThird.ForeColor = $th.Text
+    $lay.Controls.Add($chkAllThird, 0, 1)
+
+    $chkFreezer = New-Object System.Windows.Forms.CheckBox
+    $chkFreezer.Text = (T 'Отключить заморозку кешированных приложений (use_freezer=false) и phantom_procs=0')
+    $chkFreezer.Checked = $true; $chkFreezer.AutoSize = $true; $chkFreezer.ForeColor = $th.Text
+    $lay.Controls.Add($chkFreezer, 0, 2)
+
+    $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 100; $bClose.DialogResult = 'Cancel'
+    $bApply = New-Object System.Windows.Forms.Button; Style-ModalButton $bApply 'Применить Пуш-буст' -Width 185 -Accent
+    $bDry = New-Object System.Windows.Forms.Button; Style-ModalButton $bDry 'Проверить статус' -Width 155
+    $bot.Controls.AddRange(@($bClose, $bApply, $bDry))
+    $lay.Controls.Add($bot, 0, 3)
+
+    $script:PushAct = ''
+    $bDry.Add_Click({ $script:PushAct = 'check'; $dlg.DialogResult = 'OK' })
+    $bApply.Add_Click({ $script:PushAct = 'apply'; $dlg.DialogResult = 'OK' })
+
+    if ($dlg.ShowDialog($script:Gui.Form) -eq 'OK') {
+        $gmsOnly = (-not $chkAllThird.Checked)
+        $noFrz = (-not $chkFreezer.Checked)
+        $doApply = ($script:PushAct -eq 'apply')
+        Gui-Run 'CN Пуш-буст' {
+            Invoke-CnPushBoost -Apply:$doApply -GmsOnly:$gmsOnly -NoFreezer:$noFrz
+            if ($doApply) { Gui-FillRestore; Gui-UpdateJournal }
         }
     }
     $dlg.Dispose()

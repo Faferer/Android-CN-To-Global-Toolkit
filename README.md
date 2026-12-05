@@ -2,9 +2,9 @@
 
 [Русский](README.md) · [English](README.en.md) · [AI / LLM Overview](llms.txt)
 
-[![Версия](https://img.shields.io/badge/версия-2.3.0-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
+[![Версия](https://img.shields.io/badge/версия-2.4.0-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
 [![Платформа](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)](docs/REQUIREMENTS.md)
-[![Тесты](https://img.shields.io/badge/тесты-62%20проверки-1f6f5c)](tests/run-tests.ps1)
+[![Тесты](https://img.shields.io/badge/тесты-63%20проверки-1f6f5c)](tests/run-tests.ps1)
 [![Лицензия](https://img.shields.io/badge/лицензия-MIT-blue)](LICENSE)
 
 > **Универсальный деблоатер и глобализатор CN-прошивок Android под Windows** (`ColorOS`, `OxygenOS`, `Realme UI`, `HyperOS`, `MIUI`, `Pixel`, `Samsung`, `vivo`, кастомные ROM). Ранее проект назывался `OnePlus16-Toolkit` — все старые ссылки продолжают автоматически перенаправляться сюда.
@@ -22,7 +22,7 @@
 * убирает и отключает предустановленные приложения, которые не нужны, с защитой критичных системных пакетов + экспорт/импорт пресетов (`profiles\*.json`);
 * ведёт по **Мастеру первого запуска** («Новый CN-телефон из коробки» в 5 шагов);
 * **переносит сторонние приложения и данные** между телефонами (Метод 1 без root: APK/Split-APK/OBB; Метод 2 с root: полный перенос `/data/data` после проверки `su` на обоих устройствах) с защитой от дублей и таблицей причин ошибок;
-* включает уведомления и звук по каждому каналу через штатные экраны + сортирует список по числу каналов;
+* включает уведомления и звук по каждому каналу через штатные экраны + сортирует список по числу каналов, а для CN ColorOS 16/17 даёт **CN Пуш-буст** (`pushboost`: фон/Doze whitelist для GMS и сторонних без `CrossProfileTestApp` + отключение `phantom_procs` и `use_freezer` + чеклист Clone Phone / замочка / Gmail);
 * управляет батареей: переводит в «Без ограничений», **ограничивает фон**, показывает **живые активные фоновые сервисы (RAM/svc)**, останавливает или отключает лишнее;
 * показывает **давно неиспользуемые приложения (`unused` / Last Used)** по `dumpsys usagestats` (сортировка «Никогда не открывалось» и самые старые сверху) с безопасным удалением/отключением и точкой восстановления;
 * открывает **Магазин / Каталог v6 (64+ программы + параллельный онлайн-поиск по F-Droid, IzzyOnDroid ~1 400 APK и GitHub с сортировкой по релевантности)**, многопоточной фоновой загрузкой иконок, всплывающими подсказками (RU/EN + Dark/Light), `#camera` (**GCam Hub** BSG/AGC), **APKMirror (`.apkm`)** и LSPosed-модулями (`ColorOSNotifyIcon`, `MIUINativeNotifyIcon`, `Sumi`, `Status C17`, `HyperIsland`), `v2rayNG`, `Husi`, `NekoBox`, `Happ`, `AmneziaVPN`, `Morphe`, **Morphe Desktop (`.jar`)**, `Morphe Patches`, `MicroG RE`, `Mihon`, `SAI`, `TikTok You` + `Global Pack (288 APK)`;
@@ -30,9 +30,9 @@
 * включает **Умную рекламорезку** (`smartads`: отключение рекламных флагов, ad-SDK, **маркетинговых каналов уведомлений** и авто-тумблеров на экране для **ColorOS, HyperOS, OriginOS (vivo), MagicOS (Honor) и Samsung One UI**, НЕ удаляя Магазин, Браузер и обновления);
 * включает **Анализатор APK перед установкой** (разбор бинарного `AndroidManifest.xml`, SDK, SHA-256 подписи, опасные права SMS/звонки/спецвозможности, сравнение с версией на телефоне) и установку `.apk` / `.apks` / `.xapk` бандлов;
 * делает **инкрементальный бэкап `DCIM / Pictures / Documents / Download`** на ПК с пропуском уже сохранённых дублей («дозаливка»);
-* даёт **Чеклист твиков глобализации (11 пунктов со статусом)**, **твики экрана и сети без root** (`0.5x`, `120 Гц`, `Breeno Feed / Mi Minus Screen`, `*#*#4636#*#*`, **Wi-Fi ADB 5555 в 1 клик**), **проверку ARB (Anti-Rollback для OnePlus через `oparb.pages.dev`)**, **расширенную матрицу разблокировки загрузчика** (OnePlus/OPPO, Xiaomi, vivo/iQOO, Honor, Samsung Knox, Pixel/Nothing/Motorola, RedMagic/Meizu) и конструктор root-патчей + Overlay / бэкап Qualcomm EFS.
+* даёт **Чеклист твиков глобализации (11 пунктов со статусом «Применён / Не требуется / Только ColorOS» и сроком действия)**, **твики экрана и сети без root** (`0.5x`, **авто-макс. частота по реальной матрице экрана из `dumpsys display`**, `Breeno Feed / Mi Minus Screen`, `*#*#4636#*#*`, **Wi-Fi ADB 5555 в 1 клик `[До перезагрузки]`**), расширенные подсказки при наведении на каждый блок и отдельную вкладку **`Root`** (конструктор Root-патча, Overlay, Qualcomm EFS, перенос `/data/data`, LSPosed-модули, ARB-чекер OnePlus и матрица разблокировки всех брендов);
 * помогает настраивать с ПК: **ввод текста с клавиатуры ПК** на телефон, скриншоты, проверку обновлений тулкита (`update`), сервисы Google (GMS), Private DNS и ColorOS/Xiaomi-твики;
-* проверяет наличие кастомных прошивок (`romwatch`) под модель телефона, отображает цветной **Живой журнал** справа и даёт ссылки на гайды Root (`OnePlus16-Jailbreak`, `KernelSU`, `APatch`, `Magisk`) + конструктор root-патча.
+* проверяет наличие кастомных прошивок (`romwatch`) и ведёт по маршруту **Этап 1: гайд разблокировки загрузчика под ваш бренд -> Этап 2: пошаговый гайд установки найденного ROM**, отображает цветной **Живой журнал** справа и ссылки на гайды Root (`KernelSU`, `APatch`, `Magisk`, `Shizuku`, `OnePlus16-Jailbreak`).
 
 Отдельного установщика нет: программа работает прямо из папки и ничего не пишет
 в реестр, кроме необязательной задачи планировщика для слежения за прошивками.
@@ -142,6 +142,7 @@ toolkit.cmd unlockprep                  подготовка к разблоки
 toolkit.cmd smartads [-Apply] [-MuteChannels] [-UiAuto]   умная рекламорезка (сохранить Магазин/Браузер)
 toolkit.cmd shizuku [-Install] [-Start] установка и запуск Shizuku по ADB без root
 toolkit.cmd unused [-Days 30] [-All]        список давно неиспользуемых приложений (Last Used)
+toolkit.cmd pushboost [-Apply] [-GmsOnly] [-NoFreezer]  CN ColorOS Пуш-буст (фон GMS + анти-заморозка)
 ```
 
 Общие ключи: `-Serial <id>`, если подключено несколько телефонов.

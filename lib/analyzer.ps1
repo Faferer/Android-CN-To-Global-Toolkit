@@ -369,9 +369,67 @@ function Invoke-MediaBackup {
     return [pscustomobject]@{ OutputDir = $baseOut; Copied = $copied; Skipped = $skipped; Failed = $failed; Megabytes = $mb }
 }
 
+function Get-DisplayCapabilities {
+    param($Profile = $null, $Installed = $null, $Disabled = $null)
+    Ensure-Device
+    if (-not $Profile) { $Profile = Get-DeviceProfile }
+    if (-not $Installed) { $Installed = Get-PackageSet }
+    if (-not $Disabled) { $Disabled = Get-PackageSet @('-d') }
+
+    $disp = Invoke-Sh 'dumpsys display' -AllowFail
+    $rateSet = New-Object System.Collections.Generic.HashSet[int]
+    foreach ($line in @($disp -split "`r?`n")) {
+        if ($line -match 'supportedModes|DisplayModeRecord|DisplayMode\{|mBaseDisplayInfo|refreshRate=|fps=') {
+            foreach ($m in [regex]::Matches($line, '(?:fps|refreshRate)=([0-9]+(?:\.[0-9]+)?)')) {
+                $v = 0.0
+                if ([double]::TryParse($m.Groups[1].Value, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$v)) {
+                    $hz = [int][Math]::Round($v)
+                    if ($hz -ge 45 -and $hz -le 240) { [void]$rateSet.Add($hz) }
+                }
+            }
+            foreach ($am in [regex]::Matches($line, 'alternativeRefreshRates=\[([^\]]+)\]')) {
+                foreach ($tok in ($am.Groups[1].Value -split ',')) {
+                    $v = 0.0
+                    if ([double]::TryParse($tok.Trim(), [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$v)) {
+                        $hz = [int][Math]::Round($v)
+                        if ($hz -ge 45 -and $hz -le 240) { [void]$rateSet.Add($hz) }
+                    }
+                }
+            }
+        }
+    }
+    $rates = @($rateSet | Sort-Object)
+    $maxHz = if ($rates.Count -gt 0) { [int]$rates[$rates.Count - 1] } else { 0 }
+    $minHz = if ($rates.Count -gt 0) { [int]$rates[0] } else { 0 }
+
+    $curAnim = (Invoke-Sh 'settings get global window_animation_scale' -AllowFail).Trim()
+    $curMin = (Invoke-Sh 'settings get system min_refresh_rate' -AllowFail).Trim()
+    $curPeak = (Invoke-Sh 'settings get system peak_refresh_rate' -AllowFail).Trim()
+
+    $feedTargets = @('com.coloros.assistantscreen', 'com.heytap.pictorial', 'com.mi.globalminusscreen', 'com.miui.android.fashiongallery', 'com.samsung.android.app.spage')
+    $feedPresent = @($feedTargets | Where-Object { $Installed.ContainsKey($_) })
+    $feedActive = @($feedPresent | Where-Object { -not $Disabled.ContainsKey($_) })
+    $su = (Invoke-Sh 'command -v su || echo none' -AllowFail).Trim()
+
+    return [pscustomobject]@{
+        Profile          = $Profile
+        Rates            = $rates
+        MaxHz            = $maxHz
+        MinHz            = $minHz
+        SupportsHighHz   = ($rates.Count -gt 1 -or $maxHz -gt 60)
+        CurAnimScale     = $(if ($curAnim -and $curAnim -ne 'null') { $curAnim } else { '1.0' })
+        CurMinHz         = $(if ($curMin -and $curMin -ne 'null') { $curMin } else { '' })
+        CurPeakHz        = $(if ($curPeak -and $curPeak -ne 'null') { $curPeak } else { '' })
+        FeedPresentCount = $feedPresent.Count
+        FeedActiveCount  = $feedActive.Count
+        HasRoot          = ($su -and $su -ne 'none')
+    }
+}
+
 function Get-GlobalizationStatus {
     Ensure-Device
     $prof = Get-DeviceProfile
+    $feat = Get-FeatureSupport -Profile $prof
     $pkgs = Get-PackageSet
     $disabled = Get-PackageSet @('-d')
 
@@ -380,6 +438,7 @@ function Get-GlobalizationStatus {
 
     $anim = & $getSet 'global' 'window_animation_scale'
     $dns = & $getSet 'global' 'private_dns_mode'
+    $dnsHost = & $getSet 'global' 'private_dns_specifier'
     $nfc = & $getSet 'secure' 'nfc_payment_foreground'
     $adSw = & $getSet 'system' 'oplus_customize_ad_switch'
     $apkV = & $getSet 'global' 'package_verifier_enable'
@@ -387,25 +446,152 @@ function Get-GlobalizationStatus {
     $pwr = & $getSet 'secure' 'speech_assist_power_wakeup'
     $gmsSet = & $getSet 'global' 'oplus_gms_enable'
 
+    $feedPkgs = @('com.coloros.assistantscreen', 'com.heytap.pictorial', 'com.mi.globalminusscreen', 'com.miui.android.fashiongallery', 'com.samsung.android.app.spage')
+    $feedPresent = @($feedPkgs | Where-Object { $pkgs.ContainsKey($_) })
+    $feedActive = @($feedPresent | Where-Object { -not $disabled.ContainsKey($_) })
+
+    $linkPkgs = @('com.oplus.heysynergy', 'com.oplus.synergy')
+    $linkPresent = @($linkPkgs | Where-Object { $pkgs.ContainsKey($_) })
+    $linkActive = @($linkPresent | Where-Object { -not $disabled.ContainsKey($_) })
+
+    $adPkgsColor = @('com.opos.ads', 'com.oplus.statistics.rom', 'com.oplus.metis', 'com.oplus.logkit', 'com.oplus.crashbox', 'com.oplus.commercial', 'com.nearme.instant.platform')
+    $adPkgsMi = @('com.miui.msa.global', 'com.miui.systemAdSolution', 'com.miui.analytics')
+    $adActiveColor = @($adPkgsColor | Where-Object { $pkgs.ContainsKey($_) -and -not $disabled.ContainsKey($_) })
+    $adActiveMi = @($adPkgsMi | Where-Object { $pkgs.ContainsKey($_) -and -not $disabled.ContainsKey($_) })
+
+    $hasNfcHw = $true
+    try {
+        $hw = (Invoke-Sh 'pm has-feature android.hardware.nfc' -AllowFail).Trim()
+        if ($hw -eq 'false') { $hasNfcHw = $false }
+    } catch { }
+
+    $pwrBind = $null
+    try { $pwrBind = Get-PowerBinding } catch { }
+
+    # Проверка ролей Google
+    $roleDialer = (Invoke-Sh 'cmd role get-role-holders --user 0 android.app.role.DIALER' -AllowFail).Trim()
+    $roleSms = (Invoke-Sh 'cmd role get-role-holders --user 0 android.app.role.SMS' -AllowFail).Trim()
+    $hasGoogleRoleApps = ($pkgs.ContainsKey('com.google.android.dialer') -or $pkgs.ContainsKey('com.google.android.apps.messaging') -or $pkgs.ContainsKey('com.android.chrome'))
+    $rolesDone = (($roleDialer -match 'com\.google\.android\.dialer') -or -not $pkgs.ContainsKey('com.google.android.dialer')) -and (($roleSms -match 'com\.google\.android\.apps\.messaging') -or -not $pkgs.ContainsKey('com.google.android.apps.messaging'))
+
+    $makeRow = {
+        param([string]$Id, [string]$Title, [string]$Category, [bool]$Applied, [bool]$Eligible, [string]$StatusKind, [string]$StatusText, [string]$Persist, [string]$Desc)
+        [pscustomobject]@{
+            Id          = $Id
+            Title       = $Title
+            Category    = $Category
+            Applied     = $Applied
+            Eligible    = $Eligible
+            StatusKind  = $StatusKind   # Applied | Pending | NotNeeded | NotSupported
+            StatusText  = $StatusText
+            Persistence = $Persist
+            Desc        = $Desc
+        }
+    }
+
     $items = New-Object System.Collections.Generic.List[object]
-    $items.Add([pscustomobject]@{ Id = 'breeno_feed';   Title = 'Боковой свайп: убрать китайский Breeno Feed / Minus Screen'; Category = 'Экран';   Applied = ((& $isOff 'com.coloros.assistantscreen') -and (& $isOff 'com.mi.globalminusscreen')); Desc = 'Отключает com.coloros.assistantscreen / Mi Minus Screen' })
-    $items.Add([pscustomobject]@{ Id = 'gms_doze';      Title = 'Активировать GMS + проверка Play Маркета';                Category = 'Google';  Applied = ($pkgs.ContainsKey('com.google.android.gms') -and ($gmsSet -ne '0')); Desc = 'oplus_gms_enable=1 + Doze whitelist для GMS/Play/Android Auto' })
-    $items.Add([pscustomobject]@{ Id = 'linkwin';       Title = 'Link to Windows: снять китайский перехват (HeySynergy)';    Category = 'Google';  Applied = (& $isOff 'com.oplus.heysynergy'); Desc = 'Отключает HeySynergy и снимает ограничения с Link to Windows' })
-    $items.Add([pscustomobject]@{ Id = 'nfc';           Title = 'NFC-оплата (Mir Pay / SberPay / T-Pay приоритет)';          Category = 'Платежи'; Applied = (($nfc -eq '1') -and (& $isOff 'com.finshell.wallet')); Desc = 'nfc_payment_foreground=1 + отключение FinShell и UnionPay TSM' })
-    $items.Add([pscustomobject]@{ Id = 'ads';           Title = 'Отключить китайскую рекламу и телеметрию оболочки';         Category = 'Приватность'; Applied = (($adSw -eq '0') -and (& $isOff 'com.opos.ads') -and (& $isOff 'com.miui.analytics')); Desc = 'Отключение рекламных флагов и телеметрии ColorOS / HyperOS' })
-    $items.Add([pscustomobject]@{ Id = 'apkcheck';      Title = 'Отключить китайскую проверку установки APK';                Category = 'Система'; Applied = (($apkV -eq '0') -and (& $isOff 'com.oplus.appdetail')); Desc = 'package_verifier_enable=0 + oplus_app_install_check=0' })
-    $items.Add([pscustomobject]@{ Id = 'roles';         Title = 'Назначить Google Телефон / Сообщения / Chrome по умолчанию'; Category = 'Контакты'; Applied = $false; Desc = 'cmd role DIALER / SMS / BROWSER на приложения Google' })
-    $items.Add([pscustomobject]@{ Id = 'search';        Title = 'Вернуть поиск по точкам рабочего стола (ColorOS)';           Category = 'Экран';   Applied = ($srch -eq '1'); Desc = 'supportIndicatorEntryMenu=1' })
-    $items.Add([pscustomobject]@{ Id = 'power';         Title = 'Отключить китайский Breeno с кнопки питания';               Category = 'Кнопка';  Applied = ($pwr -eq '0'); Desc = 'speech_assist_power_wakeup=0' })
-    $items.Add([pscustomobject]@{ Id = 'anim_05';       Title = 'Ускорить анимации системы до 0.5x';                         Category = 'Экран';   Applied = ($anim -eq '0.5'); Desc = 'window / transition / animator scale = 0.5' })
-    $items.Add([pscustomobject]@{ Id = 'dns_adguard';   Title = 'Приватный DNS AdGuard (блокировка рекламы без root)';       Category = 'Сеть';    Applied = ($dns -eq 'hostname'); Desc = 'private_dns_specifier = dns.adguard-dns.com' })
+
+    # 1. Боковой экран Breeno / Minus Screen
+    if ($feedPresent.Count -eq 0) {
+        $items.Add((& $makeRow 'breeno_feed' 'Боковой свайп: убрать китайский Breeno Feed / Minus Screen' 'Экран' $false $false 'NotNeeded' 'Не требуется' 'Постоянно (после OTA проверить)' 'На этой прошивке нет Breeno Feed / Minus Screen / Samsung Free'))
+    } elseif ($feedActive.Count -eq 0) {
+        $items.Add((& $makeRow 'breeno_feed' 'Боковой свайп: убрать китайский Breeno Feed / Minus Screen' 'Экран' $true $false 'Applied' 'Применён' 'Постоянно (после OTA проверить)' 'Боковой рекламный экран уже отключён'))
+    } else {
+        $items.Add((& $makeRow 'breeno_feed' 'Боковой свайп: убрать китайский Breeno Feed / Minus Screen' 'Экран' $false $true 'Pending' 'Не применён' 'Постоянно (после OTA проверить)' ('Отключит: ' + ($feedActive -join ', '))))
+    }
+
+    # 2. GMS
+    if ($pkgs.ContainsKey('com.google.android.gms') -and ($gmsSet -ne '0') -and (-not $prof.IsCn)) {
+        $items.Add((& $makeRow 'gms_doze' 'Активировать GMS + проверка Play Маркета' 'Google' $true $false 'Applied' 'Уже так (Global)' 'Постоянно' 'На Global-прошивке сервисы Google уже встроены и активны'))
+    } elseif ($pkgs.ContainsKey('com.google.android.gms') -and ($gmsSet -ne '0')) {
+        $items.Add((& $makeRow 'gms_doze' 'Активировать GMS + проверка Play Маркета' 'Google' $true $true 'Applied' 'Применён' 'Постоянно' 'oplus_gms_enable=1 + Doze whitelist для GMS/Play'))
+    } else {
+        $items.Add((& $makeRow 'gms_doze' 'Активировать GMS + проверка Play Маркета' 'Google' $false $true 'Pending' 'Не применён' 'Постоянно' 'Включит Google Mobile Services и белый список Doze'))
+    }
+
+    # 3. Link to Windows
+    if ($linkPresent.Count -eq 0 -and -not $pkgs.ContainsKey('com.microsoft.appmanager')) {
+        $items.Add((& $makeRow 'linkwin' 'Link to Windows: снять китайский перехват (HeySynergy)' 'Google' $false $false 'NotNeeded' 'Не требуется' 'Постоянно' 'Нет китайского перехватчика HeySynergy и не установлен Link to Windows'))
+    } elseif ($linkActive.Count -eq 0 -and ($pkgs.ContainsKey('com.microsoft.appmanager') -or -not $prof.IsColorOs)) {
+        $items.Add((& $makeRow 'linkwin' 'Link to Windows: снять китайский перехват (HeySynergy)' 'Google' $true $false 'Applied' 'Уже так' 'Постоянно' 'HeySynergy отсутствует или отключён'))
+    } else {
+        $items.Add((& $makeRow 'linkwin' 'Link to Windows: снять китайский перехват (HeySynergy)' 'Google' $false $true 'Pending' 'Не применён' 'Постоянно' 'Отключает HeySynergy и снимает фон с Link to Windows'))
+    }
+
+    # 4. NFC
+    if (-not $hasNfcHw) {
+        $items.Add((& $makeRow 'nfc' 'NFC-оплата (Mir Pay / SberPay / T-Pay приоритет)' 'Платежи' $false $false 'NotSupported' 'Нет NFC' 'Постоянно' 'Устройство не сообщает о наличии NFC-чипа'))
+    } elseif (($nfc -eq '1') -and (& $isOff 'com.finshell.wallet') -and (& $isOff 'com.unionpay.tsmservice')) {
+        $items.Add((& $makeRow 'nfc' 'NFC-оплата (Mir Pay / SberPay / T-Pay приоритет)' 'Платежи' $true $false 'Applied' 'Применён' 'Постоянно' 'nfc_payment_foreground=1, FinShell/UnionPay отключены или отсутствуют'))
+    } else {
+        $items.Add((& $makeRow 'nfc' 'NFC-оплата (Mir Pay / SberPay / T-Pay приоритет)' 'Платежи' $false $true 'Pending' 'Не применён' 'Постоянно' 'nfc_payment_foreground=1 + отключение FinShell и UnionPay TSM'))
+    }
+
+    # 5. Реклама и телеметрия оболочки
+    if (-not ($prof.IsColorOs -or $prof.IsXiaomi)) {
+        $items.Add((& $makeRow 'ads' 'Отключить китайскую рекламу и телеметрию оболочки' 'Приватность' $false $false 'NotNeeded' 'Через Умную рекламорезку' 'Постоянно (после OTA проверить)' ('На ' + $prof.RomName + ' реклама ColorOS/MIUI отсутствует; используйте «Умная рекламорезка» или AdGuard DNS')))
+    } elseif (($prof.IsColorOs -and $adActiveColor.Count -eq 0 -and ($adSw -eq '0' -or -not $prof.IsCn)) -or ($prof.IsXiaomi -and $adActiveMi.Count -eq 0)) {
+        $items.Add((& $makeRow 'ads' 'Отключить китайскую рекламу и телеметрию оболочки' 'Приватность' $true $false 'Applied' 'Применён' 'Постоянно (после OTA проверить)' 'Системные рекламные пакеты уже отключены или отсутствуют'))
+    } else {
+        $items.Add((& $makeRow 'ads' 'Отключить китайскую рекламу и телеметрию оболочки' 'Приватность' $false $true 'Pending' 'Не применён' 'Постоянно (после OTA проверить)' 'Отключение рекламных флагов и телеметрии ColorOS / HyperOS'))
+    }
+
+    # 6. Китайская проверка APK ColorOS
+    if (-not $prof.IsColorOs) {
+        $items.Add((& $makeRow 'apkcheck' 'Отключить китайскую проверку установки APK' 'Система' $false $false 'NotNeeded' 'Не требуется' 'Постоянно' 'Китайская проверка безопасности APK ColorOS (appdetail) на этой прошивке отсутствует'))
+    } elseif (-not $prof.IsCn -and (& $isOff 'com.oplus.appdetail')) {
+        $items.Add((& $makeRow 'apkcheck' 'Отключить китайскую проверку установки APK' 'Система' $true $false 'Applied' 'Не требуется (Global)' 'Постоянно' 'На Global-прошивке com.oplus.appdetail отсутствует; Play Protect управляется на экране разработчика'))
+    } elseif (($apkV -eq '0') -and (& $isOff 'com.oplus.appdetail')) {
+        $items.Add((& $makeRow 'apkcheck' 'Отключить китайскую проверку установки APK' 'Система' $true $false 'Applied' 'Применён' 'Постоянно' 'oplus_app_install_check=0 и com.oplus.appdetail отключён'))
+    } else {
+        $items.Add((& $makeRow 'apkcheck' 'Отключить китайскую проверку установки APK' 'Система' $false $true 'Pending' 'Не применён' 'Постоянно' 'Отключает com.oplus.appdetail и китайский флаг проверки APK'))
+    }
+
+    # 7. Роли Google
+    if (-not $hasGoogleRoleApps) {
+        $items.Add((& $makeRow 'roles' 'Назначить Google Телефон / Сообщения / Chrome по умолчанию' 'Контакты' $false $false 'NotNeeded' 'Нет приложений' 'Постоянно' 'Установите Google Телефон / Сообщения / Chrome из Play Store или Каталога'))
+    } elseif ($rolesDone) {
+        $items.Add((& $makeRow 'roles' 'Назначить Google Телефон / Сообщения / Chrome по умолчанию' 'Контакты' $true $false 'Applied' 'Применён' 'Постоянно' 'Google Телефон / Сообщения уже назначены по умолчанию'))
+    } else {
+        $items.Add((& $makeRow 'roles' 'Назначить Google Телефон / Сообщения / Chrome по умолчанию' 'Контакты' $false $true 'Pending' 'Не применён' 'Постоянно' 'cmd role DIALER / SMS / BROWSER на приложения Google'))
+    }
+
+    # 8. Поиск по точкам рабочего стола ColorOS
+    if (-not $feat.SearchDots) {
+        $items.Add((& $makeRow 'search' 'Вернуть поиск по точкам рабочего стола (ColorOS)' 'Экран' $false $false 'NotSupported' 'Только ColorOS' 'Постоянно' 'Работает только на лаунчере ColorOS (на этой прошивке недоступно)'))
+    } elseif ($srch -eq '1') {
+        $items.Add((& $makeRow 'search' 'Вернуть поиск по точкам рабочего стола (ColorOS)' 'Экран' $true $false 'Applied' 'Применён' 'Постоянно' 'supportIndicatorEntryMenu=1 уже активен'))
+    } elseif ((-not $prof.IsCn) -and ($srch -notin @('0', '1'))) {
+        $items.Add((& $makeRow 'search' 'Вернуть поиск по точкам рабочего стола (ColorOS)' 'Экран' $false $false 'NotNeeded' 'Не требуется (Global)' 'Постоянно' 'На этой сборке OxygenOS/Global ключ supportIndicatorEntryMenu не используется (глобальный поиск в Настройках рабочего стола)'))
+    } else {
+        $items.Add((& $makeRow 'search' 'Вернуть поиск по точкам рабочего стола (ColorOS)' 'Экран' $false $true 'Pending' 'Не применён' 'Постоянно' 'Включает supportIndicatorEntryMenu=1 для поиска по точкам'))
+    }
+
+    # 9. Кнопка питания Breeno
+    if (-not $feat.PowerButton -or $null -eq $pwrBind) {
+        $items.Add((& $makeRow 'power' 'Отключить китайский Breeno с кнопки питания' 'Кнопка' $false $false 'NotNeeded' 'Не требуется' 'Постоянно' 'На этой прошивке нет привязки китайского Breeno к кнопке питания'))
+    } elseif ($pwr -eq '0') {
+        $items.Add((& $makeRow 'power' 'Отключить китайский Breeno с кнопки питания' 'Кнопка' $true $false 'Applied' 'Применён' 'Постоянно' 'speech_assist_power_wakeup=0 уже отключён'))
+    } else {
+        $items.Add((& $makeRow 'power' 'Отключить китайский Breeno с кнопки питания' 'Кнопка' $false $true 'Pending' 'Не применён' 'Постоянно' 'speech_assist_power_wakeup=0 — убирает Breeno с удержания кнопки'))
+    }
+
+    # 10. Анимации 0.5x
+    $items.Add((& $makeRow 'anim_05' 'Ускорить анимации системы до 0.5x' 'Экран' ($anim -eq '0.5') $true $(if ($anim -eq '0.5') { 'Applied' } else { 'Pending' }) $(if ($anim -eq '0.5') { 'Применён' } else { 'Не применён' }) 'Постоянно (пока не измените)' 'window / transition / animator scale = 0.5'))
+
+    # 11. Приватный DNS AdGuard
+    $isAdg = ($dns -eq 'hostname' -and $dnsHost -match 'adguard')
+    $dnsSt = if ($isAdg) { 'Applied' } elseif ($dns -eq 'hostname') { 'Applied' } else { 'Pending' }
+    $dnsTxt = if ($isAdg) { 'Применён' } elseif ($dns -eq 'hostname') { ('Другой DNS (' + $dnsHost + ')') } else { 'Не применён' }
+    $items.Add((& $makeRow 'dns_adguard' 'Приватный DNS AdGuard (блокировка рекламы без root)' 'Сеть' ($dns -eq 'hostname') $true $dnsSt $dnsTxt 'Постоянно' 'private_dns_specifier = dns.adguard-dns.com'))
+
     return $items.ToArray()
 }
 
 function Invoke-DisplayTweaks {
     param(
         [ValidateSet('status', 'anim05', 'anim10', 'maxhz', 'autohz', 'feed_off', 'dev_menu', 'radio_menu', 'wifi_adb_on')][string]$Action = 'status',
-        [string]$Hz = '120'
+        [string]$Hz = 'auto'
     )
     Ensure-Device
     switch ($Action) {
@@ -415,7 +601,7 @@ function Invoke-DisplayTweaks {
                 @{ Ns = 'global'; Key = 'transition_animation_scale'; Val = '0.5' }
                 @{ Ns = 'global'; Key = 'animator_duration_scale'; Val = '0.5' }
             )
-            Ok 'Анимации ускорены до 0.5x'
+            Ok 'Анимации ускорены до 0.5x [Постоянно, до смены или сброса].'
         }
         'anim10' {
             Set-SettingsSafe @(
@@ -423,36 +609,56 @@ function Invoke-DisplayTweaks {
                 @{ Ns = 'global'; Key = 'transition_animation_scale'; Val = '1.0' }
                 @{ Ns = 'global'; Key = 'animator_duration_scale'; Val = '1.0' }
             )
-            Ok 'Анимации возвращены к стандарту (1.0x)'
+            Ok 'Анимации возвращены к стандарту (1.0x) [Постоянно].'
         }
         'maxhz' {
+            $caps = Get-DisplayCapabilities
+            $targetHz = $Hz
+            if (-not $targetHz -or $targetHz -eq 'auto') {
+                if ($caps.MaxHz -gt 0) { $targetHz = [string]$caps.MaxHz } else { $targetHz = '90' }
+            }
+            $hzInt = 0
+            [void][int]::TryParse($targetHz, [ref]$hzInt)
+            if ($caps.Rates.Count -le 1 -and $caps.MaxHz -eq 60) {
+                Warn 'Матрица этого устройства поддерживает только 60 Гц — фиксация повышенной герцовки не требуется.'
+                return
+            }
+            if ($caps.MaxHz -gt 0 -and $hzInt -gt $caps.MaxHz) {
+                Warn ('Запрошено ' + $hzInt + ' Гц, но матрица поддерживает максимум ' + $caps.MaxHz + ' Гц. Ставлю ' + $caps.MaxHz + ' Гц.')
+                $targetHz = [string]$caps.MaxHz
+            }
             Set-SettingsSafe @(
-                @{ Ns = 'system'; Key = 'min_refresh_rate'; Val = $Hz }
-                @{ Ns = 'system'; Key = 'peak_refresh_rate'; Val = $Hz }
+                @{ Ns = 'system'; Key = 'min_refresh_rate'; Val = $targetHz }
+                @{ Ns = 'system'; Key = 'peak_refresh_rate'; Val = $targetHz }
             )
-            Ok ('Установлена принудительная герцовка: ' + $Hz + ' Гц (если поддерживается прошивкой)')
+            $supTxt = if ($caps.Rates.Count -gt 0) { ' (матрица: ' + ($caps.Rates -join '/') + ' Гц)' } else { '' }
+            Ok ('Установлена максимальная герцовка: ' + $targetHz + ' Гц' + $supTxt + ' [Постоянно, LTPO/режим энергосбережения может снижать в простое].')
         }
         'autohz' {
             Invoke-Sh 'settings delete system min_refresh_rate' -AllowFail | Out-Null
             Invoke-Sh 'settings delete system peak_refresh_rate' -AllowFail | Out-Null
-            Ok 'Возвращена адаптивная герцовка (Авто)'
+            Ok 'Возвращена адаптивная герцовка (Авто) [Постоянно].'
         }
         'feed_off' {
             $targets = @('com.coloros.assistantscreen', 'com.heytap.pictorial', 'com.mi.globalminusscreen', 'com.miui.android.fashiongallery', 'com.samsung.android.app.spage')
-            $snap = $null
-            try { $snap = New-RestorePoint -Reason 'feed-off' -Packages $targets } catch { }
-            $changed = Invoke-PackageToggleBatch -Packages $targets -Action 'Disable' -Reason 'feed-off' -Note 'отключение китайского бокового экрана'
-            if ($changed) { Ok 'Китайский боковой экран (Breeno Feed / Minus Screen) отключён' } else { Ok 'Уже отключён или отсутствует на прошивке' }
-            if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
+            $installed = Get-PackageSet
+            $disabled = Get-PackageSet @('-d')
+            $toDisable = @($targets | Where-Object { $installed.ContainsKey($_) -and -not $disabled.ContainsKey($_) })
+            if ($toDisable.Count -eq 0) {
+                Ok 'Китайский / фирменный боковой экран (Breeno Feed / Minus Screen / Samsung Free) уже отключён или отсутствует — действие не требуется.'
+                return
+            }
+            $changed = Invoke-PackageToggleBatch -Packages $toDisable -Action 'Disable' -Reason 'feed-off' -Note 'отключение китайского бокового экрана'
+            if ($changed) { Ok 'Боковой экран отключён [Постоянно, после крупного OTA проверить повторно].' } else { Ok 'Уже отключён или отсутствует на прошивке' }
         }
         'dev_menu' {
             Invoke-Sh 'am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS' -AllowFail | Out-Null
-            Ok 'Открыты параметры разработчика на телефоне'
+            Ok 'Открыты параметры разработчика на телефоне [Однократное действие].'
         }
         'radio_menu' {
             Invoke-Sh 'am start -n com.android.phone/.settings.RadioInfo' -AllowFail | Out-Null
             Invoke-Sh 'am start -n com.android.settings/.RadioInfo' -AllowFail | Out-Null
-            Ok 'Отправлен запрос на открытие меню сети (*#*#4636#*#*)'
+            Ok 'Отправлен запрос на открытие меню сети (*#*#4636#*#*) [Однократное действие].'
         }
         'wifi_adb_on' {
             Invoke-Adb -Arguments @('-s', $script:Serial, 'tcpip', '5555') -Timeout 15 | Out-Null
@@ -464,19 +670,20 @@ function Invoke-DisplayTweaks {
             if (-not $ip -and $ipRaw.Trim() -match '^\d+\.\d+\.\d+\.\d+$') { $ip = $ipRaw.Trim() }
             if ($ip -match '^\d+\.\d+\.\d+\.\d+$') {
                 Invoke-Adb -Arguments @('connect', ($ip + ':5555')) -Timeout 15 -AllowFail | Out-Null
-                Ok ('Wi-Fi ADB включён и подключён по ' + $ip + ':5555 — теперь кабель можно отключить!')
+                Ok ('Wi-Fi ADB включён и подключён по ' + $ip + ':5555 [До перезагрузки телефона] — теперь кабель можно отключить!')
             } else {
-                Ok 'Порт ADB TCP/5555 открыт на телефоне. Подключитесь по IP телефона: adb connect <IP>:5555'
+                Ok 'Порт ADB TCP/5555 открыт на телефоне [До перезагрузки]. Подключитесь по IP: adb connect <IP>:5555'
             }
         }
         default {
-            $prof = Get-DeviceProfile
-            $w = (Invoke-Sh 'settings get global window_animation_scale' -AllowFail).Trim()
-            $m = (Invoke-Sh 'settings get system min_refresh_rate' -AllowFail).Trim()
-            $p = (Invoke-Sh 'settings get system peak_refresh_rate' -AllowFail).Trim()
-            Head ('Твики экрана и оболочки (' + $prof.Model + ')')
-            Say ('  Шкала анимаций:   ' + $(if ($w -and $w -ne 'null') { $w } else { '1.0' }))
-            Say ('  Герцовка мин/пик: ' + $(if ($m -and $m -ne 'null') { $m } else { (T 'авто') }) + ' / ' + $(if ($p -and $p -ne 'null') { $p } else { (T 'авто') }))
+            $caps = Get-DisplayCapabilities
+            $ratesStr = if ($caps.Rates.Count -gt 0) {
+                ($caps.Rates -join ' / ') + ' ' + (T 'Гц (макс. ') + $caps.MaxHz + ' ' + (T 'Гц)')
+            } else { (T 'не определена') }
+            Head ('Твики экрана и оболочки (' + $caps.Profile.Model + ')')
+            Say ((T '  Частоты матрицы:  ') + $ratesStr)
+            Say ('  Шкала анимаций:   ' + $caps.CurAnimScale)
+            Say ('  Герцовка мин/пик: ' + $(if ($caps.CurMinHz) { $caps.CurMinHz } else { (T 'авто') }) + ' / ' + $(if ($caps.CurPeakHz) { $caps.CurPeakHz } else { (T 'авто') }))
         }
     }
 }
@@ -857,4 +1064,147 @@ function Get-AppUsageStats {
     }
 
     return @($rows | Sort-Object @{ Expression = 'DaysUnused'; Descending = $true }, @{ Expression = 'LaunchCount'; Descending = $false }, @{ Expression = 'Title'; Descending = $false })
+}
+
+function Get-RomFlashFlow {
+    param([string]$RomTitle = '', [string]$RomUrl = '')
+    $u = Get-MultiVendorUnlockStatus
+    $p = $u.Profile
+    $codename = ([string]$p.Device).Trim()
+    $unlockBlocked = ($p.Family -in @('vivo / iQOO', 'Honor'))
+    $isUnlocked = ($u.BootState -eq 'Разблокирован')
+
+    $wikiUrl = if ($codename) { 'https://wiki.lineageos.org/devices/' + $codename + '/install' } else { 'https://wiki.lineageos.org/devices/' }
+    $flashUrl = if ($RomUrl -and $RomUrl -match '^https?://') { $RomUrl } else { $wikiUrl }
+
+    $unlockSteps = New-Object System.Collections.Generic.List[string]
+    if ($isUnlocked) {
+        $unlockSteps.Add('Загрузчик уже разблокирован (verifiedbootstate=orange / flash.locked=0) — можно сразу переходить к Этапу 2 (прошивка ROM).')
+    } elseif ($unlockBlocked) {
+        $unlockSteps.Add('Официальная разблокировка загрузчика для этого бренда ЗАКРЫТА производителем — установка кастомных прошивок и TWRP невозможна.')
+        $unlockSteps.Add('Используйте безопасную глобализацию без root: Shizuku + Умная рекламорезка + Чеклист твиков на вкладке «Сервис».')
+    } else {
+        $unlockSteps.Add('1. Сделайте полный бэкап (Перенос + Быстрый бэкап DCIM) — разблокировка ПОЛНОСТЬЮ сотрёт память телефона.')
+        if ($p.Family -eq 'Xiaomi' -or $p.IsXiaomi) {
+            $unlockSteps.Add('2. Включите OEM Unlock и привяжите Mi-аккаунт в «Статус Mi Unlock» (через мобильную сеть), затем подайте заявку через Mi Community / HyperOS Bypass.')
+            $unlockSteps.Add('3. Скачайте MiUnlockTool на ПК, переведите телефон в Fastboot (громкость вниз + питание) и выполните разблокировку.')
+        } elseif ($p.Family -eq 'Samsung') {
+            $unlockSteps.Add('2. ВНИМАНИЕ: разблокировка Samsung прожигает Knox e-fuse 0x1 навсегда (отключатся Samsung Pass / Pay / Защищённая папка).')
+            $unlockSteps.Add('3. Включите OEM Unlock в параметрах разработчика, зажмите обе клавиши громкости при подключении кабеля (Download Mode) -> длинное нажатие Громкость+.')
+        } elseif ($p.Family -eq 'OnePlus' -or $p.IsColorOs) {
+            if ($p.IsCn -or $p.Family -in @('OPPO', 'realme')) {
+                $unlockSteps.Add('2. Для CN OnePlus / OPPO / realme восстановите 12 служб (Deep Testing), установите DeepTesting.apk и дождитесь одобрения заявки.')
+            } else {
+                $unlockSteps.Add('2. Включите «Заводская разблокировка (OEM Unlock)» в Параметрах разработчика.')
+            }
+            $unlockSteps.Add('3. Проверьте индекс ARB (anti-rollback), перезагрузитесь в fastboot (`adb reboot bootloader`) и выполните `fastboot flashing unlock`.')
+        } else {
+            $unlockSteps.Add('2. Включите «Заводская разблокировка (OEM Unlock)» в Параметрах разработчика.')
+            $unlockSteps.Add('3. Переведите телефон в fastboot (`adb reboot bootloader`) и выполните `fastboot flashing unlock` (для Motorola сначала получите код на портале).')
+        }
+    }
+
+    $flashSteps = New-Object System.Collections.Generic.List[string]
+    if ($unlockBlocked) {
+        $flashSteps.Add('Недоступно без разблокированного загрузчика.')
+    } else {
+        $flashSteps.Add('1. Убедитесь, что загрузчик РАЗБЛОКИРОВАН (Этап 1 завершён) и версия стоковой прошивки / Vendor совпадает с требованиями темы ROM (на OnePlus проверьте ARB!).')
+        $flashSteps.Add('2. Скачайте архив ROM, совместимые GApps (если ROM без Google-сервисов) и файлы Recovery (`boot.img` / `vendor_boot.img` / `recovery.img`).')
+        $flashSteps.Add('3. В режиме fastboot прошейте Recovery по инструкции конкретной темы (`fastboot flash recovery ...` или `fastboot flash boot ...`) и перезагрузитесь в Recovery.')
+        $flashSteps.Add('4. В Recovery выполните `Factory Reset -> Format Data / Factory Reset` (обязательно при первом переходе со стока).')
+        $flashSteps.Add('5. Выберите `Apply Update -> Apply from ADB` и прошейте архив командой `adb sideload <имя_прошивки>.zip`, затем (при необходимости) GApps и перезагрузитесь.')
+    }
+
+    return [pscustomobject]@{
+        Unlock        = $u
+        RomTitle      = $RomTitle
+        UnlockBlocked = $unlockBlocked
+        IsUnlocked    = $isUnlocked
+        UnlockUrl     = $u.GuideUrl
+        FlashUrl      = $flashUrl
+        WikiUrl       = $wikiUrl
+        UnlockSteps   = $unlockSteps.ToArray()
+        FlashSteps    = $flashSteps.ToArray()
+    }
+}
+
+function Invoke-CnPushBoost {
+    param(
+        [switch]$Apply,
+        [switch]$GmsOnly,
+        [switch]$NoFreezer
+    )
+    Ensure-Device
+    $prof = Get-DeviceProfile
+    $installed = Get-PackageSet
+    $disabled = Get-PackageSet @('-d')
+    $third = Get-PackageSet @('-3')
+
+    $googlePkgs = @(
+        'com.google.android.gms',
+        'com.google.android.gsf',
+        'com.android.vending',
+        'com.google.android.googlequicksearchbox',
+        'com.google.android.gm',
+        'com.google.android.projection.gearhead'
+    )
+    $targets = New-Object System.Collections.Generic.List[string]
+    foreach ($p in $googlePkgs) {
+        if ($installed.ContainsKey($p) -and -not $disabled.ContainsKey($p) -and -not $targets.Contains($p)) { [void]$targets.Add($p) }
+    }
+    if (-not $GmsOnly) {
+        foreach ($p in $third.Keys) {
+            if ($installed.ContainsKey($p) -and -not $disabled.ContainsKey($p) -and -not $targets.Contains($p)) { [void]$targets.Add($p) }
+        }
+    }
+
+    $phantomCur = (Invoke-Sh 'settings get global settings_enable_monitor_phantom_procs' -AllowFail).Trim()
+    $freezerCur = (Invoke-Sh 'device_config get activity_manager_native_boot use_freezer' -AllowFail).Trim()
+
+    Head ('CN Пуш-буст и анти-заморозка (' + $prof.Model + ')')
+    if (-not $prof.IsCn -and $prof.RomFamily -notin @('coloros', 'hyperos', 'miui')) {
+        Say '  Примечание: на Global Pixel/AOSP пуши обычно работают без агрессивного Doze; буст нужен в основном для CN-прошивок ColorOS / HyperOS.'
+    }
+    Say ('  Целевых пакетов (GMS + сторонние в фоне): ' + $targets.Count)
+    Say ('  Дочерние процессы (phantom_procs): ' + $(if ($phantomCur -and $phantomCur -ne 'null') { $phantomCur } else { 'по умолчанию' }) + ' -> 0')
+    Say ('  Заморозка кеша (use_freezer):      ' + $(if ($freezerCur -and $freezerCur -ne 'null') { $freezerCur } else { 'по умолчанию' }) + ' -> false')
+
+    $okCount = 0
+    if ($Apply) {
+        $snap = $null
+        try { $snap = New-RestorePoint -Reason 'pushboost' -Packages @($targets) } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
+        foreach ($p in $targets) {
+            try {
+                [void](Set-ToolDeviceIdle -Package $p)
+                [void](Set-ToolAppOps -Package $p -Op 'RUN_ANY_IN_BACKGROUND' -Mode 'allow')
+                [void](Set-ToolAppOps -Package $p -Op 'WAKE_LOCK' -Mode 'allow')
+                $okCount++
+            } catch {
+                Say ('  пропуск ' + $p + ': ' + (Format-AdbError $_.Exception.Message))
+            }
+        }
+        if (-not $NoFreezer) {
+            try {
+                [void](Set-ToolSetting -Namespace 'global' -Key 'settings_enable_monitor_phantom_procs' -Value '0')
+                Ok '  settings_enable_monitor_phantom_procs = 0 [Постоянно]'
+            } catch {
+                Say '  phantom_procs: прошивка не подтвердила изменение (не критично).'
+            }
+            Invoke-Sh 'device_config put activity_manager_native_boot use_freezer false' -AllowFail | Out-Null
+            $frzAfter = (Invoke-Sh 'device_config get activity_manager_native_boot use_freezer' -AllowFail).Trim()
+            if ($frzAfter -eq 'false') { Ok '  use_freezer = false (заморозка кешированных приложений отключена) [Постоянно, проверить после OTA]' }
+            else { Say '  use_freezer: отключите «Приостановить работу кешированных приложений» в Параметрах разработчика вручную и перезагрузите.' }
+        }
+        Ok ('Готово: фон и Doze whitelist разрешены для ' + $okCount + ' из ' + $targets.Count + ' приложений [Постоянно].')
+        if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
+    } else {
+        Say '  Запуск: .\toolkit.ps1 pushboost -Apply [-GmsOnly] [-NoFreezer]'
+    }
+
+    Say ''
+    Warn 'ВАЖНО для CN ColorOS 16/17 (без этого пуши всё равно могут пропадать):'
+    Say '  1. Клонирование (Clone Phone): если приложения переносились клоном со старого телефона, FCM push-токены часто ломаются — переустановите мессенджеры и банки с нуля!'
+    Say '  2. На телефоне: Автозапуск = вкл + Связанный запуск = вкл + «замочек» в недавних (для моделей вроде Find X6 обязательно).'
+    Say '  3. Gmail: три полоски -> Настройки -> аккаунт -> «Уведомления о входящих» -> «Уведомлять о каждом сообщении» (вкл).'
+    Say '  4. После правок перезагрузите телефон.'
 }

@@ -318,20 +318,31 @@ function Show-CircleInfo {
     $ga = 'com.google.android.googlequicksearchbox'
     if (-not $installed.ContainsKey($ga)) { Bad 'Приложение Google не установлено' }
     elseif ($disabled.ContainsKey($ga)) { Warn 'Приложение Google отключено — включите: pm enable ' + $ga }
-    else { Ok 'Приложение Google установлено' }
+    else {
+        Ok 'Приложение Google установлено'
+        try {
+            [void](Set-ToolDeviceIdle -Package $ga)
+            [void](Set-ToolAppOps -Package $ga -Op 'RUN_ANY_IN_BACKGROUND' -Mode 'allow')
+            Ok 'Google (googlequicksearchbox) добавлен в Doze whitelist + разрешён фон [Постоянно]'
+        } catch {
+            Warn ('Doze whitelist для Google: ' + (Format-AdbError $_.Exception.Message))
+        }
+    }
     if ($disabled.ContainsKey('com.google.android.gms')) { Bad 'GMS отключён — сначала .\toolkit.ps1 gms' }
     else { Ok 'GMS активен' }
 
     Say ''
-    Say '  Шаги на телефоне:'
+    Say '  Способ 1 (Штатный):'
     Say '   1. Настройки -> Приложения -> Приложения по умолчанию ->'
     Say '      «Помощник и голосовой ввод» -> Google.'
     Say '   2. Приложение Google -> аватар -> Настройки -> «Ассистент» -> включить.'
-    Say '   3. Проверка: удержание кнопки «Домой» или полосы жестов.'
+    Say '   3. Проверка: удержание кнопки «Домой» или полосы жестов (на CN отключите Breeno Touch).'
     Say ''
-    Warn 'На CN-прошивке жест часто занят Breeno Touch.'
-    Say '  Если открывается Breeno: отключите Breeno Touch в спец. возможностях'
-    Say '  или верните навигацию кнопками.'
+    Say '  Способ 2 (CN ColorOS 16/17 без задержки 3–5 сек: Key Mapper + MiCTS + Vivid N.G.):'
+    Say '   - COS 16/17 усыпляет Google, из-за чего MiCTS думает 3–5 сек.'
+    Say '   - Решение: в Key Mapper создайте скрипт из 2 действий (раздел Apps):'
+    Say '     1) Launch voice assistant (будит Google)  ->  2) запуск MiCTS.'
+    Say '   - В Vivid N.G.: Bottom Center -> Hold -> Shortcut -> Perform actions -> ваш скрипт Key Mapper.'
     Invoke-Sh 'am start -a android.settings.VOICE_INPUT_SETTINGS' -AllowFail | Out-Null
     Ok 'Открыл настройки помощника на телефоне.'
 }
@@ -417,9 +428,22 @@ function Enable-Search {
         return
     }
     Head 'Поиск по точкам'
+    $curSrch = (Invoke-Sh 'settings get global supportIndicatorEntryMenu' -AllowFail).Trim()
+    $installed = Get-PackageSet
+    $hasQs = ($installed.ContainsKey('com.heytap.quicksearchbox') -or $installed.ContainsKey('com.oppo.quicksearchbox'))
+    if (-not $profile.IsCn -and $curSrch -notin @('0', '1') -and -not $hasQs) {
+        Ok 'На этой сборке OxygenOS/Global параметр supportIndicatorEntryMenu не используется — действие не требуется (глобальный поиск настраивается в Настройках рабочего стола).'
+        return
+    }
     $snap = $null
     try { $snap = New-RestorePoint -Reason 'search' } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
-    Set-ToolSetting -Namespace 'global' -Key 'supportIndicatorEntryMenu' -Value '1' | Out-Null
+    try {
+        Set-ToolSetting -Namespace 'global' -Key 'supportIndicatorEntryMenu' -Value '1' | Out-Null
+    } catch {
+        Warn 'Эта сборка лаунчера игнорирует supportIndicatorEntryMenu (на Global/новых версиях поиск настраивается в Настройках рабочего стола).'
+        if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
+        return
+    }
     Invoke-Sh 'am force-stop com.android.launcher' -AllowFail | Out-Null
     Invoke-Sh 'input keyevent 3' | Out-Null
     Start-Sleep -Milliseconds 500
@@ -476,9 +500,15 @@ function Disable-PowerAssistant {
     }
     Head 'Кнопка питания'
     $flag = (Invoke-Sh 'settings get secure speech_assist_power_wakeup').Trim()
-    if ($flag -notin @('0', '1')) { throw 'Эта сборка не подтверждает привязку кнопки питания к Breeno.' }
+    if ($flag -notin @('0', '1')) {
+        Ok 'На этой сборке кнопка питания не привязана к Breeno — действие не требуется.'
+        return
+    }
     $feature = Get-OplusFeatureXml
-    if ($feature -notmatch 'name="oplus\.software\.speech_assist_for_breeno"') { throw 'В feature-XML нет привязки Breeno к кнопке питания.' }
+    if ($feature -notmatch 'name="oplus\.software\.speech_assist_for_breeno"') {
+        Ok 'В этой прошивке нет привязки Breeno к кнопке питания — действие не требуется.'
+        return
+    }
     $snap = $null
     try { $snap = New-RestorePoint -Reason 'power' } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
     Set-ToolSetting -Namespace 'secure' -Key 'speech_assist_power_wakeup' -Value '0'

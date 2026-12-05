@@ -732,6 +732,58 @@ Test-Case 'v2.3.0: Samsung One UI 9.0, статистика Last-Used (unused) �
     return ($samOk -and $unRuOk -and $unEnOk -and $mdOk)
 }
 
+Test-Case 'v2.4.0: вкладка Root, матрица Hz из dumpsys display, статус Не требуется и маршрут Unlock->ROM' {
+    Reset-Fake
+
+    # 1. Авто-определение реальной матрицы (90 Гц режим) без ложных 120 Гц
+    $env:OP16_FAKE_90HZ = '1'
+    $hz90Out = ''
+    try {
+        $hz90Out = Run @('display', '-Action', 'maxhz')
+    } finally {
+        Remove-Item Env:\OP16_FAKE_90HZ -ErrorAction SilentlyContinue
+    }
+    $hzOk = ($hz90Out -match '90 Гц') -and ($hz90Out -match '60/90 Гц')
+
+    # 2. Eligibility ("Не требуется" / "Только ColorOS" на Samsung и "Уже так" на Samsung ROM) + Persistence
+    $samGlob = (& {
+        $env:OP16_FAKE_DEVICE = 'samsung'
+        try {
+            $script:Root = $Root
+            . (Join-Path $Root 'lib\core.ps1'); Initialize-Paths
+            . (Join-Path $Root 'lib\device.ps1'); . (Join-Path $Root 'lib\globalize.ps1'); . (Join-Path $Root 'lib\analyzer.ps1')
+            return @(Get-GlobalizationStatus)
+        } finally { Remove-Item Env:\OP16_FAKE_DEVICE -ErrorAction SilentlyContinue }
+    })
+    $srchSam = $samGlob | Where-Object { $_.Id -eq 'search' }
+    $apkSam  = $samGlob | Where-Object { $_.Id -eq 'apkcheck' }
+    $eligOk = ($srchSam -and -not $srchSam.Eligible -and $srchSam.StatusKind -eq 'NotSupported') -and ($apkSam -and -not $apkSam.Eligible -and $apkSam.StatusKind -eq 'NotNeeded')
+
+    # 3. Непадающий search на ColorOS при null + маршрут Get-RomFlashFlow (Этап 1 -> Этап 2)
+    $flowOk = (& {
+        $script:Root = $Root
+        . (Join-Path $Root 'lib\core.ps1'); Initialize-Paths
+        . (Join-Path $Root 'lib\device.ps1'); . (Join-Path $Root 'lib\globalize.ps1'); . (Join-Path $Root 'lib\analyzer.ps1')
+        $fl = Get-RomFlashFlow
+        return ($fl.UnlockSteps.Count -ge 2 -and $fl.FlashSteps.Count -ge 4 -and $fl.WikiUrl -match 'wiki\.lineageos\.org')
+    })
+
+    # 4. CN ColorOS Пуш-буст (pushboost -Apply) + Circle to Search (googlequicksearchbox whitelist + Key Mapper гайд)
+    $pbOut = Run @('pushboost', '-Apply')
+    $pbOk = ($pbOut -match 'settings_enable_monitor_phantom_procs = 0') -and ($pbOut -match 'use_freezer = false') -and ($pbOut -match 'Clone Phone')
+    $cirOut = Run @('circle')
+    $cirOk = ($cirOut -match 'googlequicksearchbox') -and ($cirOut -match 'Key Mapper') -and ($cirOut -match 'MiCTS')
+
+    # 5. EN перевод новых строк в i18n-extra без кириллицы
+    $enChecks = With-Lang 'en' { (Run @('display', '-Action', 'anim05')) + "`n" + (Run @('pushboost', '-Apply')) }
+    $enOk = ($enChecks -match 'Persistent') -and ($enChecks -match 'Clone Phone') -and ($enChecks -notmatch '\p{IsCyrillic}')
+
+    if (-not ($hzOk -and $eligOk -and $flowOk -and $pbOk -and $cirOk -and $enOk)) {
+        Write-Host ("DBG24 hzOk=$hzOk eligOk=$eligOk flowOk=$flowOk pbOk=$pbOk cirOk=$cirOk enOk=$enOk`nHZ=$hz90Out`nPB=$pbOut`nCIR=$cirOut`nEN=$enChecks")
+    }
+    return ($hzOk -and $eligOk -and $flowOk -and $pbOk -and $cirOk -and $enOk)
+}
+
 Write-Host ''
 Write-Host ('Пройдено: ' + $script:Pass + ', провалено: ' + $script:Fail)
 if ($script:Fail -gt 0) { exit 1 }

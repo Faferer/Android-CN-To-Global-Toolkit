@@ -2,9 +2,9 @@
 
 [English](README.en.md) · [Русский](README.md) · [AI / LLM Overview](llms.txt)
 
-[![Version](https://img.shields.io/badge/version-2.3.0-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
+[![Version](https://img.shields.io/badge/version-2.4.0-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)](docs/REQUIREMENTS.md)
-[![Tests](https://img.shields.io/badge/tests-62%20checks-1f6f5c)](tests/run-tests.ps1)
+[![Tests](https://img.shields.io/badge/tests-63%20checks-1f6f5c)](tests/run-tests.ps1)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 > **Universal Windows Android debloater & CN->Global tuner** for **ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, Pixel, Samsung, vivo, and custom ROMs**. Formerly `OnePlus16-Toolkit` — all legacy URLs redirect here automatically.
@@ -22,7 +22,7 @@ What it does:
 * removes and disables unwanted preinstalled apps with critical-package protection + export/import cleanup & battery **presets** (`profiles\*.json`);
 * walks new users through a 5-step **First-Time Setup Wizard** (restore point -> debloat -> rootless globalizer -> starter apps -> messengers);
 * **transfers apps & data** between phones (Method 1 rootless: APK/Split-APK/OBB; Method 2 rooted: full `/data/data` migration with mandatory dual-side `su` scan) featuring duplicate protection and detailed error explanations;
-* enables notifications and sound per channel and sorts by channel count;
+* enables notifications and sound per channel and sorts by channel count, plus **CN ColorOS Push Boost** (`pushboost`: rootless GMS + 3rd-party background/Doze whitelist without `CrossProfileTestApp`, disabling `phantom_procs` & `use_freezer`, with Clone Phone / Recents-lock / Gmail checklist);
 * manages battery optimization: Unrestricted, **Restrict background**, Force-stop, Disable, plus a **Live Running Background Services** monitor;
 * audits **Unused / Least-Used Apps** (`unused` / Last Used) from `dumpsys usagestats` (never-opened & oldest apps first) for safe uninstall/disable with APK backup & restore points;
 * features **App Catalog v6 (64+ curated apps + parallel online search across F-Droid, IzzyOnDroid ~1,400 APKs & GitHub scored by relevance)**, multi-threaded icon caching, theme-aware RU/EN hover tooltips, `#camera` (**GCam Hub** BSG/AGC), **APKMirror (`.apkm`)** & LSPosed modules (`ColorOSNotifyIcon`, `MIUINativeNotifyIcon`, `Sumi`, `Status C17`, `HyperIsland`), plus `v2rayNG`, `Husi`, `NekoBox`, `Happ`, `AmneziaVPN`, `Morphe`, **Morphe Desktop (`.jar`)**, `Morphe Patches`, `MicroG RE`, `Mihon`, `SAI`, `TikTok You`, and `Global Pack (288 APKs)`;
@@ -30,9 +30,9 @@ What it does:
 * provides **Smart Ad Cleaner** (`smartads`: turns off ad flags, pure ad-SDKs, **marketing notification channels**, and optional UI switches across **ColorOS, HyperOS, OriginOS (vivo), MagicOS (Honor) & Samsung One UI** WITHOUT removing Store, Browser, or updates);
 * includes a **Pre-Install APK Analyzer** (parses Binary `AndroidManifest.xml`, SDKs, cert SHA-256, high-risk permissions & device version check) alongside `.apk` / `.apks` / `.xapk` bundle installation;
 * runs **incremental `DCIM / Pictures / Documents / Download` backups** over ADB skipping matching local files;
-* adds an **11-item Globalization Tweaks Checklist**, **rootless display & net tweaks** (`0.5x` animations, `120 Hz`, `Breeno Feed / Mi Minus Screen` removal, `*#*#4636#*#*`, **1-click Wi-Fi ADB 5555**), **live OnePlus Anti-Rollback (ARB) checker** (`oparb.pages.dev`), **extended multi-OEM Bootloader Unlock matrix** (OnePlus/OPPO, Xiaomi, vivo/iQOO, Honor, Samsung Knox, Pixel/Nothing/Motorola, RedMagic/Meizu), and Root Overlay unmount + Qualcomm EFS (`policyman`) safe backup.
+* adds an **11-item Globalization Tweaks Checklist with live eligibility (`Applied / Not needed / ColorOS only`) and persistence tags**, **rootless display & net tweaks** (`0.5x` animations, **auto-detected panel max refresh rate from `dumpsys display`**, `Breeno Feed / Mi Minus Screen` removal, `*#*#4636#*#*`, **1-click Wi-Fi ADB 5555 `[Until reboot]`**), rich hover tooltips on every block, and a dedicated **`Root` tab** (Magisk/KernelSU/APatch module builder, Overlay unmount, Qualcomm EFS backup, `/data/data` transfer, LSPosed group, OnePlus ARB checker, and multi-OEM Bootloader Unlock matrix);
 * includes **PC keyboard text typing** to phone, screenshot capture, toolkit self-update check (`update`), GMS, Private DNS, and ColorOS/Xiaomi tweaks;
-* checks for custom ROMs (`romwatch`), renders a colorized **Live Journal**, and links to Root/GKI guides (`KernelSU`, `APatch`, `Magisk`, `Shizuku`, `OnePlus16-Jailbreak`).
+* checks for custom ROMs (`romwatch`) with a guided **Step 1: Brand Bootloader Unlock Guide -> Step 2: ROM Flashing Guide** flow, renders a colorized **Live Journal**, and links to Root/GKI guides (`KernelSU`, `APatch`, `Magisk`, `Shizuku`, `OnePlus16-Jailbreak`).
 
 There is no installer: the program runs straight from its folder and writes nothing
 to the registry, except an optional scheduled task for the ROM watcher.
@@ -149,6 +149,7 @@ toolkit.cmd unlockprep                  multi-OEM bootloader unlock prep & ARB c
 toolkit.cmd smartads [-Apply] [-MuteChannels] [-UiAuto]   smart OEM ad clean (keeps Store/Browser)
 toolkit.cmd shizuku [-Install] [-Start] download, install & start Shizuku daemon via ADB
 toolkit.cmd unused [-Days 30] [-All]        list least/never-used apps (Last Used)
+toolkit.cmd pushboost [-Apply] [-GmsOnly] [-NoFreezer]  CN ColorOS Push Boost (GMS background & unfreeze)
 ```
 
 Common flag: `-Serial <id>` when several phones are connected.

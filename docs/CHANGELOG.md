@@ -1,5 +1,23 @@
 ﻿# История версий
 
+## 2.4.0 — 05.12.2026
+
+**Отдельная вкладка `Root`, реальная частота матрицы экрана, статус «Не требуется / До перезагрузки» и маршрут `ROM -> Разблокировка -> Прошивка`**
+
+* **Выделенная вкладка `Root` (`lib\gui.ps1`):**
+  * Все функции, требующие `su` (Конструктор Root-патча, Overlay / Google Discover bind-mount, Qualcomm EFS бэкап, Soft Reboot, Перенос `/data/data`, LSPosed-модули), а также подготовка к разблокировке (ARB, Deep Testing, гайды Root) перенесены из «Сервис» на отдельную вкладку `Root` с живым баннером статуса `su`.
+  * Кнопки на обеих вкладках автоматически помечаются и отключаются с объяснением причины после анализа устройства (`[Нет Root]`, `[Не требуется]`, `[Только ColorOS]`).
+* **Реальные твики экрана + срок действия и подсказки (`lib\analyzer.ps1`, `lib\gui-tools.ps1`):**
+  * Убрано хардкодное «Принудительно 120 Гц»: `Get-DisplayCapabilities` читает `supportedModes` из `dumpsys display` и подставляет реальный максимум матрицы (например `90 Гц` на `OnePlus Nord CE` или `120/144 Гц` на флагманах), а для 60-герцовых экранов помечает «Не требуется».
+  * У каждого твика и блока отмечено время жизни (`[Постоянно]`, `[До перезагрузки]` для Wi-Fi ADB и Shizuku, `[После OTA проверить]`, `[Однократно]`) и расширена всплывающая подсказка при наведении.
+* **Умная применимость глобализации (`Get-GlobalizationStatus`, `lib\globalize.ps1`, `lib\extras.ps1`):**
+  * Больше нет ложных сбоев вроде `supportIndicatorEntryMenu -> null` на Global OxygenOS или прошивках без китайских параметров: чеклист показывает статус `Применён` / `Не применён` / `Не требуется` / `Только ColorOS` и причину, а `search`, `power`, `apkcheck` и `ads` корректно пропускают отсутствующие ключи.
+* **Маршрут `ROM Watch -> Разблокировка загрузчика -> Установка ROM` (`Get-RomFlashFlow`, `Gui-RomGuideDialog`, `tools\romwatch.ps1`):**
+  * Если под устройство найдены кастомные прошивки или пользователь открывает раздел прошивок, тулкит ведёт по 2 этапам: сначала **Этап 1 (разблокировка загрузчика и правила бренда / ARB / Knox)**, затем **Этап 2 (пошаговая установка Recovery и `adb sideload`)** со ссылками на LineageOS Wiki / найденный ROM.
+* **CN ColorOS Пуш-буст и обновлённый Circle to Search (`Invoke-CnPushBoost`, `Gui-CnPushBoostDialog`, `Show-CircleInfo`):**
+  * Кнопка/команда `pushboost` без установки `CrossProfileTestApp`/`ACBridge` добавляет GMS и сторонние приложения в Doze whitelist + `RUN_ANY_IN_BACKGROUND`, отключает `settings_enable_monitor_phantom_procs` и `use_freezer` и напоминает про поломку пушей при клонировании Clone Phone, «замочек» в недавних и настройку ярлыков Gmail.
+  * `Circle to Search` (`circle`) теперь автоматически вносит `com.google.android.googlequicksearchbox` в Doze whitelist и дополнен рецептом быстрого запуска на CN ColorOS 16/17 без лага 3–5 сек (`Key Mapper: Launch voice assistant -> MiCTS` + `Vivid N.G.`).
+
 ## 2.3.0 — 05.12.2026
 
 **Калибровка Samsung One UI (`SM-A546E`) и OnePlus (`EB2103`), аудит неиспользуемых приложений (`unused` / Last Used) и Morphe Desktop (`.jar`)**

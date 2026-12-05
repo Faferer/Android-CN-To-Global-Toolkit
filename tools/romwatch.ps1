@@ -239,6 +239,21 @@ if ($items.Count -eq 0) {
         $body = if ($titles.Count -eq 1) { $titles[0] } else { "$($titles.Count) новых: " + (($titles | Select-Object -First 3) -join '; ') }
         [void](Show-Toast "Прошивки: $targetLabel" $body)
     }
+    Say ''
+    Say '=== Маршрут установки найденной прошивки (Этап 1 -> Этап 2) ==='
+    $codename = ([string]$Device).Trim()
+    $famLow = ([string]$Family).ToLowerInvariant()
+    if ($famLow -match 'vivo|iqoo|honor') {
+        Info '  Этап 1 (Загрузчик): для этого бренда официальная разблокировка ЗАКРЫТА производителем — установка кастомов невозможна.'
+    } elseif ($famLow -match 'xiaomi|redmi|poco') {
+        Info '  Этап 1 (Разблокировка): привяжите Mi-аккаунт + HyperOS Bypass / MiUnlockTool -> https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass'
+    } elseif ($famLow -match 'samsung') {
+        Info '  Этап 1 (Разблокировка): ВНИМАНИЕ — Knox e-fuse 0x1 необратим; OEM Unlock -> Download Mode -> https://www.xdaforums.com/'
+    } else {
+        Info '  Этап 1 (Разблокировка): Deep Testing (CN) / OEM Unlock -> fastboot flashing unlock + проверка ARB -> https://oparb.pages.dev/'
+    }
+    $wikiInst = if ($codename) { 'https://wiki.lineageos.org/devices/' + $codename + '/install' } else { 'https://wiki.lineageos.org/devices/' }
+    Info ('  Этап 2 (Прошивка ПОСЛЕ разблокировки): бэкап -> fastboot flash boot/recovery -> Format Data -> adb sideload rom.zip | ' + $wikiInst)
 }
 if ($script:SourcesFailed -gt 0) {
     Say ("Часть источников недоступна: " + $script:SourcesFailed)

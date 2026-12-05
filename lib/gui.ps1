@@ -220,6 +220,7 @@ function Apply-Language {
         $script:Gui.LangButton.Text = if ((Get-Lang) -eq 'en') { 'RU' } else { 'EN' }
     }
     if (Get-Command -Name 'Update-UiTooltipsLanguage' -ErrorAction SilentlyContinue) { Update-UiTooltipsLanguage }
+    Gui-RefreshCapabilityStates
 }
 
 function Update-TabStyles {
@@ -470,6 +471,79 @@ function Gui-ShowProfile {
         'compatible' { $badge.BackColor = $theme.Info }
         'custom'     { $badge.BackColor = $theme.Warn }
         default      { $badge.BackColor = $theme.Muted }
+    }
+    Gui-RefreshCapabilityStates
+}
+
+function Gui-RefreshCapabilityStates {
+    if (-not $script:Gui -or -not $script:Gui.CapButtons) { return }
+    $p = $script:DeviceProfile
+    $feat = if ($p) { Get-FeatureSupport -Profile $p } else { $null }
+    $hasRoot = $false
+    if ($p) {
+        try { $hasRoot = [bool](Test-DeviceRoot) } catch { $hasRoot = $false }
+    }
+    $th = $script:Gui.Theme
+    if ($script:Gui.RootBanner) {
+        if (-not $p) {
+            Set-GuiText -Control $script:Gui.RootBanner -RuText 'Нажмите «Анализировать» сверху, чтобы проверить наличие Root (su), состояние загрузчика и совместимость модулей.'
+            $script:Gui.RootBanner.ForeColor = $th.TextDim
+        } elseif ($hasRoot) {
+            $script:Gui.RootBanner.Text = (T 'Root (su) АКТИВЕН на ') + $p.Model + (T '. Доступны модули Magisk/KernelSU/APatch, Overlay, EFS и перенос /data/data.')
+            $script:Gui.RootBanner.ForeColor = $th.Ok
+        } else {
+            $script:Gui.RootBanner.Text = (T 'Root (su) НЕ НАЙДЕН на ') + $p.Model + (T '. Кнопки системных Root-модификаций заблокированы; гайды по разблокировке, ARB и получению Root открыты справа.')
+            $script:Gui.RootBanner.ForeColor = $th.Warn
+        }
+    }
+
+    foreach ($entry in $script:Gui.CapButtons) {
+        $b = $entry.Button
+        $key = $entry.CapKey
+        $enabled = $true
+        $suffix = ''
+        $hint = $entry.BaseHint
+
+        if ($p) {
+            switch ($key) {
+                'root' {
+                    if (-not $hasRoot) { $enabled = $false; $suffix = ' [Нет Root]'; $hint = 'Требуется Root-доступ (su / Magisk / KernelSU / APatch). На этом устройстве сейчас root отсутствует.' }
+                }
+                'root_coloros' {
+                    if (-not $hasRoot) { $enabled = $false; $suffix = ' [Нет Root]'; $hint = 'Требуется Root (su), т.к. снимает/монтирует overlay в /my_region / /my_product.' }
+                    elseif (-not $p.IsColorOs) { $enabled = $false; $suffix = ' [Не требуется]'; $hint = 'Overlay/Discover bind-mount предназначен только для ColorOS/OnePlus/OPPO.' }
+                }
+                'root_qcom' {
+                    $isQcom = ($p.Fingerprint -match '(?i)qcom|qualcomm|kalama|pineapple|sun|taro|sm\d+' -or $p.Rom -match '(?i)qcom')
+                    if (-not $hasRoot) { $enabled = $false; $suffix = ' [Нет Root]'; $hint = 'Требуется Root (su) и чипсет Qualcomm для чтения /nv/item_files/rfnv и policyman XML.' }
+                }
+                'xiaomi' {
+                    if (-not $feat.Autostart) { $enabled = $false; $suffix = ' [Не требуется]'; $hint = 'Экран автозапуска MIUI/HyperOS есть только на Xiaomi / Redmi / POCO.' }
+                }
+                'coloros_dots' {
+                    if (-not $p.IsColorOs) { $enabled = $false; $suffix = ' [Только ColorOS]'; $hint = 'Поиск по точкам и отключение Breeno с кнопки питания работают только на прошивках ColorOS / OPPO / OnePlus CN.' }
+                }
+                'coloros_global' {
+                    if (-not $p.IsColorOs) { $enabled = $false; $suffix = ' [Только ColorOS]'; $hint = ('На ' + $p.RomName + ' пакеты глобализации ColorOS отсутствуют — используйте Чеклист твиков или Умную рекламорезку.') }
+                }
+                'ads_sys' {
+                    if (-not $feat.Ads) { $enabled = $false; $suffix = ' [Не требуется]'; $hint = ('На ' + $p.RomName + ' нет системных рекламных пакетов ColorOS/MIUI. Для остальных устройств используйте AdGuard DNS или Умную рекламорезку.') }
+                }
+            }
+        }
+        $b.Enabled = $enabled
+        Set-GuiText -Control $b -RuText ($entry.BaseText + $suffix)
+        if ($hint) { Set-UiTooltip -Control $b -Text (T $hint) }
+        if ($th) {
+            if (-not $enabled) {
+                $b.BackColor = $th.Panel; $b.ForeColor = $th.Muted; $b.FlatAppearance.BorderColor = $th.Border
+            } elseif ($entry.Accent) {
+                $b.BackColor = $th.Accent; $b.ForeColor = [Drawing.Color]::White; $b.FlatAppearance.BorderColor = $th.Accent
+            } else {
+                $b.BackColor = $th.Panel; $b.ForeColor = $th.Text; $b.FlatAppearance.BorderColor = $th.Border
+            }
+        }
+        Resize-WrappedButton -Button $b -MinHeight 40
     }
 }
 
@@ -1051,7 +1125,7 @@ function Resize-WrappedButton {
 }
 
 function New-ServiceButton {
-    param([string]$Text, [scriptblock]$Click, [switch]$Accent, [switch]$Disabled, [string]$Hint = '')
+    param([string]$Text, [scriptblock]$Click, [switch]$Accent, [switch]$Disabled, [string]$Hint = '', [string]$CapKey = '')
     $b = New-Object System.Windows.Forms.Button
     $b.Text = $Text
     $b.UseMnemonic = $false
@@ -1066,7 +1140,16 @@ function New-ServiceButton {
     Resize-WrappedButton -Button $b -MinHeight 40
     if ($Click) { $b.Add_Click($Click) }
     if ($Hint -and (Get-Command -Name 'Set-UiTooltip' -ErrorAction SilentlyContinue)) {
-        Set-UiTooltip -Control $b -Text $Hint
+        Set-UiTooltip -Control $b -Text (T $Hint)
+    }
+    if ($CapKey -and $script:Gui -and $null -ne $script:Gui.CapButtons) {
+        $script:Gui.CapButtons.Add([pscustomobject]@{
+            Button   = $b
+            CapKey   = $CapKey
+            BaseText = $Text
+            BaseHint = $Hint
+            Accent   = [bool]$Accent
+        })
     }
     if ($Disabled) {
         $b.Tag = 'off'
@@ -1165,6 +1248,7 @@ public class Op16Dpi {
     $script:Gui = @{
         Busy          = $false
         Buttons       = New-Object System.Collections.Generic.List[object]
+        CapButtons    = New-Object System.Collections.Generic.List[object]
         Themed        = New-Object System.Collections.Generic.List[object]
         ComboPainters = New-Object System.Collections.Generic.List[object]
         ScrollOverlays = New-Object System.Collections.Generic.List[object]
@@ -2003,48 +2087,71 @@ public class Op16Dpi {
     $serviceGrid.Controls.Add($colLeft, 0, 0)
     $serviceGrid.Controls.Add($colRight, 1, 0)
 
-    $gGlobalize = Gui-ServiceGroup -Title 'Глобализация и антиреклама' -Buttons @(
-        (New-ServiceButton 'Чеклист твиков глобализации (11 пунктов)' { Gui-GlobalizeChecklistDialog } -Accent -Hint 'Живой статус 11 твиков (APK, NFC, LinkWin, роли, Breeno, 0.5x, AdGuard DNS) и пакетное применение без root.'),
-        (New-ServiceButton 'Умная рекламорезка (сохранить Магазин/Браузер)' { Gui-SmartAdsDialog } -Accent -Hint 'Выключает рекламные флаги, ad-SDK, промо-каналы уведомлений и UI-тумблеры (ColorOS, HyperOS, vivo, Honor, Samsung), НЕ снося сам Магазин и Браузер.'),
+    $gGlobalize = Gui-ServiceGroup -Title 'Глобализация и антиреклама (без root)' -Buttons @(
+        (New-ServiceButton 'Чеклист твиков глобализации (11 пунктов)' { Gui-GlobalizeChecklistDialog } -Accent -Hint 'Живой статус 11 твиков: показывает что уже применено, что не требуется на вашей прошивке, и срок действия каждого твика. [Постоянно / без root]'),
+        (New-ServiceButton 'Умная рекламорезка (сохранить Магазин/Браузер)' { Gui-SmartAdsDialog } -Accent -Hint 'Выключает системные рекламные флаги, ad-SDK, промо-каналы уведомлений и тумблеры (ColorOS, HyperOS, vivo, Honor, Samsung), НЕ снося Магазин и Браузер. [Постоянно, проверить после OTA]'),
         (New-ServiceButton 'Полная глобализация ColorOS (без root)' {
-            $ans = Show-Msg 'Применить безопасную глобализацию ColorOS (проверка APK, NFC, Link to Windows, реклама, поиск по точкам, кнопка питания)? Создаётся точка восстановления.', 'Глобализация ColorOS', 'YesNo', 'Question'
+            $ans = Show-Msg 'Применить безопасную глобализацию ColorOS (проверка APK, NFC, Link to Windows, реклама, поиск по точкам, кнопка питания)? Ненужные для вашей сборки шаги пропустятся автоматически. Создаётся точка восстановления.', 'Глобализация ColorOS', 'YesNo', 'Question'
             if ($ans -eq 'Yes') { Gui-Run 'Глобализация' { Invoke-GlobalizePreset -Apply; Gui-FillRestore; Gui-UpdateJournal } }
-        }),
-        (New-ServiceButton 'Отключить рекламные пакеты (ads -Apply)' { Gui-Run 'Реклама' { Invoke-Ads -Apply; Gui-FillRestore } } -Hint 'Жёстко отключает системные рекламные пакеты ColorOS и HyperOS / MIUI с созданием точки восстановления.'),
-        (New-ServiceButton 'Твики экрана, анимаций и сети (0.5x / 120 Гц)' { Gui-DisplayTweaksDialog } -Hint '0.5x анимации, принудительные 120 Гц, удаление Breeno Feed / Minus Screen, *#*#4636#*#* и Wi-Fi ADB 5555 в 1 клик.'),
-        (New-ServiceButton 'Включить GMS и проверить Play Маркет' { Gui-Run 'GMS' { Enable-Gms } }),
-        (New-ServiceButton 'Morphe Desktop (патчер APK на ПК, Java 21+)' { Gui-Run 'Morphe Desktop' { Invoke-AppsCli -Ids @('morphe_desktop') } } -Hint 'Скачивает официальный morphe-desktop-all.jar с GitHub (для патчинга RuStore/YouTube на ПК с Java 21+) и запускает или открывает папку.')
+        } -CapKey 'coloros_global' -Hint 'Запускает пакет безопасной глобализации ColorOS/OxygenOS: проверка APK, NFC, LinkWin, реклама, поиск по точкам, кнопка питания. Недоступные на прошивке ключи пропускает без ошибок. [Постоянно]'),
+        (New-ServiceButton 'Отключить рекламные пакеты (ads -Apply)' { Gui-Run 'Реклама' { Invoke-Ads -Apply; Gui-FillRestore } } -CapKey 'ads_sys' -Hint 'Жёстко отключает системные рекламные пакеты ColorOS и HyperOS / MIUI с точкой восстановления. Для Samsung и других оболочек используйте Умную рекламорезку или AdGuard DNS. [Постоянно]'),
+        (New-ServiceButton 'Твики экрана, герцовки, анимаций и сети' { Gui-DisplayTweaksDialog } -Hint 'Автоматически определяет частоты матрицы (60/90/120/144 Гц), ускоряет анимации до 0.5x [Постоянно], убирает боковой экран и включает Wi-Fi ADB TCP/5555 [До перезагрузки].'),
+        (New-ServiceButton 'Включить GMS и проверить Play Маркет' { Gui-Run 'GMS' { Enable-Gms } } -Hint 'Включает Google Mobile Services (oplus_gms_enable=1), добавляет GMS/Play Store/Android Auto в белый список Doze и проверяет наличие Play Маркета. [Постоянно]'),
+        (New-ServiceButton 'Morphe Desktop (патчер APK на ПК, Java 21+)' { Gui-Run 'Morphe Desktop' { Invoke-AppsCli -Ids @('morphe_desktop') } } -Hint 'Скачивает официальный morphe-desktop-all.jar с GitHub и запускает внешний десктоп-патчер на ПК (требуется Java 21+). На сам телефон ничего лишнего не ставит.')
     )
     $colLeft.Controls.Add($gGlobalize)
 
-    $gOemFeatures = Gui-ServiceGroup -Title 'Прошивки: ColorOS, HyperOS / MIUI и Часы' -Buttons @(
-        (New-ServiceButton 'HyperOS / MIUI: открыть экран автозапуска' { Gui-Run 'Автозапуск' { Invoke-Autostart } }),
+    $gOemFeatures = Gui-ServiceGroup -Title 'Прошивки и системные роли Android' -Buttons @(
+        (New-ServiceButton 'HyperOS / MIUI: открыть экран автозапуска' { Gui-Run 'Автозапуск' { Invoke-Autostart } } -CapKey 'xiaomi' -Hint 'Только для Xiaomi / Redmi / POCO: открывает скрытый экран «Автозапуск», чтобы мессенджеры и будильники не убивались в фоне. [Постоянно после включения на экране]'),
         (New-ServiceButton 'ColorOS: поиск по точкам и Breeno с кнопки' {
             Gui-Run 'Твики ColorOS' { Enable-Search; Disable-PowerAssistant; Gui-FillRestore }
-        } -Hint 'Возвращает поиск по точкам рабочего стола и отключает вызов Breeno кнопкой питания на ColorOS.'),
-        (New-ServiceButton 'Роли Google (Звонилка / SMS) и Circle to Search' {
+        } -CapKey 'coloros_dots' -Hint 'Только для ColorOS CN / совместимых сборок: возвращает глобальный поиск по точкам рабочего стола и отвязывает Breeno от кнопки питания. На Global OxygenOS обычно не требуется. [Постоянно]'),
+        (New-ServiceButton 'Роли Google (Звонилка / SMS / Chrome) и Circle' {
             Gui-Run 'Google' { Invoke-GoogleRoles; Show-CircleInfo }
-        }),
-        (New-ServiceButton 'Часы (Huawei / Wear OS / OHealth)' { Gui-Run 'Часы' { Show-WearInfo } })
+        } -Hint 'Назначает приложения Google по умолчанию (cmd role), добавляет Google Поиск (googlequicksearchbox) в Doze whitelist для быстрого Circle to Search и даёт гайд Key Mapper + MiCTS для CN ColorOS 16/17. [Постоянно]'),
+        (New-ServiceButton 'CN ColorOS Пуш-буст (фон GMS + анти-заморозка)' { Gui-CnPushBoostDialog } -Hint 'Без установки сторонних APK: снимает Doze/фон для GMS и сторонних программ, отключает use_freezer и phantom_procs, а также показывает чеклист Clone Phone / замочка / Gmail. [Постоянно, проверить после OTA]'),
+        (New-ServiceButton 'Часы (Huawei / Wear OS / OHealth)' { Gui-Run 'Часы' { Show-WearInfo } } -Hint 'Проверяет установленные приложения умных часов и даёт рекомендации по снятию ограничений фона и уведомлений, чтобы часы не отваливались. [Инфо]')
     )
     $colLeft.Controls.Add($gOemFeatures)
 
     $gNetLocale = Gui-ServiceGroup -Title 'Сеть, Wi-Fi ADB и ввод с ПК' -Buttons @(
-        (New-ServiceButton 'Проверить локали приложений' { Gui-Run 'Язык приложений' { Invoke-LocaleCli } }),
+        (New-ServiceButton 'Проверить локали приложений (Android 13+)' { Gui-Run 'Язык приложений' { Invoke-LocaleCli } } -Hint 'Показывает и позволяет задавать индивидуальный язык интерфейса для отдельных приложений (cmd locale, Android 13+ / SDK 33+). [Постоянно]'),
         (New-ServiceButton 'Показать сеть и AdGuard Private DNS' {
             $ans = Show-Msg 'Включить AdGuard Private DNS (dns.adguard-dns.com) для блокировки рекламы без root?', 'Private DNS', 'YesNo', 'Question'
             if ($ans -eq 'Yes') { Gui-Run 'Сеть' { Invoke-NetCli -Dns 'dns.adguard-dns.com' -NoScan -Apply; Gui-FillRestore } }
             else { Gui-Run 'Сеть' { Invoke-NetCli } }
-        }),
-        (New-ServiceButton 'Подключить по Wi-Fi (ADB pair)' { Gui-PairDialog }),
-        (New-ServiceButton 'Ввод текста с ПК и скриншот экрана' { Gui-RemoteInputDialog })
+        } -Hint 'Настраивает системный Private DNS на dns.adguard-dns.com (блокировка рекламы в приложениях и браузере без root и VPN) с точкой отката. [Постоянно, пока не измените в Настройках]'),
+        (New-ServiceButton 'Подключить по Wi-Fi (ADB pair)  [До ребута]' { Gui-PairDialog } -Hint 'Сопряжение и подключение к ADB по Wi-Fi без кабеля (Android 11+). Сессия сбрасывается после перезагрузки телефона. [До перезагрузки]'),
+        (New-ServiceButton 'Ввод текста с ПК и скриншот экрана' { Gui-RemoteInputDialog } -Hint 'Позволяет быстро печатать пароли, ссылки и команды с клавиатуры ПК прямо в активное поле на телефоне и делать PNG-скриншот экрана в папку отчётов. [Однократно]')
     )
     $colLeft.Controls.Add($gNetLocale)
 
-    $gReport = Gui-ServiceGroup -Title 'Поддержка и диагностика' -Buttons @(
-        (New-ServiceButton 'Собрать Support ZIP (для GitHub issue)' { Gui-Run 'Диагностика' { [void](New-SupportBundle) } } -Accent),
-        (New-ServiceButton 'Создать текстовый отчёт (report)' { Gui-Run 'Отчёт' { [void](New-Report) } }),
-        (New-ServiceButton 'Пресеты очистки и батареи (profiles)' { Gui-PresetDialog }),
+    $gApk = Gui-ServiceGroup -Title 'Программы, Shizuku и бэкапы (без root)' -Buttons @(
+        (New-ServiceButton 'Каталог приложений (FOSS / Izzy / GCam / Global)' { Gui-CatalogDialog } -Accent -Hint 'Магазин v6: 64+ проверенных программ + живой поиск по F-Droid, IzzyOnDroid (~1 400 APK), GitHub Releases, GCam Hub, APKMirror и Global Pack (288 APK).'),
+        (New-ServiceButton 'Shizuku: скачать и запустить по ADB  [До ребута]' { Gui-ShizukuDialog } -Accent -Hint 'Скачивает актуальный Shizuku с GitHub, ставит на телефон и запускает ADB-демон без root для Canta и системных утилит. ДЕЙСТВУЕТ ДО ПЕРЕЗАГРУЗКИ телефона — после ребута нажмите запуск снова.'),
+        (New-ServiceButton 'Неиспользуемые приложения (Last Used)' { Gui-UnusedAppsDialog } -Hint 'Читает статистику запусков (dumpsys usagestats) и сортирует «Никогда не открывалось» и самые старые программы сверху для безопасного удаления/отключения с бэкапом APK.'),
+        (New-ServiceButton 'Перенос с телефона на телефон (APK / данные)' { Gui-TransferDialog } -Hint 'Метод 1 (без root): перенос сторонних APK, Split-APK и OBB с защитой от дублей. Метод 2 (с root su на обоих телефонах): перенос данных /data/data (также вынесен на вкладку Root).'),
+        (New-ServiceButton 'Мастер первого запуска (из коробки)' { Gui-SetupWizardDialog } -Hint 'Пошаговый сценарий для нового телефона из коробки: точка восстановления -> деблоат -> безопасная глобализация -> базовые программы -> мессенджеры.'),
+        (New-ServiceButton 'Анализатор APK (права, подпись -> установить)' { Gui-ApkAnalyzerDialog } -Hint 'Разбирает .apk / .apks / .apkm / .xapk ДО установки: опасные права (SMS, Доступность), SHA-256 подписи, targetSdk и сравнение с версией на телефоне.'),
+        (New-ServiceButton 'Быстрый бэкап DCIM / Фото на ПК (ADB)' { Gui-MediaBackupDialog } -Hint 'Копирует фото, видео и документы (DCIM, Pictures, Documents, Download) с телефона на ПК по кабелю, пропуская уже сохранённые совпадения («дозаливка»).'),
+        (New-ServiceButton 'Установить .apk / .apks / .apkm / .xapk (файл)' {
+            $ofd = New-Object System.Windows.Forms.OpenFileDialog
+            $ofd.Multiselect = $true
+            $ofd.Filter = 'Android Packages (*.apk;*.apks;*.apkm;*.xapk;*.zip)|*.apk;*.apks;*.apkm;*.xapk;*.zip'
+            if ($ofd.ShowDialog($script:Gui.Form) -eq 'OK' -and $ofd.FileNames.Count -gt 0) {
+                $files = @($ofd.FileNames)
+                Gui-Run 'Установка пакета' { Install-Apks -Paths $files }
+            }
+        } -Hint 'Устанавливает одиночные APK и сплит-бандлы (.apks / .apkm / .xapk / .zip) с автообходом ошибок Streamed Install через временный push в /data/local/tmp/. [Постоянно]'),
+        (New-ServiceButton 'Установить APK/бандлы из папки apks\' { Gui-Run 'Установка APK' { Install-Apks } } -Hint 'Пакетно устанавливает все .apk / .apks / .apkm / .xapk файлы из папки apks\ внутри тулкита.'),
+        (New-ServiceButton 'Аудит разрешений / Проверка после OTA' { Gui-Run 'Аудит и OTA' { Invoke-PermsCli; Invoke-PostOtaCli } } -Hint 'Показывает выданные опасные разрешения (камера, микрофон, геолокация, SMS) и проверяет, не восстановило ли обновление системы (OTA) ранее убранные пакеты.')
+    )
+    $colRight.Controls.Add($gApk)
+
+    $gReport = Gui-ServiceGroup -Title 'Поддержка, диагностика и прошивки' -Buttons @(
+        (New-ServiceButton 'Собрать Support ZIP (для GitHub issue)' { Gui-Run 'Диагностика' { [void](New-SupportBundle) } } -Accent -Hint 'Собирает обезличенный ZIP-бандл (пропы прошивки, списки пакетов, журналы без личных данных) для добавления поддержки новой модели на GitHub.'),
+        (New-ServiceButton 'Создать текстовый отчёт (report)' { Gui-Run 'Отчёт' { [void](New-Report) } } -Hint 'Формирует читаемый текстовый отчёт об устройстве и пакетах для вставки на 4PDA / XDA.'),
+        (New-ServiceButton 'Пресеты очистки и батареи (profiles)' { Gui-PresetDialog } -Hint 'Экспорт и импорт ваших списков удаления и настроек в JSON-файлы (profiles\*.json) для быстрого переноса или отката.'),
         (New-ServiceButton 'Проверить обновления тулкита (GitHub)' {
             Gui-Run 'Обновление' {
                 $info = Invoke-UpdateCheckCli
@@ -2055,53 +2162,103 @@ public class Op16Dpi {
                     $null = Show-Msg ((T 'У вас уже установлена последняя версия: ') + $info.CurrentVersion), (T 'Обновление'), 'OK', 'Information'
                 }
             }
-        }),
-        (New-ServiceButton 'Открыть папку журнала / отчётов' { Start-Process -FilePath $script:ReportsDir })
+        } -Hint 'Проверяет последний релиз Android-CN-To-Global-Toolkit на GitHub и сравнивает с текущей версией.'),
+        (New-ServiceButton 'Проверить прошивки + Гайд (Unlock -> ROM)' { Gui-RomGuideDialog } -Hint 'Ищет кастомные прошивки под вашу модель и ведёт по маршруту: Этап 1 (разблокировка загрузчика и правила OEM / ARB) -> Этап 2 (пошаговая установка прошивки).'),
+        (New-ServiceButton 'Открыть папку журнала / отчётов' { Start-Process -FilePath $script:ReportsDir } -Hint 'Открывает папку reports\ с текстовыми отчётами, скриншотами и Support ZIP.')
     )
-    $colLeft.Controls.Add($gReport)
+    $colRight.Controls.Add($gReport)
 
-    $gApk = Gui-ServiceGroup -Title 'Программы, Shizuku и бэкапы' -Buttons @(
-        (New-ServiceButton 'Каталог приложений (FOSS / Izzy / GCam / Global)' { Gui-CatalogDialog } -Accent),
-        (New-ServiceButton 'Shizuku: скачать и запустить через ADB' { Gui-ShizukuDialog } -Accent -Hint 'Скачивает актуальный Shizuku с GitHub, ставит по USB и запускает сервер по ADB без root.'),
-        (New-ServiceButton 'Неиспользуемые приложения (Last Used)' { Gui-UnusedAppsDialog } -Hint 'Показывает, когда каждое приложение запускалось последний раз (dumpsys usagestats) — удобно удалять забытый хлам.'),
-        (New-ServiceButton 'Перенос с телефона на телефон (APK / данные)' { Gui-TransferDialog }),
-        (New-ServiceButton 'Мастер первого запуска (из коробки)' { Gui-SetupWizardDialog }),
-        (New-ServiceButton 'Анализатор APK (права, подпись -> установить)' { Gui-ApkAnalyzerDialog } -Hint 'Разбирает .apk/.apks/.apkm/.xapk ДО установки: опасные права, SHA-256 подписи, SDK и сверка с телефоном.'),
-        (New-ServiceButton 'Быстрый бэкап DCIM / Фото на ПК (ADB)' { Gui-MediaBackupDialog } -Hint 'Копирует DCIM/Pictures/Documents на ПК по кабелю с автоматическим пропуском уже сохранённых дублей.'),
-        (New-ServiceButton 'Установить .apk / .apks / .apkm / .xapk (файл)' {
-            $ofd = New-Object System.Windows.Forms.OpenFileDialog
-            $ofd.Multiselect = $true
-            $ofd.Filter = 'Android Packages (*.apk;*.apks;*.apkm;*.xapk;*.zip)|*.apk;*.apks;*.apkm;*.xapk;*.zip'
-            if ($ofd.ShowDialog($script:Gui.Form) -eq 'OK' -and $ofd.FileNames.Count -gt 0) {
-                $files = @($ofd.FileNames)
-                Gui-Run 'Установка пакета' { Install-Apks -Paths $files }
-            }
-        }),
-        (New-ServiceButton 'Установить APK/бандлы из папки apks\' { Gui-Run 'Установка APK' { Install-Apks } }),
-        (New-ServiceButton 'Аудит разрешений / Проверка после OTA' { Gui-Run 'Аудит и OTA' { Invoke-PermsCli; Invoke-PostOtaCli } })
-    )
-    $colRight.Controls.Add($gApk)
+    # --- Вкладка Root (всё, что требует root (su), а также загрузчик / гайды) ---
+    $pageRoot = Add-GuiTab -Title 'Root'
+    $rootLay = New-Object System.Windows.Forms.TableLayoutPanel
+    $rootLay.Dock = 'Fill'
+    $rootLay.ColumnCount = 1
+    $rootLay.RowCount = 2
+    [void]$rootLay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
+    [void]$rootLay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    $pageRoot.Controls.Add($rootLay)
 
-    $gRoot = Gui-ServiceGroup -Title 'Root, загрузчик и ARB' -Buttons @(
-        (New-ServiceButton 'Подготовка к разблокировке + ARB (все бренды)' { Gui-UnlockPrepDialog } -Accent -Hint 'OnePlus/OPPO Deep Testing + проверка ARB (oparb.pages.dev), Xiaomi Mi Unlock / Bypass, статус vivo / Honor / Samsung / Pixel / Nothing.'),
-        (New-ServiceButton 'Получить Root / Temp-Root (гайды GitHub)' { Gui-RootGuideDialog } -Accent),
-        (New-ServiceButton 'Проверить совместимость Root и Deep Testing' { Gui-Run 'Root и Deep Testing' { Show-RootInfo; Invoke-DeepTestingPrep } }),
-        (New-ServiceButton 'Вернуть 12 служб Deep Testing' { Gui-Run 'Deep Testing' { Invoke-DeepTestingPrep -Apply; Gui-FillRestore } }),
-        (New-ServiceButton 'Конструктор Root-патча + Overlay + EFS' { Gui-RootPatchDialog }),
-        (New-ServiceButton 'Статус Root-патча и Soft Reboot' {
+    $rootBannerWrap = New-Object System.Windows.Forms.Panel
+    $rootBannerWrap.Dock = 'Fill'
+    $rootBannerWrap.Padding = New-Object Windows.Forms.Padding((S 10), (S 6), (S 10), (S 6))
+    $rootBannerWrap.Margin = New-Object Windows.Forms.Padding(0, 0, 0, (S 6))
+    $rootBannerWrap.BackColor = $theme.Panel
+    Register-Themed -Control $rootBannerWrap -Role 'panel'
+    $rootBanner = New-Object System.Windows.Forms.Label
+    $rootBanner.Dock = 'Fill'
+    $rootBanner.TextAlign = 'MiddleLeft'
+    $rootBanner.UseMnemonic = $false
+    $rootBanner.ForeColor = $theme.TextDim
+    Set-GuiText -Control $rootBanner -RuText 'Нажмите «Анализировать» сверху, чтобы проверить наличие Root (su), состояние загрузчика и совместимость модулей.'
+    $rootBannerWrap.Controls.Add($rootBanner)
+    $script:Gui.RootBanner = $rootBanner
+    $rootLay.Controls.Add($rootBannerWrap, 0, 0)
+
+    $rootScroll = New-Object System.Windows.Forms.Panel
+    $rootScroll.AutoScroll = $true
+    $rootScroll.BackColor = $theme.Back
+    $rootGrid = New-Object System.Windows.Forms.TableLayoutPanel
+    $rootGrid.Location = New-Object Drawing.Point(0, 0)
+    $rootGrid.AutoSize = $true
+    $rootGrid.AutoSizeMode = 'GrowAndShrink'
+    $rootGrid.ColumnCount = 2
+    $rootGrid.RowCount = 1
+    $rootGrid.BackColor = $theme.Back
+    [void]$rootGrid.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::AutoSize)))
+    [void]$rootGrid.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::AutoSize)))
+    $rootScroll.Controls.Add($rootGrid)
+    $rootHost = New-DarkScrollHost -Control $rootScroll -Theme $theme -BackRole 'back'
+    $rootLay.Controls.Add($rootHost, 0, 1)
+    Register-Themed -Control $rootScroll -Role 'back'
+    Register-Themed -Control $rootGrid -Role 'back'
+
+    $rootColLeft = New-Object System.Windows.Forms.FlowLayoutPanel
+    $rootColLeft.FlowDirection = 'TopDown'
+    $rootColLeft.WrapContents = $false
+    $rootColLeft.AutoSize = $true
+    $rootColLeft.Padding = New-Object Windows.Forms.Padding(0, 0, (S 12), (S 8))
+    $rootColLeft.BackColor = $theme.Back
+    Register-Themed -Control $rootColLeft -Role 'back'
+
+    $rootColRight = New-Object System.Windows.Forms.FlowLayoutPanel
+    $rootColRight.FlowDirection = 'TopDown'
+    $rootColRight.WrapContents = $false
+    $rootColRight.AutoSize = $true
+    $rootColRight.Padding = New-Object Windows.Forms.Padding(0, 0, (S 4), (S 8))
+    $rootColRight.BackColor = $theme.Back
+    Register-Themed -Control $rootColRight -Role 'back'
+
+    $rootGrid.Controls.Add($rootColLeft, 0, 0)
+    $rootGrid.Controls.Add($rootColRight, 1, 0)
+
+    $gRootMods = Gui-ServiceGroup -Title 'Root-модификации системы (требуется su)' -Buttons @(
+        (New-ServiceButton 'Конструктор Root-патча (Magisk / KernelSU / APatch)' { Gui-RootPatchDialog } -Accent -CapKey 'root' -Hint 'Собирает и (при наличии su) прошивает ZIP-модуль: Global GMS Unlock, Wear OS фикс, Google Discover слева (REGION_NAME=IN), Global Doze, Extended Desktop Mode, VoLTE/VoWiFi. Нарушает Play Integrity. [Только Root · Постоянно]'),
+        (New-ServiceButton 'Удалить Overlay / Google Discover bind-mount' { Gui-Run 'Удалить Overlay' { Invoke-RootOverlayRemove } } -CapKey 'root_coloros' -Hint 'Только ColorOS + Root (su): безопасно размонтирует системные bind-mount XML (/my_region, /my_product), не удаляя сам модуль. [Только Root · До перезагрузки, если модуль остался]'),
+        (New-ServiceButton 'Qualcomm EFS: бэкап и разлок LTE/5G бэндов' { Gui-Run 'Qualcomm EFS' { [void](Invoke-QualcommEfsBandsCheck -BackupOnly) } } -CapKey 'root_qcom' -Hint 'Только чипсеты Qualcomm + Root (su): проверяет ограничения carrier policyman XML и делает резервную копию на ПК перед любыми правками модема. [Только Root]'),
+        (New-ServiceButton 'Статус Root-патча и Soft Reboot (zygote)' {
             Gui-Run 'Root-патч' { Show-RootPatchStatus }
             $ans = Show-Msg 'Выполнить Soft Reboot (setprop ctl.restart zygote)? Требуется root (su). Нажмите Нет, чтобы просто посмотреть статус.', 'Soft Reboot', 'YesNo', 'Question'
             if ($ans -eq 'Yes') { Gui-Run 'Soft Reboot' { Invoke-SoftReboot -Mode 'soft' } }
-        })
+        } -CapKey 'root' -Hint 'Проверяет активный модуль глобализации и при подтверждении перезапускает графическую оболочку Android (Soft Reboot без полной перезагрузки). [Только Root · Однократно]'),
+        (New-ServiceButton 'Перенос с /data/data (Метод 2: Root на обоих тел.)' { Gui-TransferDialog } -CapKey 'root' -Hint 'Открывает мастер переноса для Метода 2 (полный перенос данных и кэша программ из /data/data). Требует root (su) и на старом, и на новом телефоне!'),
+        (New-ServiceButton 'LSPosed-модули в Каталоге (нужен Zygisk + LSPosed)' { Gui-CatalogDialog } -Hint 'В Каталоге открывается группа LSPosed-модулей (ColorOSNotifyIcon, Sumi, MIUINativeNotifyIcon, C17 Statusbar, HyperIsland) — для их работы нужен Root + Zygisk + LSPosed.')
     )
-    $colRight.Controls.Add($gRoot)
+    $rootColLeft.Controls.Add($gRootMods)
 
-    $gRom = Gui-ServiceGroup -Title 'Кастомные прошивки (ROM Watch)' -Buttons @(
-        (New-ServiceButton 'Проверить прошивки сейчас' { Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @(); Gui-UpdateJournal } }),
-        (New-ServiceButton 'Автопроверка: Вкл (ежедневно)' { Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @('-Register'); Gui-UpdateJournal } }),
-        (New-ServiceButton 'Автопроверка: Выкл / Список найденных' { Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @('-List') } })
+    $gRootPrep = Gui-ServiceGroup -Title 'Загрузчик, ARB, получение Root и прошивка' -Buttons @(
+        (New-ServiceButton 'Подготовка к разблокировке + ARB (все бренды)' { Gui-UnlockPrepDialog } -Accent -Hint 'Без root: проверяет состояние загрузчика, индекс ARB для OnePlus (oparb.pages.dev), Knox для Samsung, правила Xiaomi/vivo/Honor/Pixel и 12 служб Deep Testing.'),
+        (New-ServiceButton 'Прошивки: Этап 1 Unlock -> Этап 2 Установка ROM' { Gui-RomGuideDialog } -Accent -Hint 'Сначала проверяет разблокировку загрузчика именно для вашей модели и даёт гайд по unlock, а затем — пошаговую инструкцию установки кастомной прошивки (Recovery -> Format Data -> adb sideload).'),
+        (New-ServiceButton 'Получить Root / Temp-Root (гайды GitHub)' { Gui-RootGuideDialog } -Hint 'Открывает официальные гайды получения Root и временного Root на GitHub (KernelSU, APatch, Magisk, OnePlus16-Jailbreak, Shizuku).'),
+        (New-ServiceButton 'Проверить совместимость ядра (GKI) и Deep Testing' { Gui-Run 'Root и Deep Testing' { Show-RootInfo; Invoke-DeepTestingPrep } } -Hint 'Без root: проверяет версию ядра GKI (android12–17), состояние bootloader и активность 12 служб OPPO/HeyTap, нужных для заявки Deep Testing.'),
+        (New-ServiceButton 'Вернуть 12 служб Deep Testing (OPPO / OnePlus)' { Gui-Run 'Deep Testing' { Invoke-DeepTestingPrep -Apply; Gui-FillRestore } } -Hint 'Без root: включает обратно отключённые системные службы OPPO/HeyTap (аккаунт, OTA, Deep Testing), чтобы подать заявку на разблокировку загрузчика. [Постоянно]'),
+        (New-ServiceButton 'Найти кастомные прошивки сейчас (ROM Watch)' { Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @(); Gui-UpdateJournal } } -Hint 'Проверяет GitHub, LineageOS Wiki и crDroid на наличие кастомных прошивок под модель и кодовое имя устройства (результаты и маршрут Unlock -> ROM выводятся в журнал справа).'),
+        (New-ServiceButton 'Автопроверка ROM: Вкл / Список найденных' {
+            $ans = Show-Msg 'Включить ежедневную фоновую проверку новых прошивок (Windows Планировщик в 12:00)? Нажмите «Нет», чтобы показать уже найденные записи.', 'ROM Watch', 'YesNo', 'Question'
+            if ($ans -eq 'Yes') { Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @('-Register'); Gui-UpdateJournal } }
+            else { Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @('-List') } }
+        } -Hint 'Настраивает фоновое задание Планировщика Windows для уведомлений о новых кастомных ROM (единственная опциональная запись в систему) или показывает сохранённый список.')
     )
-    $colRight.Controls.Add($gRom)
+    $rootColRight.Controls.Add($gRootPrep)
 
     # --- Постоянный журнал справа ---
     $rightPane = New-Object System.Windows.Forms.TableLayoutPanel
@@ -3221,6 +3378,7 @@ function Gui-Find {
             Write-Ui 'Телефон не найден. Включите отладку по USB и подтвердите запрос.' 'warn'
         }
         Gui-FillOverview
+        Gui-RefreshCapabilityStates
     }
 }
 

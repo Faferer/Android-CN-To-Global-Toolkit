@@ -108,6 +108,7 @@ function Show-Help {
         '  toolkit.cmd smartads [-Apply] [-MuteChannels] [-UiAuto]  умная рекламорезка (сохранить Магазин/Браузер)'
         '  toolkit.cmd shizuku [-Install] [-Start]                 установка и запуск Shizuku через ADB'
         '  toolkit.cmd unused [-Days 30] [-All]                    когда последний раз запускались приложения'
+        '  toolkit.cmd pushboost [-Apply] [-GmsOnly] [-NoFreezer]  CN ColorOS Пуш-буст (фон GMS + анти-заморозка)'
         '  toolkit.cmd wear                        часы Huawei / Wear OS / OHealth'
         '  toolkit.cmd root                        совместимость с временным root'
         '  toolkit.cmd unlock                      условия разблокировки загрузчика'
@@ -267,6 +268,9 @@ try {
         }
         'circle' {
             Show-CircleInfo
+        }
+        'pushboost' {
+            Invoke-CnPushBoost -Apply:(Has-Opt 'apply') -GmsOnly:(Has-Opt 'gmsonly') -NoFreezer:(Has-Opt 'nofreezer')
         }
         'gms' {
             Enable-Gms

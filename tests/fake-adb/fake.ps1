@@ -422,6 +422,18 @@ if ($cmd -match '^settings delete (\S+) (\S+)$') {
     Save-State
     return
 }
+if ($cmd -match '^device_config put (\S+) (\S+) (\S+)$') {
+    $sk = 'dc|' + $Matches[1] + '|' + $Matches[2]
+    $state.settings | Add-Member -NotePropertyName $sk -NotePropertyValue $Matches[3] -Force
+    Save-State
+    return
+}
+if ($cmd -match '^device_config get (\S+) (\S+)$') {
+    $sk = 'dc|' + $Matches[1] + '|' + $Matches[2]
+    $prop = $state.settings.PSObject.Properties[$sk]
+    if ($prop) { Write-Output ([string]$prop.Value) } else { Write-Output 'null' }
+    return
+}
 if ($cmd -match '^settings (put|delete)') { return }
 if ($cmd -match '^am get-current-user') { Write-Output ([string]$state.user); return }
 if ($cmd -match '^uname -r') { Write-Output '6.18.21-android17-5-gf957accaf563-ab15926176-4k'; return }
@@ -770,6 +782,15 @@ if ($cmd -match '^ip route') {
     Write-Output '192.168.1.50'
     return
 }
+if ($cmd -match '^dumpsys display') {
+    if ($env:OP16_FAKE_90HZ -eq '1') {
+        Write-Output 'DisplayDeviceInfo{"Built-in", supportedModes [{id=1, width=1080, height=2400, fps=60.000004}, {id=2, width=1080, height=2400, fps=90.0}]}'
+    } else {
+        Write-Output 'DisplayDeviceInfo{"Built-in", supportedModes [{id=1, width=1240, height=2772, fps=60.0}, {id=2, width=1240, height=2772, fps=90.0}, {id=3, width=1240, height=2772, fps=120.0}]}'
+    }
+    return
+}
+if ($cmd -match '^pm has-feature android\.hardware\.nfc') { Write-Output 'true'; return }
 if ($cmd -match '^command -v su') { Write-Output 'none'; return }
 if ($cmd -match '^pm list packages moe.shizuku') { return }
 if ($cmd -match '^for p in') {

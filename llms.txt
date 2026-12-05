@@ -24,15 +24,15 @@ Universal Windows GUI & CLI ADB toolkit for debloating, globalizing Chinese (CN)
 - `check` / `scan`: detect OEM, ROM, region, ABI, kernel, secondary users, and package states
 - `plan` / `debloat` / `restore`: safe reversible bloatware removal/disabling with automatic restore points
 - `globalize` / `apkcheck` / `nfc` / `linkwin` / `roles` / `search` / `power` / `ads`: rootless ColorOS/Xiaomi CN->Global tweaks
-- `notify`: per-channel notification enabling and channel-count sorting
+- `notify` / `pushboost`: per-channel notification enabling, channel-count sorting, and rootless CN ColorOS 16/17 Push Boost (GMS + 3rd-party Doze whitelist, `RUN_ANY_IN_BACKGROUND`, `phantom_procs=0`, `use_freezer=false`)
 - `battery`: power usage report, Unrestricted mode (`-Apply`), background restrict (`-Restrict`), force-stop (`-Stop`)
 - `apps` / `replace`: App Catalog v6 (64+ curated FOSS/VPN/GCam/APKMirror/Morphe Desktop/LSPosed apps + parallel search across F-Droid, IzzyOnDroid ~1,400 APKs & GitHub scored by relevance), multi-threaded icon caching, `.apk`/`.apks`/`.apkm`/`.xapk` bundle install (`Install-LocalPackageBundle`) with streamed-install fallback, `.jar` desktop launch (`MorpheApp/morphe-desktop`)
 - `unused`: last-used / unused apps audit from `dumpsys usagestats` (`lastTimeUsed`, `appLaunchCount`), sorting never-opened & oldest apps first with safe uninstall/disable and APK backup + restore point
 - `shizuku`: download, install & start `RikkaApps/Shizuku` ADB daemon without root (`start.sh` / `libshizuku.so`)
 - `analyze`: pre-install APK Inspector (Binary AXML AndroidManifest.xml parser, v1/v2/v3 cert SHA-256, dangerous permission detection, device version check)
 - `mediabackup`: incremental ADB media backup (`DCIM`, `Pictures`, `Documents`, `Download`) skipping existing local files by size
-- `display`: rootless display/UI tweaks (`0.5x` animations, `120 Hz` refresh rate, `Breeno Feed`/`Mi Minus Screen` disable, `*#*#4636#*#*`, 1-click Wi-Fi ADB TCP/5555)
-- `unlockprep`: multi-OEM bootloader unlock status & live OnePlus Anti-Rollback (`ARB`) checker (`oparb.pages.dev`) covering OnePlus/OPPO, Xiaomi, vivo/iQOO, Honor, Samsung Knox, Pixel/Nothing/Motorola, RedMagic/Meizu + Root Overlay unmount & safe Qualcomm EFS policyman backup
+- `display`: rootless display/UI tweaks (`0.5x` animations, auto-detected max display refresh rate via `dumpsys display` `supportedModes`, `Breeno Feed`/`Mi Minus Screen`/`Samsung Free` disable, `*#*#4636#*#*`, 1-click Wi-Fi ADB TCP/5555 `[until reboot]`) with per-tweak eligibility & persistence metadata
+- `unlockprep` / `romwatch`: two-stage Custom ROM pipeline (`Step 1: brand bootloader unlock + OnePlus ARB checker` -> `Step 2: Recovery + adb sideload flashing guide`), multi-OEM matrix, and dedicated `Root` GUI tab (Magisk/KernelSU/APatch zip builder, Overlay unmount, Qualcomm EFS backup)
 - `smartads`: cross-OEM Smart Ad Cleaner (`ColorOS`, `HyperOS`, `OriginOS vivo`, `MagicOS Honor`, `Samsung`) disabling ad flags, pure ad-SDKs, promo notification channels & optional UI switches while preserving Store, Browser & OTA updates
 - `transfer`: dual-mode phone-to-phone migration (Method 1 rootless APK/Split-APK/OBB; Method 2 rooted `/data/data` with dual-side `su` verification), smart `versionCode` / Play Store duplicate skipping, per-app error analysis
 - `preset` / `bg` / `type` / `screenshot` / `update`: export/import `profiles\*.json` presets, live background service monitor, PC-to-phone typing & screenshots, GitHub self-update check
