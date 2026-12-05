@@ -40,6 +40,10 @@ function Get-CatalogGroups {
             foreach ($g in @($j.groups)) { $list.Add($g) }
         } catch { }
     }
+    $extraIdx = Join-Path $script:DataDir 'global-pack-index.json'
+    if (Test-Path -LiteralPath $extraIdx) {
+        $list.Add([pscustomobject]@{ id = 'global_pack'; title = 'Global Pack ColorOS (288 APK)'; title_en = 'Global Pack ColorOS (288 APKs)' })
+    }
     if ($list.Count -eq 0) {
         $list.Add([pscustomobject]@{ id = 'foss'; title = 'FOSS'; title_en = 'FOSS' })
         $list.Add([pscustomobject]@{ id = 'global'; title = 'Global'; title_en = 'Global' })
@@ -55,14 +59,19 @@ function New-CatalogBadgeBitmap {
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
     $palette = @{
-        'stores'   = '#10B981'
-        'internet' = '#0284C7'
-        'media'    = '#E11D48'
-        'files'    = '#D97706'
-        'office'   = '#7C3AED'
-        'system'   = '#0F766E'
-        'global'   = '#2563EB'
-        'root'     = '#DC2626'
+        'stores'      = '#10B981'
+        'vpn'         = '#6366F1'
+        'internet'    = '#0284C7'
+        'media'       = '#E11D48'
+        'files'       = '#D97706'
+        'office'      = '#7C3AED'
+        'system'      = '#0F766E'
+        'global'      = '#2563EB'
+        'global_pack' = '#475569'
+        'root'        = '#DC2626'
+        'F-Droid'     = '#1976D2'
+        'GitHub'      = '#0F766E'
+        'RuStore'     = '#0077FF'
     }
     $hex = if ($palette.ContainsKey($Group)) { $palette[$Group] } else { '#10B981' }
     $c = [System.Drawing.ColorTranslator]::FromHtml($hex)
@@ -93,13 +102,15 @@ function Get-CatalogAppIcon {
     param($Item, [switch]$AllowDownload, [int]$Size = 24)
     $id = ([string]$Item.id) -replace '[^A-Za-z0-9_-]', '_'
     if (-not $id) { $id = 'app' }
+    $iconUrl = [string]$Item.icon_url
+    $urlHash = if ($iconUrl) { Get-ShortHash $iconUrl } else { 'none' }
     $iconDir = Get-IconsDir
-    $pngPath = Join-Path $iconDir ($id + '.png')
-    if (-not (Test-Path -LiteralPath $pngPath) -and $AllowDownload -and $Item.icon_url) {
+    $pngPath = Join-Path $iconDir ($id + '_' + $urlHash + '.png')
+    if (-not (Test-Path -LiteralPath $pngPath) -and $AllowDownload -and $iconUrl) {
         try {
             try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
             $tmp = $pngPath + '.part'
-            Invoke-WebRequest -Uri ([string]$Item.icon_url) -OutFile $tmp -UseBasicParsing -TimeoutSec 5 -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit' }
+            Invoke-WebRequest -Uri $iconUrl -OutFile $tmp -UseBasicParsing -TimeoutSec 3 -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit' }
             if ((Test-Path -LiteralPath $tmp) -and (Get-Item -LiteralPath $tmp).Length -gt 100) {
                 Move-Item -LiteralPath $tmp -Destination $pngPath -Force
             } else {
@@ -154,14 +165,14 @@ function Get-AppCatalog {
                     title        = [string]$g.title
                     title_en     = [string]$g.title
                     category     = 'global_pack'
-                    group        = 'global'
+                    group        = 'global_pack'
                     tags         = @('global', 'google', 'pack')
                     package      = [string]$g.package
                     cn_pkg       = [string]$g.cn_pkg
                     safe_keep_cn = ($g.cn_pkg -in @('com.android.contacts', 'com.android.mms'))
                     source_type  = 'globalizer_pack'
                     file         = $fn
-                    icon_url     = 'https://github.com/google.png?size=64'
+                    icon_url     = ''
                     note         = ('Global ColorOS 17 pack (' + $g.size_mb + ' MB, Tsifrokayf/ColorOS-Globalizer)')
                     note_en      = ('Global ColorOS 17 pack (' + $g.size_mb + ' MB, Tsifrokayf/ColorOS-Globalizer)')
                 })
@@ -170,6 +181,119 @@ function Get-AppCatalog {
         } catch { }
     }
     return $list.ToArray()
+}
+
+function Search-OnlineAppStores {
+    param(
+        [Parameter(Mandatory = $true)][string]$Query,
+        [ValidateSet('all', 'fdroid', 'github', 'rustore', 'global_pack')][string]$Source = 'all'
+    )
+    $q = $Query.Trim()
+    if (-not $q) { return @() }
+    $results = New-Object System.Collections.Generic.List[object]
+
+    if ($env:OP16_STORE_MOCK) {
+        $mock = $env:OP16_STORE_MOCK | ConvertFrom-Json
+        foreach ($m in @($mock)) { $results.Add($m) }
+        return $results.ToArray()
+    }
+
+    try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+
+    if ($Source -in @('all', 'fdroid')) {
+        try {
+            $fd = Invoke-RestMethod -Uri ('https://search.f-droid.org/api/search_apps?q=' + [uri]::EscapeDataString($q)) -TimeoutSec 10 -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit' }
+            foreach ($a in @($fd.apps | Select-Object -First 15)) {
+                $pkg = ''
+                if ([string]$a.url -match '/packages/([^/]+)$') { $pkg = $matches[1] }
+                if (-not $pkg) { continue }
+                $results.Add([pscustomobject]@{
+                    id           = ('fd_' + ($pkg -replace '[^A-Za-z0-9_]', '_'))
+                    title        = [string]$a.name
+                    title_en     = [string]$a.name
+                    category     = 'foss'
+                    group        = 'F-Droid'
+                    tags         = @('fdroid', 'online')
+                    package      = $pkg
+                    cn_pkg       = ''
+                    safe_keep_cn = $true
+                    source_type  = 'fdroid_api'
+                    file         = ($pkg + '.apk')
+                    icon_url     = [string]$a.icon
+                    note         = [string]$a.summary
+                    note_en      = [string]$a.summary
+                })
+            }
+        } catch { }
+    }
+
+    if ($Source -in @('all', 'github')) {
+        try {
+            $ghUrl = 'https://api.github.com/search/repositories?q=' + [uri]::EscapeDataString($q + ' android') + '&sort=stars&per_page=8'
+            $gh = Invoke-RestMethod -Uri $ghUrl -TimeoutSec 10 -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit'; 'Accept' = 'application/vnd.github+json' }
+            foreach ($r in @($gh.items)) {
+                $repo = [string]$r.full_name
+                $stars = [string]$r.stargazers_count
+                $results.Add([pscustomobject]@{
+                    id           = ('gh_' + ($repo -replace '[^A-Za-z0-9_]', '_'))
+                    title        = ([string]$r.name + ' (' + $repo + ' ★' + $stars + ')')
+                    title_en     = ([string]$r.name + ' (' + $repo + ' ★' + $stars + ')')
+                    category     = 'foss'
+                    group        = 'GitHub'
+                    tags         = @('github', 'online')
+                    package      = ''
+                    cn_pkg       = ''
+                    safe_keep_cn = $true
+                    source_type  = 'github_release'
+                    repo         = $repo
+                    asset_regex  = 'arm64.*\.apk$|\.apk$'
+                    file         = (([string]$r.name -replace '[^A-Za-z0-9_.-]', '_') + '.apk')
+                    icon_url     = ''
+                    note         = $(if ($r.description) { [string]$r.description } else { 'GitHub open-source release' })
+                    note_en      = $(if ($r.description) { [string]$r.description } else { 'GitHub open-source release' })
+                })
+            }
+        } catch { }
+    }
+
+    if ($Source -in @('all', 'rustore')) {
+        try {
+            $rsUrl = 'https://backapi.rustore.ru/applicationData/apps?query=' + [uri]::EscapeDataString($q) + '&pageNumber=0&pageSize=10'
+            $rs = Invoke-RestMethod -Uri $rsUrl -TimeoutSec 10 -Headers @{ 'User-Agent' = 'Mozilla/5.0' }
+            foreach ($r in @($rs.body.content)) {
+                $pkg = [string]$r.packageName
+                $dl = if ($r.roundedDownloadsText) { ' | ' + [string]$r.roundedDownloadsText } else { '' }
+                $desc = ([string]$r.shortDescription) + $dl
+                $results.Add([pscustomobject]@{
+                    id           = ('rs_' + ($pkg -replace '[^A-Za-z0-9_]', '_'))
+                    title        = [string]$r.appName
+                    title_en     = [string]$r.appName
+                    category     = 'rustore'
+                    group        = 'RuStore'
+                    tags         = @('rustore', 'web')
+                    package      = $pkg
+                    cn_pkg       = ''
+                    safe_keep_cn = $true
+                    source_type  = 'rustore_web'
+                    url          = ('https://www.rustore.ru/catalog/app/' + $pkg)
+                    file         = ($pkg + '.apk')
+                    icon_url     = [string]$r.iconUrl
+                    note         = $desc
+                    note_en      = $desc
+                })
+            }
+        } catch { }
+    }
+
+    if ($Source -in @('all', 'global_pack')) {
+        $ql = $q.ToLowerInvariant()
+        foreach ($it in (Get-AppCatalog | Where-Object { $_.category -eq 'global_pack' })) {
+            $hay = ([string]$it.title + ' ' + [string]$it.package + ' ' + [string]$it.file).ToLowerInvariant()
+            if ($hay -like ('*' + $ql + '*')) { $results.Add($it) }
+        }
+    }
+
+    return $results.ToArray()
 }
 
 function Update-GlobalPackIndex {
@@ -201,6 +325,17 @@ function Resolve-CatalogDownloadUrl {
         'globalizer_pack' {
             $safeName = [IO.Path]::GetFileName([string]$Item.file)
             return ($script:GlobalPackMirror + '/' + [uri]::EscapeDataString($safeName))
+        }
+        'fdroid_api' {
+            $pkg = [string]$Item.package
+            if (-not $pkg) { throw 'Не указан package name для F-Droid.' }
+            try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+            $api = 'https://f-droid.org/api/v1/packages/' + [uri]::EscapeDataString($pkg)
+            $info = Invoke-RestMethod -Uri $api -TimeoutSec 20 -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit' }
+            $ver = [string]$info.suggestedVersionCode
+            if (-not $ver) { $ver = [string](@($info.packages | Select-Object -First 1).versionCode) }
+            if (-not $ver) { throw ('F-Droid не вернул versionCode для ' + $pkg) }
+            return ('https://f-droid.org/repo/' + $pkg + '_' + $ver + '.apk')
         }
         'github_release' {
             $repo = [string]$Item.repo

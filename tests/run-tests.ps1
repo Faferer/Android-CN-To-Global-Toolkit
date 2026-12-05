@@ -393,13 +393,15 @@ Test-Case 'battery -Restrict и -Stop ограничивают фон и ост�
     return (($a -match '(Фон ограничен|Background restricted): org\.telegram\.messenger') -and ($b -match '(Остановлено|Stopped): org\.telegram\.messenger'))
 }
 
-Test-Case 'catalog.json v3 содержит расширенный FOSS/Global каталог с группами, тегами и icon_url' {
+Test-Case 'catalog.json v4 содержит VPN, Morphe, MicroG RE, SAI, TikTok, RuStore без аватаров разработчиков' {
     $cat = Get-Content -LiteralPath (Join-Path $Root 'config\catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $ids = @($cat.items | ForEach-Object { [string]$_.id })
+    $grpIds = @($cat.groups | ForEach-Object { [string]$_.id })
     $fossCount = @($cat.items | Where-Object { $_.category -eq 'foss' }).Count
-    $hasAll = ('droidify' -in $ids) -and ('fdroid' -in $ids) -and ('obtainium' -in $ids) -and ('localsend' -in $ids) -and ('canta' -in $ids) -and ('shizuku' -in $ids) -and ('cromite' -in $ids) -and ('bitwarden' -in $ids) -and ('termux' -in $ids)
+    $hasAll = ('droidify' -in $ids) -and ('fdroid' -in $ids) -and ('obtainium' -in $ids) -and ('localsend' -in $ids) -and ('canta' -in $ids) -and ('shizuku' -in $ids) -and ('cromite' -in $ids) -and ('bitwarden' -in $ids) -and ('termux' -in $ids) -and ('sai' -in $ids) -and ('morphe' -in $ids) -and ('revanced_gmscore' -in $ids) -and ('v2rayng' -in $ids) -and ('husi' -in $ids) -and ('happ' -in $ids) -and ('mihon' -in $ids) -and ('tiktok_fix' -in $ids) -and ('rustore' -in $ids)
     $hasTags = (@($cat.items | Where-Object { -not $_.tags -or @($_.tags).Count -eq 0 -or -not $_.group }).Count -eq 0)
-    return ($cat.version -ge 3 -and @($cat.groups).Count -ge 7 -and $fossCount -ge 30 -and $hasAll -and $hasTags)
+    $noAvatars = (@($cat.items | Where-Object { [string]$_.icon_url -match '^https://github\.com/[^/]+\.png' }).Count -eq 0)
+    return ($cat.version -ge 4 -and ('vpn' -in $grpIds) -and @($cat.groups).Count -ge 8 -and $fossCount -ge 40 -and $hasAll -and $hasTags -and $noAvatars)
 }
 
 Test-Case 'romwatch.ps1 поддерживает параметры устройства (-Model/-Device/-List) и UTF-8 BOM' {
@@ -495,6 +497,7 @@ Test-Case 'v1.8.0: перенос (Метод 1 без дублей + блоки
         $m2Out = & powershell -NoProfile -ExecutionPolicy Bypass -File $Op16 'transfer' '-Export' '-Mode' 'rooted' '-AcceptRisk' '-Out' (Join-Path $Tmp 'bad_root_bundle') 2>&1 | Out-String
         if ($LASTEXITCODE -ne 0 -and $m2Out -match 'НЕ найден root|root') { $rootBlocked = $true }
     } catch { $rootBlocked = $true }
+    $global:LASTEXITCODE = 0
 
     # Проверяем EN описание метода переноса (без кириллицы)
     $enDesc = With-Lang 'en' {
@@ -509,6 +512,20 @@ Test-Case 'v1.8.0: перенос (Метод 1 без дублей + блоки
     return ($hasNonPlay -and $noPlay -and $manExists -and $dupDetected -and $rootBlocked -and $noCyrEn)
 }
 
+Test-Case 'v1.9.0: онлайн-поиск магазинов (Search-OnlineAppStores) и группировка Global Pack' {
+    $env:OP16_STORE_MOCK = '[{"id":"fd_test","title":"Test F-Droid App","group":"F-Droid","package":"com.example.fd","source_type":"fdroid_api","icon_url":"","note":"Mock app"}]'
+    try {
+        $script:Root = $Root
+        . (Join-Path $Root 'lib\core.ps1'); Initialize-Paths
+        . (Join-Path $Root 'lib\apps.ps1')
+        $res = @(Search-OnlineAppStores -Query 'test' -Source 'all')
+        return ($res.Count -eq 1 -and $res[0].group -eq 'F-Droid' -and $res[0].package -eq 'com.example.fd')
+    } finally {
+        Remove-Item Env:\OP16_STORE_MOCK -ErrorAction SilentlyContinue
+    }
+}
+
 Write-Host ''
 Write-Host ('Пройдено: ' + $script:Pass + ', провалено: ' + $script:Fail)
 if ($script:Fail -gt 0) { exit 1 }
+exit 0

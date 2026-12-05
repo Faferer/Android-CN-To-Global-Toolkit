@@ -1,5 +1,19 @@
 ﻿# История версий
 
+## 1.9.0 — 05.12.2026
+
+**Магазин v4: живой онлайн-поиск (F-Droid / GitHub / RuStore), настоящие иконки со шкалой прогресса, VPN / Morphe / MicroG RE / SAI / TikTok и зелёный CI**
+
+* **Онлайн-поиск в магазинах прямо из окна каталога (`Search-OnlineAppStores`):**
+  * Кнопка **«Найти в сети»** ищет по живым API **F-Droid**, **GitHub Releases** и **RuStore** (+ поиск по `Global Pack`), подгружает настоящие иконки/описания и устанавливает F-Droid / GitHub APK на телефон по USB-кабелю в 1 клик (а для RuStore открывает карточку или устанавливает официальный клиент RuStore).
+* **Настоящие иконки приложений + шкала прогресса и кнопка «Стоп»:**
+  * Убраны случайные аватары разработчиков (`github.com/<owner>.png`) — подключены прямые PNG-иконки из F-Droid и `raw.githubusercontent.com/.../ic_launcher.png` + кэш с хэшем URL.
+  * Добавлен плавный `ProgressBar` со счётчиком `N / M` и отзывчивым интерфейсом во время загрузки иконок.
+* **Новый раздел «VPN и обход блокировок» и расширение до 56+ программ (`config/catalog.json` v4):**
+  * Добавлены: `v2rayNG`, `Husi`, `NekoBox`, `Happ`, `sing-box`, `AmneziaVPN`, `AmneziaWG`, `Karing`, `Morphe Manager`, `MicroG RE (ReVanced GmsCore)`, `microG Services`, `TikTok (без проверки SIM-региона)`, `SAI (Split APKs Installer)`, `RuStore`, `Mihon` с полным **EN-переводом**.
+  * 288 системных пакетов `ColorOS-Globalizer` вынесены в отдельную папку `Global Pack ColorOS (288 APK)`, чтобы не захламлять основной каталог.
+* **Исправлен GitHub Actions CI:** добавлен явный `exit 0` и сброс `$LASTEXITCODE` в `tests/run-tests.ps1` и поправлен шаг условий в `.github/workflows/notify-telegram.yml`.
+
 ## 1.8.0 — 05.12.2026
 
 **Перенос телефона (2 режима + анти-дубли), Магазин v3 с иконками и поиском, Мастер первого запуска, `.apks/.xapk`, живые фоновые процессы, пресеты и автообновление**

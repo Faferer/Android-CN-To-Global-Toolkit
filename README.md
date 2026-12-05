@@ -2,9 +2,9 @@
 
 [Русский](README.md) · [English](README.en.md) · [AI / LLM Overview](llms.txt)
 
-[![Версия](https://img.shields.io/badge/версия-1.8.0-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
+[![Версия](https://img.shields.io/badge/версия-1.9.0-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
 [![Платформа](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)](docs/REQUIREMENTS.md)
-[![Тесты](https://img.shields.io/badge/тесты-57%20проверок-1f6f5c)](tests/run-tests.ps1)
+[![Тесты](https://img.shields.io/badge/тесты-58%20проверок-1f6f5c)](tests/run-tests.ps1)
 [![Лицензия](https://img.shields.io/badge/лицензия-MIT-blue)](LICENSE)
 
 > **Универсальный деблоатер и глобализатор CN-прошивок Android под Windows** (`ColorOS`, `OxygenOS`, `Realme UI`, `HyperOS`, `MIUI`, `Pixel`, `Samsung`, `vivo`, кастомные ROM). Ранее проект назывался `OnePlus16-Toolkit` — все старые ссылки продолжают автоматически перенаправляться сюда.
@@ -24,7 +24,7 @@
 * **переносит сторонние приложения и данные** между телефонами (Метод 1 без root: APK/Split-APK/OBB; Метод 2 с root: полный перенос `/data/data` после проверки `su` на обоих устройствах) с защитой от дублей и таблицей причин ошибок;
 * включает уведомления и звук по каждому каналу через штатные экраны + сортирует список по числу каналов;
 * управляет батареей: переводит в «Без ограничений», **ограничивает фон**, показывает **живые активные фоновые сервисы (RAM/svc)**, останавливает или отключает лишнее;
-* открывает **Магазин / Каталог приложений v3 (46+ программ)** с иконками, живым поиском, папками и `#хештегами` (`Droid-ify`, `F-Droid`, `Obtainium`, `Cromite`, `Bitwarden`, `KeePassDX`, `Shizuku`, `Canta`, `LocalSend`, `NewPipe`, `Metrolist`, `Termux`, `Organic Maps`, `Aegis`, `RethinkDNS` и др.) + установку `.apk` / `.apks` / `.xapk` бандлов;
+* открывает **Магазин / Каталог v4 (56+ программ + онлайн-поиск по F-Droid, GitHub и RuStore)** с настоящими иконками, шкалой прогресса, живым поиском, `#vpn` и др. `#хештегами` (`v2rayNG`, `Husi`, `NekoBox`, `Happ`, `AmneziaVPN`, `Morphe`, `MicroG RE`, `Mihon`, `SAI`, `TikTok`, `RuStore`, `Droid-ify`, `Obtainium`, `Cromite`, `Bitwarden`, `Shizuku`, `Canta`, `Termux` и др.), а `Global Pack (288 APK)` вынесен в отдельную вкладку/папку; плюс установка локальных `.apk` / `.apks` / `.xapk` бандлов;
 * помогает настраивать с ПК: **ввод текста с клавиатуры ПК** на телефон, скриншоты, проверку обновлений тулкита (`update`), сервисы Google (GMS), Private DNS и ColorOS/Xiaomi-твики;
 * проверяет наличие кастомных прошивок (`romwatch`) под модель телефона, отображает цветной **Живой журнал** справа и даёт ссылки на гайды Root (`OnePlus16-Jailbreak`, `KernelSU`, `APatch`, `Magisk`) + конструктор root-патча.
 

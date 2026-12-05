@@ -2,7 +2,7 @@
 # Запуск: AndroidToolkit.exe / Start.cmd (GUI) или toolkit.cmd <команда> (CLI).
 
 $script:Root = $PSScriptRoot
-$script:Version = '1.8.0'
+$script:Version = '1.9.0'
 $verFile = Join-Path $script:Root 'VERSION'
 if (Test-Path -LiteralPath $verFile) {
     $verText = (Get-Content -LiteralPath $verFile -Raw -Encoding UTF8).Trim()
@@ -47,7 +47,7 @@ function Split-List {
 
 function Show-Help {
     $lines = @(
-        'Android CN-to-Global Toolkit 1.8 — настройка ColorOS, OxygenOS, Realme UI, HyperOS, MIUI и Android без root.'
+        'Android CN-to-Global Toolkit 1.9 — настройка ColorOS, OxygenOS, Realme UI, HyperOS, MIUI и Android без root.'
         ''
         '  toolkit.cmd gui                         открыть окно (то же, что Start.cmd)'
         '  toolkit.cmd check                       сведения о телефоне и прошивке'

@@ -2337,7 +2337,7 @@ function Gui-CatalogDialog {
     $lay.Padding = New-Object Windows.Forms.Padding((S 10))
     $lay.ColumnCount = 1
     $lay.RowCount = 4
-    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 38))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::AutoSize)))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::AutoSize)))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 46))))
@@ -2345,34 +2345,45 @@ function Gui-CatalogDialog {
 
     $top = New-Object System.Windows.Forms.FlowLayoutPanel
     $top.Dock = 'Fill'
-    $top.WrapContents = $false
+    $top.AutoSize = $true
+    $top.WrapContents = $true
+    $top.Padding = New-Object Windows.Forms.Padding(0, 0, 0, (S 4))
     $lay.Controls.Add($top, 0, 0)
 
     $lblFind = New-Object System.Windows.Forms.Label
     $lblFind.Text = (T 'Поиск:')
+    $lblFind.UseMnemonic = $false
     $lblFind.AutoSize = $true
     $lblFind.Margin = New-Object Windows.Forms.Padding(0, (S 8), (S 4), 0)
     $top.Controls.Add($lblFind)
 
     $txtSearch = New-Object System.Windows.Forms.TextBox
-    $txtSearch.Width = (S 175)
-    $txtSearch.Margin = New-Object Windows.Forms.Padding(0, (S 4), (S 8), 0)
+    $txtSearch.Width = (S 155)
+    $txtSearch.Margin = New-Object Windows.Forms.Padding(0, (S 4), (S 6), 0)
     $txtSearch.BackColor = $th.Panel
     $txtSearch.ForeColor = $th.Text
     $txtSearch.BorderStyle = 'FixedSingle'
     $top.Controls.Add($txtSearch)
 
+    $btnOnlineSearch = New-Object System.Windows.Forms.Button
+    $btnOnlineSearch.Text = (T 'Найти в сети')
+    $btnOnlineSearch.UseMnemonic = $false; $btnOnlineSearch.UseCompatibleTextRendering = $true
+    $btnOnlineSearch.Width = (S 110); $btnOnlineSearch.Height = (S 26)
+    $btnOnlineSearch.Margin = New-Object Windows.Forms.Padding(0, (S 4), (S 6), 0)
+    $btnOnlineSearch.FlatStyle = 'Flat'; $btnOnlineSearch.BackColor = $th.Accent; $btnOnlineSearch.ForeColor = [Drawing.Color]::White; $btnOnlineSearch.FlatAppearance.BorderColor = $th.Accent
+    $top.Controls.Add($btnOnlineSearch)
+
     $groups = @(Get-CatalogGroups)
     $cmbCat = New-Object System.Windows.Forms.ComboBox
     $cmbCat.DropDownStyle = 'DropDownList'
-    $cmbCat.Width = (S 205)
+    $cmbCat.Width = (S 195)
     $cmbCat.Margin = New-Object Windows.Forms.Padding(0, (S 4), (S 8), 0)
     $cmbCat.FlatStyle = 'Flat'
     $cmbCat.BackColor = $th.Panel
     $cmbCat.ForeColor = $th.Text
     $lang = if (Get-Command -Name 'Get-Lang' -ErrorAction SilentlyContinue) { Get-Lang } else { 'ru' }
     $groupIds = New-Object System.Collections.Generic.List[string]
-    [void]$cmbCat.Items.Add((T 'Все папки / группы')); $groupIds.Add('')
+    [void]$cmbCat.Items.Add((T 'Все папки (основные)')); $groupIds.Add('')
     foreach ($g in $groups) {
         $gTitle = if ($lang -eq 'en' -and $g.title_en) { [string]$g.title_en } else { [string]$g.title }
         [void]$cmbCat.Items.Add($gTitle); $groupIds.Add([string]$g.id)
@@ -2384,25 +2395,25 @@ function Gui-CatalogDialog {
     $top.Controls.Add($cmbCat)
 
     $chkDisableCn = New-Object System.Windows.Forms.CheckBox
-    $chkDisableCn.Text = (T 'Отключать CN-аналог')
+    $chkDisableCn.Text = (T 'Откл. CN')
     $chkDisableCn.UseMnemonic = $false
     $chkDisableCn.AutoSize = $true
     $chkDisableCn.Checked = $false
-    $chkDisableCn.Margin = New-Object Windows.Forms.Padding(0, (S 8), (S 8), 0)
+    $chkDisableCn.Margin = New-Object Windows.Forms.Padding(0, (S 8), (S 6), 0)
     $top.Controls.Add($chkDisableCn)
 
     $btnLoadIcons = New-Object System.Windows.Forms.Button
     $btnLoadIcons.Text = (T 'Иконки')
-    $btnLoadIcons.UseMnemonic = $false
-    $btnLoadIcons.Width = (S 80); $btnLoadIcons.Height = (S 26)
+    $btnLoadIcons.UseMnemonic = $false; $btnLoadIcons.UseCompatibleTextRendering = $true
+    $btnLoadIcons.Width = (S 76); $btnLoadIcons.Height = (S 26)
     $btnLoadIcons.Margin = New-Object Windows.Forms.Padding(0, (S 4), (S 6), 0)
     $btnLoadIcons.FlatStyle = 'Flat'; $btnLoadIcons.BackColor = $th.Panel; $btnLoadIcons.ForeColor = $th.Text; $btnLoadIcons.FlatAppearance.BorderColor = $th.Border
     $top.Controls.Add($btnLoadIcons)
 
     $btnRefreshIdx = New-Object System.Windows.Forms.Button
-    $btnRefreshIdx.Text = (T 'Обновить Global APK')
-    $btnRefreshIdx.UseMnemonic = $false
-    $btnRefreshIdx.Width = (S 165); $btnRefreshIdx.Height = (S 26)
+    $btnRefreshIdx.Text = (T 'Global Pack (288)')
+    $btnRefreshIdx.UseMnemonic = $false; $btnRefreshIdx.UseCompatibleTextRendering = $true
+    $btnRefreshIdx.Width = (S 138); $btnRefreshIdx.Height = (S 26)
     $btnRefreshIdx.Margin = New-Object Windows.Forms.Padding(0, (S 4), 0, 0)
     $btnRefreshIdx.FlatStyle = 'Flat'; $btnRefreshIdx.BackColor = $th.Panel; $btnRefreshIdx.ForeColor = $th.Text; $btnRefreshIdx.FlatAppearance.BorderColor = $th.Border
     $top.Controls.Add($btnRefreshIdx)
@@ -2416,8 +2427,12 @@ function Gui-CatalogDialog {
     $lay.Controls.Add($tagBar, 0, 1)
 
     $script:CatActiveTag = ''
+    $script:CatOnlineItems = $null
+    $script:CatStopIcons = $false
+    $script:CatLoadingIcons = $false
     $tagDefs = @(
         @{ Key = ''; Label = '#все' },
+        @{ Key = 'vpn'; Label = '#vpn' },
         @{ Key = 'store'; Label = '#магазины' },
         @{ Key = 'browser'; Label = '#браузер' },
         @{ Key = 'youtube'; Label = '#youtube' },
@@ -2474,7 +2489,7 @@ function Gui-CatalogDialog {
     $cIcon.Name = 'Icon'; $cIcon.HeaderText = ''; $cIcon.FillWeight = 5; $cIcon.ImageLayout = 'Zoom'; $cIcon.ReadOnly = $true
     [void]$grid.Columns.Add($cIcon)
 
-    foreach ($colDef in @(@('Title', 'Приложение', 26), @('Tags', 'Теги', 15), @('Cn', 'Заменяет CN', 16), @('Note', 'Описание', 34))) {
+    foreach ($colDef in @(@('Title', 'Приложение', 26), @('Tags', 'Источник / Теги', 15), @('Cn', 'Заменяет CN / Пакет', 16), @('Note', 'Описание', 34))) {
         $c = New-Object System.Windows.Forms.DataGridViewTextBoxColumn
         $c.Name = $colDef[0]; $c.HeaderText = (T $colDef[1]); $c.FillWeight = $colDef[2]; $c.ReadOnly = $true
         [void]$grid.Columns.Add($c)
@@ -2488,37 +2503,54 @@ function Gui-CatalogDialog {
     $lay.Controls.Add($wrapGrid, 0, 2)
 
     $script:CatCountLabel = $null
+    $script:CatProgress = $null
     $fillCatalog = {
-        param([bool]$DownloadIcons = $false)
         $selIdx = $cmbCat.SelectedIndex
         $grpFilter = if ($selIdx -ge 0 -and $selIdx -lt $groupIds.Count) { $groupIds[$selIdx] } else { '' }
         $q = ($txtSearch.Text).Trim().ToLowerInvariant()
         $tKey = [string]$script:CatActiveTag
+        $isOnline = ($null -ne $script:CatOnlineItems)
+        $sourceList = if ($isOnline) { @($script:CatOnlineItems) } else { @(Get-AppCatalog) }
+
         $grid.SuspendLayout()
         try {
             $grid.Rows.Clear()
-            foreach ($it in (Get-AppCatalog)) {
+            foreach ($it in $sourceList) {
                 $grp = [string]$it.group
-                if ($grpFilter -and $grp -ne $grpFilter) { continue }
-                $tagsArr = @($it.tags | ForEach-Object { [string]$_ })
-                if ($tKey) {
-                    $tagMatch = $false
-                    foreach ($tg in $tagsArr) { if ($tg -eq $tKey -or $tg -like ('*' + $tKey + '*')) { $tagMatch = $true; break } }
-                    if (-not $tagMatch -and $grp -ne $tKey -and [string]$it.category -ne $tKey) { continue }
+                if (-not $isOnline) {
+                    if (-not $grpFilter -and -not $q -and -not $tKey -and [string]$it.category -eq 'global_pack') { continue }
+                    if ($grpFilter -and $grp -ne $grpFilter) { continue }
+                    $tagsArr = @($it.tags | ForEach-Object { [string]$_ })
+                    if ($tKey) {
+                        $tagMatch = $false
+                        foreach ($tg in $tagsArr) { if ($tg -eq $tKey -or $tg -like ('*' + $tKey + '*')) { $tagMatch = $true; break } }
+                        if (-not $tagMatch -and $grp -ne $tKey -and [string]$it.category -ne $tKey) { continue }
+                    }
+                    $titleTxt = Get-CatalogText -Item $it -Field 'title'
+                    $noteTxt = Get-CatalogText -Item $it -Field 'note'
+                    $showTags = if ($lang -eq 'en') { @($tagsArr | Where-Object { $_ -notmatch '\p{IsCyrillic}' }) } else { $tagsArr }
+                    $tagsLine = ($showTags | ForEach-Object { '#' + $_ }) -join ' '
+                    if ($q) {
+                        $hay = ($titleTxt + ' ' + [string]$it.package + ' ' + [string]$it.id + ' ' + $noteTxt + ' ' + $tagsLine).ToLowerInvariant()
+                        if ($hay -notlike ('*' + $q + '*')) { continue }
+                    }
+                    $cnCol = [string]$it.cn_pkg
+                } else {
+                    $titleTxt = [string]$it.title
+                    $noteTxt = [string]$it.note
+                    $tagsLine = '[' + [string]$it.group + '] ' + (([string]$it.source_type) -replace '_api|_web|_release', '')
+                    $cnCol = if ($it.package) { [string]$it.package } else { [string]$it.repo }
                 }
-                $titleTxt = Get-CatalogText -Item $it -Field 'title'
-                $noteTxt = Get-CatalogText -Item $it -Field 'note'
-                $tagsLine = ($tagsArr | ForEach-Object { '#' + $_ }) -join ' '
-                if ($q) {
-                    $hay = ($titleTxt + ' ' + [string]$it.package + ' ' + [string]$it.id + ' ' + $noteTxt + ' ' + $tagsLine).ToLowerInvariant()
-                    if ($hay -notlike ('*' + $q + '*')) { continue }
-                }
-                $bmp = Get-CatalogAppIcon -Item $it -AllowDownload:$DownloadIcons -Size 24
-                $idx = $grid.Rows.Add($false, $bmp, $titleTxt, $tagsLine, [string]$it.cn_pkg, $noteTxt)
+                $bmp = Get-CatalogAppIcon -Item $it -Size 24
+                $idx = $grid.Rows.Add($false, $bmp, $titleTxt, $tagsLine, $cnCol, $noteTxt)
                 $grid.Rows[$idx].Tag = $it
             }
             if ($script:CatCountLabel) {
-                $script:CatCountLabel.Text = (T 'Показано: ') + $grid.Rows.Count
+                if ($isOnline) {
+                    $script:CatCountLabel.Text = (T 'Онлайн-поиск (F-Droid / GitHub / RuStore): ') + $grid.Rows.Count
+                } else {
+                    $script:CatCountLabel.Text = (T 'Показано: ') + $grid.Rows.Count
+                }
             }
         } finally {
             $grid.ResumeLayout()
@@ -2530,7 +2562,7 @@ function Gui-CatalogDialog {
         $tb.Text = (T $td.Label)
         $tb.Tag = $td.Key
         $tb.AutoSize = $true
-        $tb.MinimumSize = New-Object Drawing.Size((S 48), (S 24))
+        $tb.MinimumSize = New-Object Drawing.Size((S 46), (S 24))
         $tb.Height = (S 24)
         $tb.Padding = New-Object Windows.Forms.Padding((S 6), 0, (S 6), 0)
         $tb.Margin = New-Object Windows.Forms.Padding(0, (S 4), (S 4), 0)
@@ -2539,13 +2571,14 @@ function Gui-CatalogDialog {
         $tb.Font = (New-UiFont -Size 8)
         $tb.Add_Click({
             param($s, $e)
+            $script:CatOnlineItems = $null
             $script:CatActiveTag = [string]$s.Tag
             foreach ($b in $tagButtons) {
                 $act = ([string]$b.Tag -eq $script:CatActiveTag)
                 $b.BackColor = if ($act) { $th.Accent } else { $th.Panel }
                 $b.ForeColor = if ($act) { [Drawing.Color]::White } else { $th.Text }
             }
-            & $fillCatalog $false
+            & $fillCatalog
         })
         $actInit = ($td.Key -eq '')
         $tb.BackColor = if ($actInit) { $th.Accent } else { $th.Panel }
@@ -2555,35 +2588,118 @@ function Gui-CatalogDialog {
         $tagBar.Controls.Add($tb)
     }
 
-    $cmbCat.Add_SelectedIndexChanged({ & $fillCatalog $false })
-    $txtSearch.Add_TextChanged({ & $fillCatalog $false })
-    $btnLoadIcons.Add_Click({
-        $btnLoadIcons.Enabled = $false
-        try { & $fillCatalog $true } finally { $btnLoadIcons.Enabled = $true }
+    $cmbCat.Add_SelectedIndexChanged({ $script:CatOnlineItems = $null; & $fillCatalog })
+    $txtSearch.Add_TextChanged({ if ($null -ne $script:CatOnlineItems) { $script:CatOnlineItems = $null }; & $fillCatalog })
+
+    $btnOnlineSearch.Add_Click({
+        $q = ($txtSearch.Text).Trim()
+        if (-not $q) {
+            $null = Show-Msg (T 'Введите запрос в поле «Поиск:» (например: telegram, browser, vpn, sber, notes) и нажмите «Найти в сети».'), (T 'Онлайн-поиск'), 'OK', 'Information'
+            return
+        }
+        $btnOnlineSearch.Enabled = $false
+        if ($script:CatProgress) { $script:CatProgress.Style = 'Marquee'; $script:CatProgress.Visible = $true }
+        if ($script:CatCountLabel) { $script:CatCountLabel.Text = (T 'Ищу в F-Droid, GitHub и RuStore...') }
+        [Windows.Forms.Application]::DoEvents()
+        try {
+            $script:CatOnlineItems = @(Search-OnlineAppStores -Query $q -Source 'all')
+            & $fillCatalog
+        } catch {
+            $null = Show-Msg $_.Exception.Message, (T 'Онлайн-поиск'), 'OK', 'Warning'
+        } finally {
+            if ($script:CatProgress) { $script:CatProgress.Visible = $false; $script:CatProgress.Style = 'Continuous' }
+            $btnOnlineSearch.Enabled = $true
+        }
     })
+
+    $btnLoadIcons.Add_Click({
+        if ($script:CatLoadingIcons) {
+            $script:CatStopIcons = $true
+            return
+        }
+        $targets = @($grid.Rows | Where-Object { $_.Tag -and $_.Tag.icon_url })
+        if ($targets.Count -eq 0) {
+            $null = Show-Msg (T 'В текущем списке нет элементов с внешними URL иконок.'), (T 'Иконки'), 'OK', 'Information'
+            return
+        }
+        $script:CatLoadingIcons = $true
+        $script:CatStopIcons = $false
+        $btnLoadIcons.Text = (T 'Стоп')
+        if ($script:CatProgress) {
+            $script:CatProgress.Style = 'Continuous'
+            $script:CatProgress.Minimum = 0
+            $script:CatProgress.Maximum = $targets.Count
+            $script:CatProgress.Value = 0
+            $script:CatProgress.Visible = $true
+        }
+        try {
+            $done = 0
+            foreach ($r in $targets) {
+                if ($script:CatStopIcons -or $dlg.IsDisposed) { break }
+                $it = $r.Tag
+                try {
+                    $bmp = Get-CatalogAppIcon -Item $it -AllowDownload -Size 24
+                    if ($bmp -and -not $dlg.IsDisposed) { $r.Cells['Icon'].Value = $bmp }
+                } catch { }
+                $done++
+                if ($script:CatProgress -and -not $dlg.IsDisposed) { $script:CatProgress.Value = [Math]::Min($done, $targets.Count) }
+                if ($script:CatCountLabel -and -not $dlg.IsDisposed) { $script:CatCountLabel.Text = (T 'Загрузка иконок: ') + $done + ' / ' + $targets.Count }
+                [Windows.Forms.Application]::DoEvents()
+            }
+            if ($script:CatCountLabel -and -not $dlg.IsDisposed) {
+                $script:CatCountLabel.Text = (T 'Иконки обновлены: ') + $done + ' / ' + $targets.Count
+            }
+        } finally {
+            $script:CatLoadingIcons = $false
+            if (-not $dlg.IsDisposed) {
+                $btnLoadIcons.Text = (T 'Иконки')
+                if ($script:CatProgress) { $script:CatProgress.Visible = $false }
+            }
+        }
+    })
+
     $btnRefreshIdx.Add_Click({
         try {
             Update-GlobalPackIndex
-            & $fillCatalog $false
+            $script:CatOnlineItems = $null
+            $groupsNew = @(Get-CatalogGroups)
+            $cmbCat.Items.Clear(); $groupIds.Clear()
+            [void]$cmbCat.Items.Add((T 'Все папки (основные)')); $groupIds.Add('')
+            foreach ($g in $groupsNew) {
+                $gTitle = if ($lang -eq 'en' -and $g.title_en) { [string]$g.title_en } else { [string]$g.title }
+                [void]$cmbCat.Items.Add($gTitle); $groupIds.Add([string]$g.id)
+            }
+            $gpIdx = $groupIds.IndexOf('global_pack')
+            if ($gpIdx -ge 0) { $cmbCat.SelectedIndex = $gpIdx } else { $cmbCat.SelectedIndex = 0 }
+            & $fillCatalog
         } catch {
             $null = Show-Msg $_.Exception.Message, (T 'Каталог'), 'OK', 'Warning'
         }
     })
 
     $bot = New-Object System.Windows.Forms.TableLayoutPanel
-    $bot.Dock = 'Fill'; $bot.ColumnCount = 2; $bot.RowCount = 1; $bot.Padding = New-Object Windows.Forms.Padding(0, (S 4), 0, 0)
+    $bot.Dock = 'Fill'; $bot.ColumnCount = 3; $bot.RowCount = 1; $bot.Padding = New-Object Windows.Forms.Padding(0, (S 4), 0, 0)
+    [void]$bot.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
     [void]$bot.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$bot.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Absolute, (S 175))))
     [void]$bot.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Absolute, (S 385))))
     $lay.Controls.Add($bot, 0, 3)
 
     $lblStat = New-Object System.Windows.Forms.Label
-    $lblStat.Dock = 'Fill'; $lblStat.TextAlign = 'MiddleLeft'; $lblStat.ForeColor = $th.Muted
+    $lblStat.Dock = 'Fill'; $lblStat.UseMnemonic = $false; $lblStat.TextAlign = 'MiddleLeft'; $lblStat.ForeColor = $th.Muted
     $script:CatCountLabel = $lblStat
     $bot.Controls.Add($lblStat, 0, 0)
 
+    $prgIcons = New-Object System.Windows.Forms.ProgressBar
+    $prgIcons.Width = (S 165); $prgIcons.Height = (S 14)
+    $prgIcons.Margin = New-Object Windows.Forms.Padding(0, (S 10), (S 8), 0)
+    $prgIcons.Visible = $false
+    $script:CatProgress = $prgIcons
+    $bot.Controls.Add($prgIcons, 1, 0)
+
     $botBtns = New-Object System.Windows.Forms.FlowLayoutPanel
     $botBtns.Dock = 'Fill'; $botBtns.WrapContents = $false; $botBtns.FlowDirection = 'RightToLeft'
-    $bot.Controls.Add($botBtns, 1, 0)
+    $bot.Controls.Add($botBtns, 2, 0)
 
     $btnClose = New-Object System.Windows.Forms.Button
     $btnClose.Text = (T 'Закрыть')
@@ -2603,7 +2719,7 @@ function Gui-CatalogDialog {
     $btnInst.DialogResult = 'OK'
     $botBtns.Controls.Add($btnInst)
 
-    & $fillCatalog $false
+    & $fillCatalog
 
     if ($dlg.ShowDialog($script:Gui.Form) -eq 'OK') {
         $picked = New-Object System.Collections.Generic.List[object]
@@ -2617,13 +2733,39 @@ function Gui-CatalogDialog {
                 if ($warnAns -ne 'Yes') { $dlg.Dispose(); return }
             }
             $disableCn = $chkDisableCn.Checked
-            Gui-Run 'Установка из каталога' {
-                $globals = @($picked | Where-Object { $_.category -in @('global', 'global_pack') -or ($disableCn -and $_.cn_pkg) } | ForEach-Object { [string]$_.id })
-                $others = @($picked | Where-Object { ([string]$_.id) -notin $globals } | ForEach-Object { [string]$_.id })
-                if ($others.Count -gt 0) { Invoke-AppsCli -Ids $others }
-                if ($globals.Count -gt 0) { Invoke-ReplaceCli -Ids $globals -DisableCn:$disableCn -Apply }
-                Gui-FillRestore
-                Gui-UpdateJournal
+            $rsItems = @($picked | Where-Object { $_.source_type -eq 'rustore_web' })
+            $instItems = @($picked | Where-Object { $_.source_type -ne 'rustore_web' })
+            if ($rsItems.Count -gt 0) {
+                foreach ($rsi in $rsItems) {
+                    if ($rsi.url) { try { Start-Process -FilePath ([string]$rsi.url) } catch { } }
+                }
+                Write-Ui (T 'Для приложений RuStore открыта страница в браузере (прямое скачивание без клиента RuStore закрыто). Вы можете установить официальный клиент RuStore из раздела «Магазины».') 'info'
+            }
+            if ($instItems.Count -gt 0) {
+                $catMap = @{}
+                foreach ($ci in (Get-AppCatalog)) { $catMap[[string]$ci.id] = $ci }
+                $hasNonLocal = @($instItems | Where-Object { -not $catMap.ContainsKey([string]$_.id) }).Count -gt 0
+                Gui-Run 'Установка из каталога' {
+                    if ($hasNonLocal) {
+                        Ensure-Device
+                        foreach ($oi in $instItems) {
+                            try {
+                                $fPath = Get-CatalogFile -Item $oi
+                                [void](Install-LocalApkFile -ApkPath $fPath)
+                                Ok (([string]$oi.title) + ' установлен')
+                            } catch {
+                                Bad (([string]$oi.title) + ' — ' + $_.Exception.Message)
+                            }
+                        }
+                    } else {
+                        $globals = @($instItems | Where-Object { $_.category -in @('global', 'global_pack') -or ($disableCn -and $_.cn_pkg) } | ForEach-Object { [string]$_.id })
+                        $others = @($instItems | Where-Object { ([string]$_.id) -notin $globals } | ForEach-Object { [string]$_.id })
+                        if ($others.Count -gt 0) { Invoke-AppsCli -Ids $others }
+                        if ($globals.Count -gt 0) { Invoke-ReplaceCli -Ids $globals -DisableCn:$disableCn -Apply }
+                    }
+                    Gui-FillRestore
+                    Gui-UpdateJournal
+                }
             }
         }
     }
