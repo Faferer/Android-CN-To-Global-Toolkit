@@ -1,0 +1,565 @@
+﻿# analyzer.ps1 - Анализатор APK перед установкой (права, SDK, SHA-256 подписи), инкрементальный бэкап DCIM/Documents и твики экрана/анимаций/бэндов.
+
+if (-not ('Op16ApkInspector' -as [type])) {
+    Add-Type -ReferencedAssemblies 'System.IO.Compression', 'System.IO.Compression.FileSystem', 'System.Security' -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Security.Cryptography.Pkcs;
+using System.Text;
+
+public class Op16ApkInfo {
+    public string PackageName = "";
+    public long VersionCode = 0;
+    public string VersionName = "";
+    public int MinSdk = 0;
+    public int TargetSdk = 0;
+    public List<string> Permissions = new List<string>();
+    public string CertSha256 = "";
+    public string CertSubject = "";
+    public string FileSha256 = "";
+    public bool HasV2SigBlock = false;
+    public int SplitCount = 1;
+    public long SizeBytes = 0;
+}
+
+public static class Op16ApkInspector {
+    public static Op16ApkInfo Inspect(string path) {
+        var info = new Op16ApkInfo();
+        var fi = new FileInfo(path);
+        info.SizeBytes = fi.Length;
+
+        using (var sha = SHA256.Create())
+        using (var fs = File.OpenRead(path)) {
+            info.FileSha256 = BitConverter.ToString(sha.ComputeHash(fs)).Replace("-", "");
+        }
+
+        string apkToInspect = path;
+        string tempApk = null;
+        try {
+            if (!path.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)) {
+                using (var bundle = ZipFile.OpenRead(path)) {
+                    ZipArchiveEntry baseEntry = null;
+                    int count = 0;
+                    foreach (var e in bundle.Entries) {
+                        if (e.FullName.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)) {
+                            count++;
+                            if (baseEntry == null || e.Name.Equals("base.apk", StringComparison.OrdinalIgnoreCase))
+                                baseEntry = e;
+                        }
+                    }
+                    info.SplitCount = Math.Max(1, count);
+                    if (baseEntry != null) {
+                        tempApk = Path.Combine(Path.GetTempPath(), "actg_inspect_" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".apk");
+                        baseEntry.ExtractToFile(tempApk, true);
+                        apkToInspect = tempApk;
+                    } else {
+                        return info;
+                    }
+                }
+            }
+
+            info.HasV2SigBlock = CheckV2SigBlock(apkToInspect);
+
+            using (var zip = ZipFile.OpenRead(apkToInspect)) {
+                var man = zip.GetEntry("AndroidManifest.xml");
+                if (man != null) {
+                    using (var ms = new MemoryStream())
+                    using (var es = man.Open()) {
+                        es.CopyTo(ms);
+                        ParseAxml(ms.ToArray(), info);
+                    }
+                }
+
+                foreach (var e in zip.Entries) {
+                    if (e.FullName.StartsWith("META-INF/", StringComparison.OrdinalIgnoreCase) &&
+                        (e.Name.EndsWith(".RSA", StringComparison.OrdinalIgnoreCase) ||
+                         e.Name.EndsWith(".DSA", StringComparison.OrdinalIgnoreCase) ||
+                         e.Name.EndsWith(".EC", StringComparison.OrdinalIgnoreCase))) {
+                        using (var ms = new MemoryStream())
+                        using (var es = e.Open()) {
+                            es.CopyTo(ms);
+                            var cms = new SignedCms();
+                            cms.Decode(ms.ToArray());
+                            if (cms.Certificates.Count > 0) {
+                                var cert = cms.Certificates[0];
+                                info.CertSubject = cert.Subject ?? "";
+                                using (var sha = SHA256.Create()) {
+                                    info.CertSha256 = BitConverter.ToString(sha.ComputeHash(cert.RawData)).Replace("-", "");
+                                }
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        } finally {
+            if (tempApk != null && File.Exists(tempApk)) {
+                try { File.Delete(tempApk); } catch { }
+            }
+        }
+        return info;
+    }
+
+    private static bool CheckV2SigBlock(string apkPath) {
+        try {
+            byte[] tail = new byte[Math.Min(65536, (int)new FileInfo(apkPath).Length)];
+            using (var fs = File.OpenRead(apkPath)) {
+                fs.Seek(-tail.Length, SeekOrigin.End);
+                fs.Read(tail, 0, tail.Length);
+            }
+            string marker = Encoding.ASCII.GetString(tail);
+            return marker.Contains("APK Sig Block 42");
+        } catch {
+            return false;
+        }
+    }
+
+    private static void ParseAxml(byte[] data, Op16ApkInfo info) {
+        if (data.Length < 16) return;
+        int pos = 8; // skip RES_XML_TYPE header
+        var strings = new List<string>();
+        var resIds = new List<int>();
+
+        while (pos + 8 <= data.Length) {
+            ushort chunkType = BitConverter.ToUInt16(data, pos);
+            uint headerSize = BitConverter.ToUInt16(data, pos + 2);
+            uint chunkSize = BitConverter.ToUInt32(data, pos + 4);
+            if (chunkSize < 8 || pos + chunkSize > data.Length) break;
+
+            if (chunkType == 0x0001) { // RES_STRING_POOL_TYPE
+                int strCount = BitConverter.ToInt32(data, pos + 8);
+                uint flags = BitConverter.ToUInt32(data, pos + 16);
+                int strStart = BitConverter.ToInt32(data, pos + 20);
+                bool isUtf8 = (flags & (1 << 8)) != 0;
+                int offsetsBase = pos + (int)headerSize;
+                int poolBase = pos + strStart;
+                for (int i = 0; i < strCount && offsetsBase + i * 4 + 4 <= data.Length; i++) {
+                    int sOff = BitConverter.ToInt32(data, offsetsBase + i * 4);
+                    int abs = poolBase + sOff;
+                    if (abs < 0 || abs >= pos + (int)chunkSize) { strings.Add(""); continue; }
+                    strings.Add(ReadPoolString(data, abs, isUtf8));
+                }
+            } else if (chunkType == 0x0180) { // RES_XML_RESOURCE_MAP_TYPE
+                int cnt = ((int)chunkSize - (int)headerSize) / 4;
+                for (int i = 0; i < cnt; i++) {
+                    resIds.Add(BitConverter.ToInt32(data, pos + (int)headerSize + i * 4));
+                }
+            } else if (chunkType == 0x0102) { // RES_XML_START_ELEMENT_TYPE
+                int nameIdx = BitConverter.ToInt32(data, pos + 20);
+                ushort attrStart = BitConverter.ToUInt16(data, pos + 24);
+                ushort attrSize = BitConverter.ToUInt16(data, pos + 26);
+                ushort attrCount = BitConverter.ToUInt16(data, pos + 28);
+                string tag = (nameIdx >= 0 && nameIdx < strings.Count) ? strings[nameIdx] : "";
+                int aBase = pos + (int)headerSize - 16 + 16; // attributes immediately follow 36-byte START_ELEMENT
+                aBase = pos + 16 + attrStart;
+                for (int a = 0; a < attrCount && aBase + (a + 1) * attrSize <= pos + (int)chunkSize; a++) {
+                    int off = aBase + a * attrSize;
+                    int aNameIdx = BitConverter.ToInt32(data, off + 4);
+                    int aRawIdx = BitConverter.ToInt32(data, off + 8);
+                    byte valType = data[off + 15];
+                    int valData = BitConverter.ToInt32(data, off + 16);
+                    string aName = (aNameIdx >= 0 && aNameIdx < strings.Count) ? strings[aNameIdx] : "";
+                    int resId = (aNameIdx >= 0 && aNameIdx < resIds.Count) ? resIds[aNameIdx] : 0;
+                    string sVal = (valType == 0x03 && valData >= 0 && valData < strings.Count)
+                        ? strings[valData]
+                        : (aRawIdx >= 0 && aRawIdx < strings.Count ? strings[aRawIdx] : "");
+
+                    if (tag == "manifest") {
+                        if (aName == "package") info.PackageName = sVal;
+                        else if (aName == "versionCode" || resId == 0x0101021b) info.VersionCode = (uint)valData;
+                        else if (aName == "versionName" || resId == 0x0101021c) info.VersionName = sVal;
+                    } else if (tag == "uses-sdk") {
+                        if (aName == "minSdkVersion" || resId == 0x0101020c) info.MinSdk = (valType == 0x03) ? SafeInt(sVal) : valData;
+                        else if (aName == "targetSdkVersion" || resId == 0x01010270) info.TargetSdk = (valType == 0x03) ? SafeInt(sVal) : valData;
+                    } else if (tag == "uses-permission" || tag == "uses-permission-sdk-23") {
+                        if ((aName == "name" || resId == 0x01010003) && !string.IsNullOrEmpty(sVal)) {
+                            if (!info.Permissions.Contains(sVal)) info.Permissions.Add(sVal);
+                        }
+                    }
+                }
+            }
+            pos += (int)chunkSize;
+        }
+    }
+
+    private static int SafeInt(string s) {
+        int v = 0; int.TryParse(s, out v); return v;
+    }
+
+    private static string ReadPoolString(byte[] data, int abs, bool isUtf8) {
+        try {
+            if (isUtf8) {
+                int len1 = data[abs++];
+                if ((len1 & 0x80) != 0) { abs++; } // utf16 len
+                int byteLen = data[abs++];
+                if ((byteLen & 0x80) != 0) { byteLen = ((byteLen & 0x7F) << 8) | data[abs++]; }
+                if (abs + byteLen > data.Length) return "";
+                return Encoding.UTF8.GetString(data, abs, byteLen);
+            } else {
+                int charLen = BitConverter.ToUInt16(data, abs);
+                abs += 2;
+                if ((charLen & 0x8000) != 0) {
+                    charLen = ((charLen & 0x7FFF) << 16) | BitConverter.ToUInt16(data, abs);
+                    abs += 2;
+                }
+                int bLen = charLen * 2;
+                if (abs + bLen > data.Length) return "";
+                return Encoding.Unicode.GetString(data, abs, bLen);
+            }
+        } catch {
+            return "";
+        }
+    }
+}
+'@
+}
+
+function Inspect-LocalApk {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { throw ('Файл не найден: ' + $Path) }
+    $raw = [Op16ApkInspector]::Inspect($Path)
+
+    $dangerMap = @(
+        'READ_SMS', 'SEND_SMS', 'RECEIVE_SMS', 'READ_CALL_LOG', 'WRITE_CALL_LOG',
+        'PROCESS_OUTGOING_CALLS', 'BIND_ACCESSIBILITY_SERVICE', 'SYSTEM_ALERT_WINDOW',
+        'REQUEST_INSTALL_PACKAGES', 'QUERY_ALL_PACKAGES', 'READ_CONTACTS',
+        'ACCESS_FINE_LOCATION', 'ACCESS_BACKGROUND_LOCATION', 'CAMERA', 'RECORD_AUDIO'
+    )
+    $risks = New-Object System.Collections.Generic.List[string]
+    foreach ($p in @($raw.Permissions)) {
+        foreach ($d in $dangerMap) {
+            if ($p -match ($d + '$')) { [void]$risks.Add($d); break }
+        }
+    }
+
+    $installedVer = 0L
+    $installedSigNote = 'Не установлено на подключённом телефоне'
+    $isInstalled = $false
+    if ($raw.PackageName -and ($script:Serial -or @(Get-Devices).Count -gt 0)) {
+        try {
+            Ensure-Device
+            $dump = Invoke-Sh ('dumpsys package ' + $raw.PackageName) -AllowFail
+            if ($dump -and $dump -notmatch 'Unable to find package') {
+                $isInstalled = $true
+                if ($dump -match 'versionCode=(\d+)') { $installedVer = [long]$matches[1] }
+                $instLine = ''
+                if ($dump -match 'installerPackageName=(\S+)') { $instLine = $matches[1] }
+                $installedSigNote = 'Уже установлено (vCode ' + $installedVer + $(if ($instLine) { ', источник: ' + $instLine } else { '' }) + ')'
+            }
+        } catch { }
+    }
+
+    $sigText = if ($raw.CertSha256) {
+        'v1/JAR + ' + $(if ($raw.HasV2SigBlock) { 'v2/v3' } else { 'no-v2' }) + ' | Cert SHA256: ' + $raw.CertSha256
+    } elseif ($raw.HasV2SigBlock) {
+        'APK Signature Scheme v2/v3 (без legacy v1 META-INF)'
+    } else {
+        'Подпись не распознана (возможно, тестовый/неподписанный билд)'
+    }
+
+    return [pscustomobject]@{
+        FileName         = [IO.Path]::GetFileName($Path)
+        SizeMb           = [Math]::Round($raw.SizeBytes / 1MB, 2)
+        SplitCount       = $raw.SplitCount
+        PackageName      = $raw.PackageName
+        VersionCode      = $raw.VersionCode
+        VersionName      = $raw.VersionName
+        MinSdk           = $raw.MinSdk
+        TargetSdk        = $raw.TargetSdk
+        Permissions      = @($raw.Permissions)
+        DangerousPerms   = @($risks | Sort-Object -Unique)
+        SignatureInfo    = $sigText
+        CertSubject      = $raw.CertSubject
+        CertSha256       = $raw.CertSha256
+        FileSha256       = $raw.FileSha256
+        IsInstalled      = $isInstalled
+        InstalledVersion = $installedVer
+        DeviceStatus     = $installedSigNote
+    }
+}
+
+function Invoke-MediaBackup {
+    <#
+    .SYNOPSIS
+      Инкрементальный бэкап DCIM / Pictures / Documents / Download на ПК с пропуском уже скопированных файлов (дозаливка).
+    #>
+    param(
+        [string[]]$Folders = @('DCIM', 'Pictures', 'Documents'),
+        [string]$OutputDir = '',
+        [scriptblock]$OnProgress = $null
+    )
+    Ensure-Device
+    $prof = Get-DeviceProfile
+    $baseOut = if ($OutputDir) { $OutputDir } else { Join-Path $script:DataDir ('media-backup\' + ($prof.Model -replace '[^A-Za-z0-9_-]', '_')) }
+    if (-not (Test-Path -LiteralPath $baseOut)) { New-Item -ItemType Directory -Path $baseOut -Force | Out-Null }
+
+    $copied = 0
+    $skipped = 0
+    $failed = 0
+    $totalBytes = 0L
+
+    Head ('Инкрементальный бэкап медиафайлов с ' + $prof.Model)
+    foreach ($f in $Folders) {
+        $cleanF = ($f -replace '[^A-Za-z0-9_/-]', '').Trim('/')
+        if (-not $cleanF) { continue }
+        $remoteRoot = '/sdcard/' + $cleanF
+        # Перечисляем файлы с размером (%s размер в байтах, двоеточие без кавычек совместимо с toybox и Windows)
+        $rawList = Invoke-Sh ('find ' + $remoteRoot + ' -type f -exec stat -c %s:%n {} + 2>/dev/null') -AllowFail
+        if (-not $rawList) { $rawList = Invoke-Sh ('find ' + $remoteRoot + ' -type f') -AllowFail }
+        $entries = New-Object System.Collections.Generic.List[object]
+        foreach ($line in @($rawList -split "`r?`n")) {
+            $t = $line.Trim()
+            if (-not $t -or $t -match 'No such file|Permission denied') { continue }
+            if ($t -match '^(\d+)[:\|](/sdcard/.+)$') {
+                $entries.Add([pscustomobject]@{ Size = [long]$matches[1]; Path = $matches[2] })
+            } elseif ($t -match '^(/sdcard/.+)$') {
+                $entries.Add([pscustomobject]@{ Size = -1L; Path = $matches[1] })
+            }
+        }
+        Say ('  ' + $cleanF + ': ' + (T 'файлов = ') + $entries.Count)
+        foreach ($e in $entries) {
+            $rel = ($e.Path -replace '^/sdcard/', '').Replace('/', '\')
+            $localFile = Join-Path $baseOut $rel
+            $localParent = Split-Path -Parent $localFile
+            if (-not (Test-Path -LiteralPath $localParent)) { New-Item -ItemType Directory -Path $localParent -Force | Out-Null }
+            if (Test-Path -LiteralPath $localFile) {
+                $curLen = (Get-Item -LiteralPath $localFile).Length
+                if (($e.Size -lt 0 -and $curLen -gt 0) -or ($e.Size -ge 0 -and $curLen -eq $e.Size)) {
+                    $skipped++
+                    if ($OnProgress) { & $OnProgress $e.Path 'skip' $copied $skipped }
+                    continue
+                }
+            }
+            try {
+                Invoke-Adb -Arguments @('-s', $script:Serial, 'pull', $e.Path, $localFile) -Timeout 300 | Out-Null
+                if (Test-Path -LiteralPath $localFile) {
+                    $copied++
+                    $totalBytes += (Get-Item -LiteralPath $localFile).Length
+                    if ($OnProgress) { & $OnProgress $e.Path 'copy' $copied $skipped }
+                } else {
+                    $failed++
+                }
+            } catch {
+                $failed++
+                Warn ('  [!] ' + $e.Path + ' -> ' + $_.Exception.Message)
+            }
+        }
+    }
+    $mb = [Math]::Round($totalBytes / 1MB, 1)
+    Ok ((T 'Бэкап завершён: новых = ') + $copied + ' (' + $mb + ' MB), ' + (T 'пропущено дублей = ') + $skipped + $(if ($failed -gt 0) { ', ' + (T 'ошибок = ') + $failed } else { '' }))
+    Say ('  Папка на ПК: ' + $baseOut)
+    return [pscustomobject]@{ OutputDir = $baseOut; Copied = $copied; Skipped = $skipped; Failed = $failed; Megabytes = $mb }
+}
+
+function Get-GlobalizationStatus {
+    Ensure-Device
+    $prof = Get-DeviceProfile
+    $pkgs = Get-PackageSet
+    $disabled = Get-PackageSet @('-d')
+
+    $isOff = { param($p) (-not $pkgs.ContainsKey($p)) -or $disabled.ContainsKey($p) }
+    $getSet = { param($ns, $k) ((Invoke-Sh ('settings get ' + $ns + ' ' + $k) -AllowFail).Trim()) }
+
+    $anim = & $getSet 'global' 'window_animation_scale'
+    $dns = & $getSet 'global' 'private_dns_mode'
+    $nfc = & $getSet 'secure' 'nfc_payment_foreground'
+    $adSw = & $getSet 'system' 'oplus_customize_ad_switch'
+    $apkV = & $getSet 'global' 'package_verifier_enable'
+    $srch = & $getSet 'global' 'supportIndicatorEntryMenu'
+    $pwr = & $getSet 'secure' 'speech_assist_power_wakeup'
+    $gmsSet = & $getSet 'global' 'oplus_gms_enable'
+
+    $items = New-Object System.Collections.Generic.List[object]
+    $items.Add([pscustomobject]@{ Id = 'breeno_feed';   Title = 'Боковой свайп: убрать китайский Breeno Feed / Minus Screen'; Category = 'Экран';   Applied = ((& $isOff 'com.coloros.assistantscreen') -and (& $isOff 'com.mi.globalminusscreen')); Desc = 'Отключает com.coloros.assistantscreen / Mi Minus Screen' })
+    $items.Add([pscustomobject]@{ Id = 'gms_doze';      Title = 'Активировать GMS + проверка Play Маркета';                Category = 'Google';  Applied = ($pkgs.ContainsKey('com.google.android.gms') -and ($gmsSet -ne '0')); Desc = 'oplus_gms_enable=1 + Doze whitelist для GMS/Play/Android Auto' })
+    $items.Add([pscustomobject]@{ Id = 'linkwin';       Title = 'Link to Windows: снять китайский перехват (HeySynergy)';    Category = 'Google';  Applied = (& $isOff 'com.oplus.heysynergy'); Desc = 'Отключает HeySynergy и снимает ограничения с Link to Windows' })
+    $items.Add([pscustomobject]@{ Id = 'nfc';           Title = 'NFC-оплата (Mir Pay / SberPay / T-Pay приоритет)';          Category = 'Платежи'; Applied = (($nfc -eq '1') -and (& $isOff 'com.finshell.wallet')); Desc = 'nfc_payment_foreground=1 + отключение FinShell и UnionPay TSM' })
+    $items.Add([pscustomobject]@{ Id = 'ads';           Title = 'Отключить китайскую рекламу и телеметрию оболочки';         Category = 'Приватность'; Applied = (($adSw -eq '0') -and (& $isOff 'com.opos.ads') -and (& $isOff 'com.miui.analytics')); Desc = 'Отключение рекламных флагов и телеметрии ColorOS / HyperOS' })
+    $items.Add([pscustomobject]@{ Id = 'apkcheck';      Title = 'Отключить китайскую проверку установки APK';                Category = 'Система'; Applied = (($apkV -eq '0') -and (& $isOff 'com.oplus.appdetail')); Desc = 'package_verifier_enable=0 + oplus_app_install_check=0' })
+    $items.Add([pscustomobject]@{ Id = 'roles';         Title = 'Назначить Google Телефон / Сообщения / Chrome по умолчанию'; Category = 'Контакты'; Applied = $false; Desc = 'cmd role DIALER / SMS / BROWSER на приложения Google' })
+    $items.Add([pscustomobject]@{ Id = 'search';        Title = 'Вернуть поиск по точкам рабочего стола (ColorOS)';           Category = 'Экран';   Applied = ($srch -eq '1'); Desc = 'supportIndicatorEntryMenu=1' })
+    $items.Add([pscustomobject]@{ Id = 'power';         Title = 'Отключить китайский Breeno с кнопки питания';               Category = 'Кнопка';  Applied = ($pwr -eq '0'); Desc = 'speech_assist_power_wakeup=0' })
+    $items.Add([pscustomobject]@{ Id = 'anim_05';       Title = 'Ускорить анимации системы до 0.5x';                         Category = 'Экран';   Applied = ($anim -eq '0.5'); Desc = 'window / transition / animator scale = 0.5' })
+    $items.Add([pscustomobject]@{ Id = 'dns_adguard';   Title = 'Приватный DNS AdGuard (блокировка рекламы без root)';       Category = 'Сеть';    Applied = ($dns -eq 'hostname'); Desc = 'private_dns_specifier = dns.adguard-dns.com' })
+    return $items.ToArray()
+}
+
+function Invoke-DisplayTweaks {
+    param(
+        [ValidateSet('status', 'anim05', 'anim10', 'maxhz', 'autohz', 'feed_off', 'dev_menu', 'radio_menu', 'wifi_adb_on')][string]$Action = 'status',
+        [string]$Hz = '120'
+    )
+    Ensure-Device
+    switch ($Action) {
+        'anim05' {
+            Set-SettingsSafe @(
+                @{ Ns = 'global'; Key = 'window_animation_scale'; Val = '0.5' }
+                @{ Ns = 'global'; Key = 'transition_animation_scale'; Val = '0.5' }
+                @{ Ns = 'global'; Key = 'animator_duration_scale'; Val = '0.5' }
+            )
+            Ok 'Анимации ускорены до 0.5x'
+        }
+        'anim10' {
+            Set-SettingsSafe @(
+                @{ Ns = 'global'; Key = 'window_animation_scale'; Val = '1.0' }
+                @{ Ns = 'global'; Key = 'transition_animation_scale'; Val = '1.0' }
+                @{ Ns = 'global'; Key = 'animator_duration_scale'; Val = '1.0' }
+            )
+            Ok 'Анимации возвращены к стандарту (1.0x)'
+        }
+        'maxhz' {
+            Set-SettingsSafe @(
+                @{ Ns = 'system'; Key = 'min_refresh_rate'; Val = $Hz }
+                @{ Ns = 'system'; Key = 'peak_refresh_rate'; Val = $Hz }
+            )
+            Ok ('Установлена принудительная герцовка: ' + $Hz + ' Гц (если поддерживается прошивкой)')
+        }
+        'autohz' {
+            Invoke-Sh 'settings delete system min_refresh_rate' -AllowFail | Out-Null
+            Invoke-Sh 'settings delete system peak_refresh_rate' -AllowFail | Out-Null
+            Ok 'Возвращена адаптивная герцовка (Авто)'
+        }
+        'feed_off' {
+            $targets = @('com.coloros.assistantscreen', 'com.heytap.pictorial', 'com.mi.globalminusscreen', 'com.miui.android.fashiongallery')
+            $snap = $null
+            try { $snap = New-RestorePoint -Reason 'feed-off' -Packages $targets } catch { }
+            $changed = Invoke-PackageToggleBatch -Packages $targets -Action 'Disable' -Reason 'feed-off' -Note 'отключение китайского бокового экрана'
+            if ($changed) { Ok 'Китайский боковой экран (Breeno Feed / Minus Screen) отключён' } else { Ok 'Уже отключён или отсутствует на прошивке' }
+            if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
+        }
+        'dev_menu' {
+            Invoke-Sh 'am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS' -AllowFail | Out-Null
+            Ok 'Открыты параметры разработчика на телефоне'
+        }
+        'radio_menu' {
+            Invoke-Sh 'am start -n com.android.phone/.settings.RadioInfo' -AllowFail | Out-Null
+            Invoke-Sh 'am start -n com.android.settings/.RadioInfo' -AllowFail | Out-Null
+            Ok 'Отправлен запрос на открытие меню сети (*#*#4636#*#*)'
+        }
+        'wifi_adb_on' {
+            Invoke-Adb -Arguments @('-s', $script:Serial, 'tcpip', '5555') -Timeout 15 | Out-Null
+            $ipRaw = Invoke-Sh 'ip route' -AllowFail
+            $ip = ''
+            foreach ($rl in @($ipRaw -split "`r?`n")) {
+                if ($rl -match 'src\s+(\d+\.\d+\.\d+\.\d+)') { $ip = $matches[1]; break }
+            }
+            if (-not $ip -and $ipRaw.Trim() -match '^\d+\.\d+\.\d+\.\d+$') { $ip = $ipRaw.Trim() }
+            if ($ip -match '^\d+\.\d+\.\d+\.\d+$') {
+                Invoke-Adb -Arguments @('connect', ($ip + ':5555')) -Timeout 15 -AllowFail | Out-Null
+                Ok ('Wi-Fi ADB включён и подключён по ' + $ip + ':5555 — теперь кабель можно отключить!')
+            } else {
+                Ok 'Порт ADB TCP/5555 открыт на телефоне. Подключитесь по IP телефона: adb connect <IP>:5555'
+            }
+        }
+        default {
+            $prof = Get-DeviceProfile
+            $w = (Invoke-Sh 'settings get global window_animation_scale' -AllowFail).Trim()
+            $m = (Invoke-Sh 'settings get system min_refresh_rate' -AllowFail).Trim()
+            $p = (Invoke-Sh 'settings get system peak_refresh_rate' -AllowFail).Trim()
+            Head ('Твики экрана и оболочки (' + $prof.Model + ')')
+            Say ('  Шкала анимаций:   ' + $(if ($w -and $w -ne 'null') { $w } else { '1.0' }))
+            Say ('  Герцовка мин/пик: ' + $(if ($m -and $m -ne 'null') { $m } else { (T 'авто') }) + ' / ' + $(if ($p -and $p -ne 'null') { $p } else { (T 'авто') }))
+        }
+    }
+}
+
+function Get-MultiVendorUnlockStatus {
+    Ensure-Device
+    $prof = Get-DeviceProfile
+    $pkgs = Get-PackageSet
+    $disabled = Get-PackageSet @('-d')
+
+    $oemSup = (Invoke-Sh 'getprop ro.oem_unlock_supported' -AllowFail).Trim()
+    $oemAlw = (Invoke-Sh 'getprop sys.oem_unlock_allowed' -AllowFail).Trim()
+    $vbState = (Invoke-Sh 'getprop ro.boot.verifiedbootstate' -AllowFail).Trim()
+    $locked = (Invoke-Sh 'getprop ro.boot.flash.locked' -AllowFail).Trim()
+
+    $svcs = @()
+    $guideUrl = 'https://www.xdaforums.com/'
+    $brandRule = ''
+
+    if ($prof.IsColorOs -or $prof.Family -in @('ColorOS', 'OxygenOS', 'RealmeUI')) {
+        $brandRule = 'OnePlus / OPPO / realme (CN): для разблокировки нужны китайский HeyTap/OPPO аккаунт и приложение Deep Testing (+ 12 системных служб аккаунта/OTA).'
+        $guideUrl = 'https://github.com/Sulisong/OnePlus16-Jailbreak'
+        $svcs = $script:DeepTestingServices
+    } elseif ($prof.IsXiaomi) {
+        $brandRule = 'Xiaomi / Redmi / POCO (HyperOS / MIUI): привяжите Mi-аккаунт в «Статус Mi Unlock» (через мобильный интернет!) + используйте Mi Unlock или HyperOS Bypass.'
+        $guideUrl = 'https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass'
+        $svcs = @(
+            @{ Package = 'com.xiaomi.account';       Note = 'Mi Account' }
+            @{ Package = 'com.miui.cloudservice';    Note = 'Xiaomi Cloud (привязка устройства)' }
+            @{ Package = 'com.xiaomi.finddevice';    Note = 'Поиск устройства (обязателен для Mi Unlock)' }
+            @{ Package = 'com.android.updater';      Note = 'Системные обновления' }
+        )
+    } else {
+        $brandRule = ($prof.Brand + ' / ' + $prof.Family + ': проверьте переключатель «Заводская разблокировка (OEM Unlock)» в параметрах разработчика и разблокируйте через fastboot flashing unlock.')
+        $guideUrl = 'https://developer.android.com/tools/releases/platform-tools'
+    }
+
+    $svcRows = foreach ($s in $svcs) {
+        $p = [string]$s.Package
+        $st = if ($disabled.ContainsKey($p)) { 'Отключена (нужно вернуть)' } elseif ($pkgs.ContainsKey($p)) { 'Активна' } else { 'Не найдена' }
+        [pscustomobject]@{ Package = $p; Note = $s.Note; Status = $st; NeedsRestore = ($disabled.ContainsKey($p)) }
+    }
+
+    return [pscustomobject]@{
+        Profile          = $prof
+        OemSupported     = $oemSup
+        OemAllowed       = $oemAlw
+        BootState        = $(if ($locked -eq '0' -or $vbState -eq 'orange') { 'Разблокирован' } else { 'Заблокирован' })
+        BrandRule        = $brandRule
+        GuideUrl         = $guideUrl
+        Services         = @($svcRows)
+        NeedsRestoreList = @($svcRows | Where-Object { $_.NeedsRestore } | ForEach-Object { $_.Package })
+    }
+}
+
+function Invoke-RootOverlayRemove {
+    Ensure-Device
+    if (-not (Test-DeviceRoot)) { throw 'Для удаления overlay/bind-mount с живой системы нужен root (su).' }
+    Head 'Снятие активных bind-mount / Overlay (без удаления модуля)'
+    $targets = @(
+        '/my_product/etc/permissions/oplus_google_cn_gms_features.xml',
+        '/my_product/etc/permissions/oplus.feature.control_cn_gms.xml',
+        '/my_product/etc/config/sys_gms_download_app_whitelist.xml',
+        '/my_region/etc/extension/com.oplus.app-features.xml',
+        '/product/etc/permissions/cn.google.services.xml',
+        '/system/etc/permissions/cn.google.services.xml',
+        '/system_ext/etc/permissions/cn.google.services.xml',
+        '/my_product/etc/permissions/cn.google.services.xml'
+    )
+    foreach ($t in $targets) {
+        [void](Invoke-SuShell ('umount -l "' + $t + '" 2>/dev/null || umount "' + $t + '" 2>/dev/null || true'))
+    }
+    Ok 'Живые bind-mount overlay размонтированы. При желании выполните Soft Reboot.'
+}
+
+function Invoke-QualcommEfsBandsCheck {
+    param([switch]$BackupOnly)
+    Ensure-Device
+    if (-not (Test-DeviceRoot)) { throw 'Доступ к EFS / modem policyman требует root (su) или WebUSB DIAG.' }
+    Head 'Qualcomm EFS / разблокировка LTE и 5G бэндов'
+    $paths = (Invoke-SuShell 'ls /mnt/vendor/persist/rfs/msm/mpss/readonly/vendor/mbn/mcfg_sw/ /mnt/vendor/persist/rfs/msm/mpss/policyman/ 2>/dev/null || find /mnt/vendor/persist /persist -name "*policyman*" -o -name "global_defines.xml" -o -name "generic_band_restrictions.xml" 2>/dev/null').Trim()
+    if (-not $paths) {
+        Warn 'Файлы Qualcomm EFS policyman (global_defines.xml / generic_band_restrictions.xml) не найдены в /mnt/vendor/persist (возможно, чипсет не Qualcomm или другой путь EFS).'
+        Say '  Для ручной/WebUSB-настройки DIAG на OnePlus 16 откройте ColorOS-Globalizer -> Qualcomm EFS.'
+        return $null
+    }
+    $bDir = Join-Path $script:DataDir ('efs-backup\' + (Get-Date -Format 'yyyyMMdd_HHmmss'))
+    New-Item -ItemType Directory -Path $bDir -Force | Out-Null
+    $foundFiles = @($paths -split "`r?`n" | Where-Object { $_ -match '\.xml$' } | Select-Object -Unique)
+    foreach ($rf in $foundFiles) {
+        $fn = [IO.Path]::GetFileName($rf)
+        $tmpRemote = '/data/local/tmp/' + $fn
+        [void](Invoke-SuShell ('cp "' + $rf + '" "' + $tmpRemote + '" && chmod 0644 "' + $tmpRemote + '"'))
+        Invoke-Adb -Arguments @('-s', $script:Serial, 'pull', $tmpRemote, (Join-Path $bDir $fn)) -AllowFail | Out-Null
+        [void](Invoke-SuShell ('rm -f "' + $tmpRemote + '"'))
+    }
+    Ok ('Найдено XML-файлов policyman: ' + $foundFiles.Count + '. Бэкап сохранён: ' + $bDir)
+    foreach ($rf in $foundFiles) { Say ('  • ' + $rf) }
+    Say '  [!] Внимание: универсальная автозапись EFS отключена во избежание слёта модема на других моделях. Редактируйте только по гайду вашей модели с сохранённым бэкапом выше.'
+    return $bDir
+}

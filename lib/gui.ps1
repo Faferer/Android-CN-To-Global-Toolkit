@@ -1966,10 +1966,12 @@ public class Op16Dpi {
     Register-Themed -Control $serviceFlow -Role 'back'
 
     $gGlobalize = Gui-ServiceGroup -Title 'Глобализация ColorOS' -Buttons @(
+        (New-ServiceButton 'Чеклист твиков глобализации (11 пунктов)' { Gui-GlobalizeChecklistDialog } -Accent),
         (New-ServiceButton 'Полная глобализация (без root)' {
             $ans = Show-Msg 'Применить безопасную глобализацию ColorOS (проверка APK, NFC, Link to Windows, реклама, поиск по точкам, кнопка питания)? Создаётся точка восстановления.', 'Глобализация ColorOS', 'YesNo', 'Question'
             if ($ans -eq 'Yes') { Gui-Run 'Глобализация' { Invoke-GlobalizePreset -Apply; Gui-FillRestore; Gui-UpdateJournal } }
-        } -Accent),
+        }),
+        (New-ServiceButton 'Твики экрана, анимаций и сети (0.5x / 120 Гц)' { Gui-DisplayTweaksDialog }),
         (New-ServiceButton 'Отключить проверку APK' { Gui-Run 'Проверка APK' { Invoke-ApkCheckTweak; Gui-FillRestore } }),
         (New-ServiceButton 'Фикс NFC (Mir Pay / SberPay)' { Gui-Run 'NFC' { Invoke-NfcTweak; Gui-FillRestore } }),
         (New-ServiceButton 'Фикс Link to Windows' { Gui-Run 'Link to Windows' { Invoke-LinkWindowsTweak; Gui-FillRestore } }),
@@ -2015,6 +2017,8 @@ public class Op16Dpi {
         (New-ServiceButton 'Каталог приложений и замена CN -> Global' { Gui-CatalogDialog } -Accent),
         (New-ServiceButton 'Перенос с телефона на телефон (APK / данные)' { Gui-TransferDialog } -Accent),
         (New-ServiceButton 'Мастер первого запуска (из коробки)' { Gui-SetupWizardDialog }),
+        (New-ServiceButton 'Анализатор APK (права, подпись -> установить)' { Gui-ApkAnalyzerDialog }),
+        (New-ServiceButton 'Быстрый бэкап DCIM / Фото на ПК (ADB)' { Gui-MediaBackupDialog }),
         (New-ServiceButton 'Установить .apk / .apks / .xapk (выбрать файл)' {
             $ofd = New-Object System.Windows.Forms.OpenFileDialog
             $ofd.Multiselect = $true
@@ -2033,6 +2037,7 @@ public class Op16Dpi {
 
     $gRoot = Gui-ServiceGroup -Title 'Root и загрузчик' -Buttons @(
         (New-ServiceButton 'Получить Root / Temp-Root (гайды GitHub)' { Gui-RootGuideDialog } -Accent),
+        (New-ServiceButton 'Подготовка к разблокировке загрузчика (все бренды)' { Gui-UnlockPrepDialog } -Accent),
         (New-ServiceButton 'Проверить совместимость root' { Gui-Run 'Root' { Show-RootInfo } }),
         (New-ServiceButton 'Проверить службы Deep Testing' { Gui-Run 'Deep Testing' { Invoke-DeepTestingPrep } }),
         (New-ServiceButton 'Вернуть службы Deep Testing' { Gui-Run 'Deep Testing' { Invoke-DeepTestingPrep -Apply; Gui-FillRestore } }),
@@ -2547,7 +2552,7 @@ function Gui-CatalogDialog {
             }
             if ($script:CatCountLabel) {
                 if ($isOnline) {
-                    $script:CatCountLabel.Text = (T 'Онлайн-поиск (F-Droid / GitHub / RuStore): ') + $grid.Rows.Count
+                    $script:CatCountLabel.Text = (T 'Онлайн-поиск (F-Droid / IzzyOnDroid / GitHub): ') + $grid.Rows.Count
                 } else {
                     $script:CatCountLabel.Text = (T 'Показано: ') + $grid.Rows.Count
                 }
@@ -2599,7 +2604,7 @@ function Gui-CatalogDialog {
         }
         $btnOnlineSearch.Enabled = $false
         if ($script:CatProgress) { $script:CatProgress.Style = 'Marquee'; $script:CatProgress.Visible = $true }
-        if ($script:CatCountLabel) { $script:CatCountLabel.Text = (T 'Ищу в F-Droid, GitHub и RuStore...') }
+        if ($script:CatCountLabel) { $script:CatCountLabel.Text = (T 'Ищу в F-Droid, IzzyOnDroid и GitHub...') }
         [Windows.Forms.Application]::DoEvents()
         try {
             $script:CatOnlineItems = @(Search-OnlineAppStores -Query $q -Source 'all')
@@ -2733,13 +2738,15 @@ function Gui-CatalogDialog {
                 if ($warnAns -ne 'Yes') { $dlg.Dispose(); return }
             }
             $disableCn = $chkDisableCn.Checked
-            $rsItems = @($picked | Where-Object { $_.source_type -eq 'rustore_web' })
-            $instItems = @($picked | Where-Object { $_.source_type -ne 'rustore_web' })
-            if ($rsItems.Count -gt 0) {
-                foreach ($rsi in $rsItems) {
-                    if ($rsi.url) { try { Start-Process -FilePath ([string]$rsi.url) } catch { } }
+            $webItems = @($picked | Where-Object { $_.source_type -eq 'web_guide' })
+            $instItems = @($picked | Where-Object { $_.source_type -ne 'web_guide' })
+            if ($webItems.Count -gt 0) {
+                foreach ($wi in $webItems) {
+                    if ($wi.url) {
+                        try { Start-Process -FilePath ([string]$wi.url) } catch { }
+                        Write-Ui ((T 'Открыт ресурс: ') + [string]$wi.title + ' -> ' + [string]$wi.url) 'info'
+                    }
                 }
-                Write-Ui (T 'Для приложений RuStore открыта страница в браузере (прямое скачивание без клиента RuStore закрыто). Вы можете установить официальный клиент RuStore из раздела «Магазины».') 'info'
             }
             if ($instItems.Count -gt 0) {
                 $catMap = @{}
@@ -2943,7 +2950,7 @@ function Gui-RootPatchDialog {
     $dlg.StartPosition = 'CenterParent'
     $dlg.FormBorderStyle = 'FixedDialog'
     $dlg.MaximizeBox = $false; $dlg.MinimizeBox = $false
-    $dlg.ClientSize = New-Object Drawing.Size((S 470), (S 310))
+    $dlg.ClientSize = New-Object Drawing.Size((S 520), (S 350))
     $dlg.BackColor = $th.Back; $dlg.ForeColor = $th.Text
     $dlg.Font = (New-UiFont -Size 9)
     try { Set-DarkTitleBar -Form $dlg -Dark ($th.Name -eq 'dark') } catch { }
@@ -2995,9 +3002,21 @@ function Gui-RootPatchDialog {
     $btnRem.FlatStyle = 'Flat'; $btnRem.BackColor = $th.Panel; $btnRem.ForeColor = $th.Text; $btnRem.FlatAppearance.BorderColor = $th.Border
     $dlg.Controls.Add($btnRem)
 
+    $btnOv = New-Object System.Windows.Forms.Button
+    $btnOv.Text = (T 'Удалить Overlay'); $btnOv.Width = (S 140); $btnOv.Height = (S 28)
+    $btnOv.Location = New-Object Drawing.Point((S 16), (S 296))
+    $btnOv.FlatStyle = 'Flat'; $btnOv.BackColor = $th.Panel; $btnOv.ForeColor = $th.Text; $btnOv.FlatAppearance.BorderColor = $th.Border
+    $dlg.Controls.Add($btnOv)
+
+    $btnEfs = New-Object System.Windows.Forms.Button
+    $btnEfs.Text = (T 'Qualcomm EFS (бэкап LTE/5G)'); $btnEfs.Width = (S 220); $btnEfs.Height = (S 28)
+    $btnEfs.Location = New-Object Drawing.Point((S 166), (S 296))
+    $btnEfs.FlatStyle = 'Flat'; $btnEfs.BackColor = $th.Panel; $btnEfs.ForeColor = $th.Text; $btnEfs.FlatAppearance.BorderColor = $th.Border
+    $dlg.Controls.Add($btnEfs)
+
     $btnCancel = New-Object System.Windows.Forms.Button
-    $btnCancel.Text = (T 'Закрыть'); $btnCancel.Width = (S 76); $btnCancel.Height = (S 28)
-    $btnCancel.Location = New-Object Drawing.Point((S 384), (S 256))
+    $btnCancel.Text = (T 'Закрыть'); $btnCancel.Width = (S 100); $btnCancel.Height = (S 28)
+    $btnCancel.Location = New-Object Drawing.Point((S 398), (S 296))
     $btnCancel.FlatStyle = 'Flat'; $btnCancel.BackColor = $th.Panel; $btnCancel.ForeColor = $th.Text; $btnCancel.FlatAppearance.BorderColor = $th.Border
     $btnCancel.DialogResult = 'Cancel'
     $dlg.Controls.Add($btnCancel)
@@ -3006,6 +3025,8 @@ function Gui-RootPatchDialog {
     $btnBuild.Add_Click({ $script:RootDlgAction = 'build'; $dlg.DialogResult = 'OK'; $dlg.Close() })
     $btnFlash.Add_Click({ $script:RootDlgAction = 'flash'; $dlg.DialogResult = 'OK'; $dlg.Close() })
     $btnRem.Add_Click({ $script:RootDlgAction = 'remove'; $dlg.DialogResult = 'OK'; $dlg.Close() })
+    $btnOv.Add_Click({ $script:RootDlgAction = 'overlay'; $dlg.DialogResult = 'OK'; $dlg.Close() })
+    $btnEfs.Add_Click({ $script:RootDlgAction = 'efs'; $dlg.DialogResult = 'OK'; $dlg.Close() })
 
     if ($dlg.ShowDialog($script:Gui.Form) -eq 'OK') {
         $act = $script:RootDlgAction
@@ -3014,6 +3035,8 @@ function Gui-RootPatchDialog {
         $pDesk = $checks['Desktop'].Checked; $pCar = $checks['Carrier'].Checked
         Gui-Run 'Root-патч' {
             if ($act -eq 'remove') { Remove-RootPatch }
+            elseif ($act -eq 'overlay') { Invoke-RootOverlayRemove }
+            elseif ($act -eq 'efs') { [void](Invoke-QualcommEfsBandsCheck -BackupOnly) }
             elseif ($act -eq 'flash') { Invoke-RootPatchCli -Gms:$pGms -WearOS:$pWear -Discover:$pDisc -GlobalDoze:$pDoze -Desktop:$pDesk -Carrier:$pCar -Apply }
             else { Invoke-RootPatchCli -Gms:$pGms -WearOS:$pWear -Discover:$pDisc -GlobalDoze:$pDoze -Desktop:$pDesk -Carrier:$pCar }
         }

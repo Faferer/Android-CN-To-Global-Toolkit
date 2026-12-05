@@ -2,9 +2,9 @@
 
 [English](README.en.md) · [Русский](README.md) · [AI / LLM Overview](llms.txt)
 
-[![Version](https://img.shields.io/badge/version-1.9.0-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
+[![Version](https://img.shields.io/badge/version-2.0.0-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)](docs/REQUIREMENTS.md)
-[![Tests](https://img.shields.io/badge/tests-58%20checks-1f6f5c)](tests/run-tests.ps1)
+[![Tests](https://img.shields.io/badge/tests-59%20checks-1f6f5c)](tests/run-tests.ps1)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 > **Universal Windows Android debloater & CN->Global tuner** for **ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, Pixel, Samsung, vivo, and custom ROMs**. Formerly `OnePlus16-Toolkit` — all legacy URLs redirect here automatically.
@@ -24,7 +24,10 @@ What it does:
 * **transfers apps & data** between phones (Method 1 rootless: APK/Split-APK/OBB; Method 2 rooted: full `/data/data` migration with mandatory dual-side `su` scan) featuring duplicate protection and detailed error explanations;
 * enables notifications and sound per channel and sorts by channel count;
 * manages battery optimization: Unrestricted, **Restrict background**, Force-stop, Disable, plus a **Live Running Background Services** monitor;
-* features **App Catalog v4 (56+ curated apps + live online search across F-Droid, GitHub & RuStore)** with real app icons, progress bar, `#vpn` & category `#hashtags` (`v2rayNG`, `Husi`, `NekoBox`, `Happ`, `AmneziaVPN`, `Morphe`, `MicroG RE`, `Mihon`, `SAI`, `TikTok`, `RuStore`, `Droid-ify`, `Obtainium`, `Cromite`, `Bitwarden`, `Shizuku`, `Canta`, `Termux`, etc.) with `Global Pack (288 APKs)` separated cleanly + `.apk` / `.apks` / `.xapk` bundle installer;
+* features **App Catalog v5 (56+ curated apps + live IzzyOnDroid index ~1,400 APKs, F-Droid & GitHub)** with real icons, progress bar, `#vpn` & `#hashtags` (`v2rayNG`, `Husi`, `NekoBox`, `Happ`, `AmneziaVPN`, `Morphe`, `Morphe Patches` incl. de-tracked RuStore fork, `MicroG RE`, `Mihon`, `SAI`, `TikTok You`, `Droid-ify`, `Obtainium`, `Cromite`, `Bitwarden`, `Shizuku`, `Canta`, `Termux`), plus `Global Pack (288 APKs)`;
+* includes a **Pre-Install APK Analyzer** (parses Binary `AndroidManifest.xml`, SDKs, cert SHA-256, high-risk permissions & device version check) alongside `.apk` / `.apks` / `.xapk` bundle installation;
+* runs **incremental `DCIM / Pictures / Documents / Download` backups** over ADB skipping matching local files;
+* adds an **11-item Globalization Tweaks Checklist**, **rootless display & net tweaks** (`0.5x` animations, `120 Hz`, `Breeno Feed / Mi Minus Screen` removal, `*#*#4636#*#*` menu, **1-click Wi-Fi ADB 5555**), **multi-OEM Bootloader Unlock Prep** (OnePlus/OPPO Deep Testing, Xiaomi Mi Unlock/Bypass, Pixel/AOSP OEM Unlock) and Root Overlay unmount + Qualcomm EFS (`policyman`) safe backup.
 * includes **PC keyboard text typing** to phone, screenshot capture, toolkit self-update check (`update`), GMS, Private DNS, and ColorOS/Xiaomi tweaks;
 * checks for custom ROMs (`romwatch`), renders a colorized **Live Journal**, and links to Root/GKI guides (`KernelSU`, `APatch`, `Magisk`, `Shizuku`, `OnePlus16-Jailbreak`).
 
@@ -136,6 +139,10 @@ toolkit.cmd unlock                      bootloader unlock conditions
 toolkit.cmd romwatch -Register          daily check for new ROMs
 toolkit.cmd report                      report for a forum thread
 toolkit.cmd support [-Package a]        diagnostics bundle for an issue
+toolkit.cmd analyze -Path app.apk       inspect APK permissions, SDK & signature pre-install
+toolkit.cmd mediabackup [-Out dir]      incremental DCIM/Documents ADB backup
+toolkit.cmd display -Action anim05|maxhz|feed_off|wifi_adb_on   0.5x anim, 120 Hz & Wi-Fi ADB
+toolkit.cmd unlockprep                  multi-OEM bootloader unlock preparation
 ```
 
 Common flag: `-Serial <id>` when several phones are connected.

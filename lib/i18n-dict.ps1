@@ -479,7 +479,7 @@
     'Ограничения батареи не менялись.' = 'Battery restrictions were not changed.'
     'Откат' = 'Rollback'
     'Откат к точке ' = 'Rollback to point '
-    'Откатить к выбранной' = 'Roll back to the selected one'
+    'Откатить к выбранной' = 'Roll back selected'
     'Откатить телефон к точке ' = 'Roll the phone back to point '
     'Откатить: .\toolkit.ps1 restore -Point ' = 'Roll back: .\toolkit.ps1 restore -Point '
     'Откатить: .\toolkit.ps1 restore -Point <id>   (или -Point latest)' = 'Roll back: .\toolkit.ps1 restore -Point <id>   (or -Point latest)'

@@ -393,15 +393,15 @@ Test-Case 'battery -Restrict и -Stop ограничивают фон и ост�
     return (($a -match '(Фон ограничен|Background restricted): org\.telegram\.messenger') -and ($b -match '(Остановлено|Stopped): org\.telegram\.messenger'))
 }
 
-Test-Case 'catalog.json v4 содержит VPN, Morphe, MicroG RE, SAI, TikTok, RuStore без аватаров разработчиков' {
+Test-Case 'catalog.json v5 содержит VPN, Morphe, Morphe Patches, MicroG RE, SAI, TikTok You и не содержит RuStore' {
     $cat = Get-Content -LiteralPath (Join-Path $Root 'config\catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $ids = @($cat.items | ForEach-Object { [string]$_.id })
     $grpIds = @($cat.groups | ForEach-Object { [string]$_.id })
     $fossCount = @($cat.items | Where-Object { $_.category -eq 'foss' }).Count
-    $hasAll = ('droidify' -in $ids) -and ('fdroid' -in $ids) -and ('obtainium' -in $ids) -and ('localsend' -in $ids) -and ('canta' -in $ids) -and ('shizuku' -in $ids) -and ('cromite' -in $ids) -and ('bitwarden' -in $ids) -and ('termux' -in $ids) -and ('sai' -in $ids) -and ('morphe' -in $ids) -and ('revanced_gmscore' -in $ids) -and ('v2rayng' -in $ids) -and ('husi' -in $ids) -and ('happ' -in $ids) -and ('mihon' -in $ids) -and ('tiktok_fix' -in $ids) -and ('rustore' -in $ids)
+    $hasAll = ('droidify' -in $ids) -and ('fdroid' -in $ids) -and ('obtainium' -in $ids) -and ('localsend' -in $ids) -and ('canta' -in $ids) -and ('shizuku' -in $ids) -and ('cromite' -in $ids) -and ('bitwarden' -in $ids) -and ('termux' -in $ids) -and ('sai' -in $ids) -and ('morphe' -in $ids) -and ('morphe_patches' -in $ids) -and ('revanced_gmscore' -in $ids) -and ('v2rayng' -in $ids) -and ('husi' -in $ids) -and ('happ' -in $ids) -and ('mihon' -in $ids) -and ('tiktok_you' -in $ids) -and ('rustore' -notin $ids) -and ('tiktok_fix' -notin $ids)
     $hasTags = (@($cat.items | Where-Object { -not $_.tags -or @($_.tags).Count -eq 0 -or -not $_.group }).Count -eq 0)
     $noAvatars = (@($cat.items | Where-Object { [string]$_.icon_url -match '^https://github\.com/[^/]+\.png' }).Count -eq 0)
-    return ($cat.version -ge 4 -and ('vpn' -in $grpIds) -and @($cat.groups).Count -ge 8 -and $fossCount -ge 40 -and $hasAll -and $hasTags -and $noAvatars)
+    return ($cat.version -ge 5 -and ('vpn' -in $grpIds) -and @($cat.groups).Count -ge 8 -and $fossCount -ge 40 -and $hasAll -and $hasTags -and $noAvatars)
 }
 
 Test-Case 'romwatch.ps1 поддерживает параметры устройства (-Model/-Device/-List) и UTF-8 BOM' {
@@ -523,6 +523,109 @@ Test-Case 'v1.9.0: онлайн-поиск магазинов (Search-OnlineAppS
     } finally {
         Remove-Item Env:\OP16_STORE_MOCK -ErrorAction SilentlyContinue
     }
+}
+
+Test-Case 'v2.0.0: анализатор APK (Binary AXML), бэкап DCIM с дозаливкой, экран и мульти-разблокировка + EN' {
+    Reset-Fake
+    Add-Type -AssemblyName System.IO.Compression -ErrorAction SilentlyContinue
+    Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+
+    # 1. Синтетический APK с валидным бинарным AndroidManifest.xml (AXML UTF-8)
+    $strs = @('manifest', 'package', 'com.test.safe', 'versionCode', 'versionName', '2.0.1', 'uses-sdk', 'minSdkVersion', 'targetSdkVersion', 'uses-permission', 'name', 'android.permission.READ_SMS')
+    $poolBytes = New-Object System.Collections.Generic.List[byte]
+    $offs = New-Object int[] $strs.Count
+    for ($i = 0; $i -lt $strs.Count; $i++) {
+        $offs[$i] = $poolBytes.Count
+        $b = [Text.Encoding]::UTF8.GetBytes($strs[$i])
+        $poolBytes.Add([byte]$strs[$i].Length)
+        $poolBytes.Add([byte]$b.Length)
+        foreach ($x in $b) { $poolBytes.Add($x) }
+        $poolBytes.Add(0)
+    }
+    while ($poolBytes.Count % 4 -ne 0) { $poolBytes.Add(0) }
+    $spHeaderSize = 28
+    $spStrStart = $spHeaderSize + $strs.Count * 4
+    $spChunkSize = $spStrStart + $poolBytes.Count
+    $ms = New-Object System.IO.MemoryStream
+    $bw = New-Object System.IO.BinaryWriter($ms)
+    # Placeholders for XML file header (8 bytes)
+    $bw.Write([uint16]0x0003); $bw.Write([uint16]0x0008); $bw.Write([uint32]0)
+    # StringPool header (28 bytes)
+    $bw.Write([uint16]0x0001); $bw.Write([uint16]$spHeaderSize); $bw.Write([uint32]$spChunkSize)
+    $bw.Write([uint32]$strs.Count); $bw.Write([uint32]0); $bw.Write([uint32]256); $bw.Write([uint32]$spStrStart); $bw.Write([uint32]0)
+    foreach ($o in $offs) { $bw.Write([uint32]$o) }
+    $bw.Write($poolBytes.ToArray())
+    $writeElem = {
+        param([int]$tagIdx, [object[]]$attrs)
+        $cSize = 36 + $attrs.Count * 20
+        $bw.Write([uint16]0x0102); $bw.Write([uint16]16); $bw.Write([uint32]$cSize)
+        $bw.Write([uint32]1); $bw.Write([int32]-1)
+        $bw.Write([int32]-1); $bw.Write([int32]$tagIdx)
+        $bw.Write([uint16]20); $bw.Write([uint16]20); $bw.Write([uint16]$attrs.Count); $bw.Write([uint16]0); $bw.Write([uint16]0); $bw.Write([uint16]0)
+        foreach ($a in $attrs) {
+            $bw.Write([int32]-1); $bw.Write([int32]$a[0]); $bw.Write([int32]$a[1])
+            $bw.Write([uint16]8); $bw.Write([byte]0); $bw.Write([byte]$a[2]); $bw.Write([int32]$a[3])
+        }
+    }
+    # manifest: package="com.test.safe"(2), versionCode=42, versionName="2.0.1"(5)
+    & $writeElem 0 @(@(1, 2, 0x03, 2), @(3, -1, 0x10, 42), @(4, 5, 0x03, 5))
+    # uses-sdk: minSdk=26, targetSdk=35
+    & $writeElem 6 @(@(7, -1, 0x10, 26), @(8, -1, 0x10, 35))
+    # uses-permission: name="android.permission.READ_SMS"(11) (унарная запятая, чтобы PS не разворачивал вложенный массив)
+    & $writeElem 9 (, @(@(10, 11, 0x03, 11)))
+    $bw.Flush()
+    $axml = $ms.ToArray()
+    $ms.Dispose()
+    [BitConverter]::GetBytes([uint32]$axml.Length).CopyTo($axml, 4)
+
+    $apkPath = Join-Path $Tmp 'test_analyzer.apk'
+    if (Test-Path -LiteralPath $apkPath) { Remove-Item -LiteralPath $apkPath -Force }
+    $zf = [System.IO.Compression.ZipFile]::Open($apkPath, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $entry = $zf.CreateEntry('AndroidManifest.xml')
+        $es = $entry.Open(); $es.Write($axml, 0, $axml.Length); $es.Dispose()
+    } finally { $zf.Dispose() }
+    $anOut = Run @('analyze', '-Path', $apkPath)
+    $anOk = ($anOut -match 'com\.test\.safe') -and ($anOut -match 'v2\.0\.1') -and ($anOut -match 'code 42') -and ($anOut -match 'min=26 target=35') -and ($anOut -match 'READ_SMS')
+
+    # 2. Бэкап DCIM с дозаливкой (прогон 1 копирует 2, прогон 2 пропускает 2 дубля)
+    $bkDir = Join-Path $Tmp 'dcim_bk'
+    if (Test-Path -LiteralPath $bkDir) { Remove-Item -LiteralPath $bkDir -Recurse -Force }
+    $bk1 = Run @('mediabackup', '-Out', $bkDir)
+    $bk2 = Run @('mediabackup', '-Out', $bkDir)
+    $bkOk = ($bk1 -match 'новых = 2') -and ($bk2 -match 'новых = 0') -and ($bk2 -match 'пропущено дублей = 2') -and (Test-Path -LiteralPath (Join-Path $bkDir 'DCIM\Camera\test1.jpg'))
+
+    # 3. Display Tweaks & Чеклист глобализации (11 пунктов)
+    $d1 = Run @('display', '-Action', 'anim05')
+    $d2 = Run @('display', '-Action', 'maxhz', '-Hz', '120')
+    $d3 = Run @('display', '-Action', 'feed_off')
+    $d4 = Run @('display', '-Action', 'wifi_adb_on')
+    $chkCount = (& {
+        $script:Root = $Root
+        . (Join-Path $Root 'lib\core.ps1'); Initialize-Paths
+        . (Join-Path $Root 'lib\device.ps1'); . (Join-Path $Root 'lib\globalize.ps1'); . (Join-Path $Root 'lib\analyzer.ps1')
+        return @(Get-GlobalizationStatus).Count
+    })
+    $dispOk = ($d1 -match '0\.5x') -and ($d2 -match '120') -and ($d3 -match 'отключён') -and ($d4 -match '192\.168\.1\.50:5555') -and ($chkCount -eq 11)
+
+    # 4. Мульти-разблокировка (OnePlus Deep Testing + Xiaomi Mi Unlock) и EN без кириллицы
+    $uOppo = With-Device 'oppo' { Run @('unlockprep') }
+    $uHyper = With-Device 'hyperos' { Run @('unlockprep') }
+    $enAn = With-Lang 'en' { Run @('analyze', '-Path', $apkPath) }
+    $enBk = With-Lang 'en' { Run @('mediabackup', '-Out', $bkDir) }
+    $enDp = With-Lang 'en' { Run @('display', '-Action', 'status') }
+    $enUl = With-Device 'hyperos' { With-Lang 'en' { Run @('unlockprep') } }
+    $noCyrEn = (($enAn + $enBk + $enDp + $enUl) -notmatch '\p{IsCyrillic}')
+    $ulOk = ($uOppo -match 'Deep Testing') -and ($uHyper -match 'com\.xiaomi\.account') -and $noCyrEn
+
+    if (-not ($anOk -and $bkOk -and $dispOk -and $ulOk)) {
+        Write-Host ("DBG anOk=$anOk bkOk=$bkOk dispOk=$dispOk ulOk=$ulOk noCyrEn=$noCyrEn")
+        if (-not $anOk) { Write-Host "AN=$anOut" }
+        if (-not $bkOk) { Write-Host "BK1=$bk1`nBK2=$bk2" }
+        if (-not $dispOk) { Write-Host "D1=$d1`nD2=$d2`nD3=$d3`nD4=$d4`nCHK=$chkCount" }
+        if (-not $noCyrEn) { Write-Host "EN_FAIL=$(($enAn + $enBk + $enDp + $enUl) | Select-String '\p{IsCyrillic}')" ; Write-Host ($enAn + $enBk + $enDp + $enUl) }
+    }
+    return ($anOk -and $bkOk -and $dispOk -and $ulOk)
 }
 
 Write-Host ''

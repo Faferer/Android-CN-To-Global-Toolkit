@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "credits": {
     "global_pack": "Global ColorOS 17 / Google APK index & release mirror: Tsifrokayf/ColorOS-Globalizer (v17.0.1.203)",
     "root_tools": "LSPosed (JingMatrix/LSPosed), LuckyTool (luckyzyx/LuckyTool), KernelSU (tiann/KernelSU), APatch (bmax121/APatch), Magisk (topjohnwu/Magisk), Temp-Root (Sulisong/OnePlus16-Jailbreak)"
@@ -68,23 +68,6 @@
       "icon_url": "https://raw.githubusercontent.com/ImranR98/Obtainium/main/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
       "note": "Прямые обновления APK из GitHub Releases, GitLab и F-Droid",
       "note_en": "Direct APK updates straight from GitHub Releases, GitLab, and F-Droid"
-    },
-    {
-      "id": "rustore",
-      "title": "RuStore (российский магазин APK)",
-      "title_en": "RuStore (Official Russian Store)",
-      "category": "foss",
-      "group": "stores",
-      "tags": ["store", "rustore", "магазин"],
-      "package": "ru.vk.store",
-      "cn_pkg": "",
-      "safe_keep_cn": true,
-      "source_type": "direct_url",
-      "url": "https://static.rustore.ru/release/RuStore.apk",
-      "file": "RuStore.apk",
-      "icon_url": "",
-      "note": "Официальный клиент RuStore для банковских и российских приложений",
-      "note_en": "Official RuStore Android client for Russian banking & local apps"
     },
     {
       "id": "v2rayng",
@@ -245,8 +228,25 @@
       "asset_regex": "^morphe-manager-.*\\.apk$",
       "file": "MorpheManager.apk",
       "icon_url": "",
-      "note": "Современный патчер приложений на базе MorpheApp для YouTube и др.",
-      "note_en": "Official Morphe app patcher for Android (YouTube & custom patches)"
+      "note": "Патчер Morphe (YouTube, патчи без слежки для RuStore и др. через morphe-patches.software)",
+      "note_en": "Morphe APK patcher (YouTube & anti-tracking patches via morphe-patches.software)"
+    },
+    {
+      "id": "morphe_patches",
+      "title": "Morphe Patches — патчи / RuStore без слежки",
+      "title_en": "Morphe Patches (Privacy Patches & RuStore Fork)",
+      "category": "foss",
+      "group": "stores",
+      "tags": ["morphe", "patches", "rustore", "патчи"],
+      "package": "",
+      "cn_pkg": "",
+      "safe_keep_cn": true,
+      "source_type": "web_guide",
+      "url": "https://morphe-patches.software/",
+      "file": "",
+      "icon_url": "",
+      "note": "Каталог патчей Morphe (включая форк RuStore с вырезанной слежкой) — открывает сайт",
+      "note_en": "Morphe patches repository (including privacy-patched de-tracked RuStore) — opens site"
     },
     {
       "id": "revanced",
@@ -303,22 +303,21 @@
       "note_en": "Free & open-source Google Play Services re-implementation"
     },
     {
-      "id": "tiktok_fix",
-      "title": "TikTok (без проверки SIM-региона)",
-      "title_en": "TikTok (SIM Region Check Removed)",
+      "id": "tiktok_you",
+      "title": "TikTok You (ttyou.app/kb — база и мод)",
+      "title_en": "TikTok You (ttyou.app/kb Knowledge Base)",
       "category": "foss",
       "group": "media",
-      "tags": ["tiktok", "social", "media", "мод"],
+      "tags": ["tiktok", "ttyou", "social", "media"],
       "package": "com.zhiliaoapp.musically",
       "cn_pkg": "",
       "safe_keep_cn": true,
-      "source_type": "github_release",
-      "repo": "Yau08/Tiktok",
-      "asset_regex": "\\.apk$",
-      "file": "TikTok-Fix.apk",
+      "source_type": "web_guide",
+      "url": "https://ttyou.app/kb/",
+      "file": "",
       "icon_url": "",
-      "note": "Сторонний билд с GitHub (Yau08/Tiktok) с отключённой блокировкой по SIM-региону",
-      "note_en": "Third-party GitHub build (Yau08/Tiktok) removing SIM region carrier lock"
+      "note": "Официальная база знаний и загрузка TikTok You (https://ttyou.app/kb/) — открывает сайт",
+      "note_en": "TikTok You official knowledge base & APK downloads (https://ttyou.app/kb/)"
     },
     {
       "id": "newpipe",

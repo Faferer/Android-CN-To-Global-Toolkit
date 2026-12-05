@@ -1,5 +1,20 @@
 ﻿# История версий
 
+## 2.0.0 — 05.12.2026
+
+**IzzyOnDroid (~1 400 APK), Анализатор APK (Binary AXML), Инкрементальный бэкап DCIM, Чеклист глобализации (11 пунктов), Твики 0.5x/120 Гц/Wi-Fi ADB и Мульти-разблокировка загрузчика**
+
+* **Живой индекс IzzyOnDroid (`Update-IzzyIndex`):** скачивание и кэширование индекса `index-v1.jar` (~1 400 FOSS-приложений в `data\izzy-slim.json` на 24 ч) в поиске Магазина v5 вместе с F-Droid, GitHub и Global Pack.
+* **Каталог v5 без официального RuStore:** убран официальный APK RuStore и его источник; добавлены **[Morphe Patches](https://morphe-patches.software/)** (включая гайд для форка RuStore с вырезанной слежкой) и **[TikTok You](https://ttyou.app/kb/)** + полная EN-локализация.
+* **Анализатор APK перед установкой (`Inspect-LocalApk`, `analyze`):** встроенный C# парсер бинарного `AndroidManifest.xml` (AXML) для `.apk` / `.apks` / `.xapk` до установки: показывает пакет, `versionCode`, `minSdk`/`targetSdk`, SHA-256 файла и подписи, опасные разрешения (`READ_SMS`, `BIND_ACCESSIBILITY_SERVICE`, `REQUEST_INSTALL_PACKAGES` и др.) и установленную версию на телефоне + кнопку «Установить на телефон».
+* **Быстрый бэкап медиа с дозаливкой (`Invoke-MediaBackup`, `mediabackup`):** выгрузка `DCIM`, `Pictures`, `Documents`, `Download` с автоматическим пропуском уже скопированных на ПК файлов с тем же размером.
+* **Чеклист твиков глобализации (11 пунктов) и Твики экрана/сети (`Gui-GlobalizeChecklistDialog`, `Gui-DisplayTweaksDialog`, `display`):**
+  * наглядный статус 11 твиков (`Применён` / `Не применён`) и пакетное применение без root;
+  * ускорение анимаций `0.5x` / `1.0x`, принудительные `120 Гц` / Авто, отключение китайского бокового экрана (`Breeno Feed` / `Mi Minus Screen`), открытие Параметров разработчика и `*#*#4636#*#*`, включение **Wi-Fi ADB (TCP 5555)** в 1 клик.
+* **Подготовка к разблокировке загрузчика (все бренды) и Root-патч v2:**
+  * поддержка OnePlus/OPPO/realme (`Deep Testing` + восстановление 12 служб), Xiaomi/Redmi/POCO (`com.xiaomi.account`, `com.miui.cloudservice`, `com.xiaomi.finddevice`, Mi Unlock Bypass) и Pixel/AOSP (`OEM Unlock`);
+  * в диалоге `Конструктор Root-патча` добавлены **«Удалить Overlay»** (`umount -l` без удаления модуля) и безопасный **«Qualcomm EFS (бэкап LTE/5G)»** с резервным копированием `policyman/*.xml` вместо слепой перезаписи модема на сторонних устройствах.
+
 ## 1.9.0 — 05.12.2026
 
 **Магазин v4: живой онлайн-поиск (F-Droid / GitHub / RuStore), настоящие иконки со шкалой прогресса, VPN / Morphe / MicroG RE / SAI / TikTok и зелёный CI**

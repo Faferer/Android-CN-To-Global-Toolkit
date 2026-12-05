@@ -638,3 +638,354 @@ function Gui-TransferDialog {
     $null = $dlg.ShowDialog($script:Gui.Form)
     $dlg.Dispose()
 }
+
+
+function Gui-ApkAnalyzerDialog {
+    param([string]$InitialPath = '')
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'Анализатор APK перед установкой (права и подпись)' -Width 780 -Height 540 -MinW 640 -MinH 420
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 10))
+    $lay.ColumnCount = 1; $lay.RowCount = 3
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 40))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 42))))
+    $dlg.Controls.Add($lay)
+
+    $top = New-Object System.Windows.Forms.FlowLayoutPanel; $top.Dock = 'Fill'
+    $txtFile = New-Object System.Windows.Forms.TextBox
+    $txtFile.Width = (S 470); $txtFile.Margin = New-Object Windows.Forms.Padding(0, (S 5), (S 8), 0)
+    $txtFile.BackColor = $th.Panel; $txtFile.ForeColor = $th.Text; $txtFile.ReadOnly = $true
+    $bPick = New-Object System.Windows.Forms.Button; Style-ModalButton $bPick 'Выбрать .apk / .apks / .xapk...' -Width 230 -Accent
+    $top.Controls.AddRange(@($txtFile, $bPick))
+    $lay.Controls.Add($top, 0, 0)
+
+    $box = New-Object System.Windows.Forms.RichTextBox
+    $box.ReadOnly = $true; $box.ScrollBars = 'Vertical'; $box.Dock = 'Fill'; $box.BorderStyle = 'FixedSingle'
+    $box.BackColor = $th.Panel; $box.ForeColor = $th.Text; $box.Font = (New-UiFont -Size 9.5 -Mono)
+    $lay.Controls.Add((New-DarkScrollHost -Control $box -Theme $th -BackRole 'panel'), 0, 1)
+
+    $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 100; $bClose.DialogResult = 'Cancel'
+    $bInst = New-Object System.Windows.Forms.Button; Style-ModalButton $bInst 'Установить на телефон' -Width 195 -Accent
+    $bInst.Enabled = $false
+    $bot.Controls.AddRange(@($bClose, $bInst))
+    $lay.Controls.Add($bot, 0, 2)
+
+    $script:PickedApkPath = ''
+    $runInspect = {
+        param([string]$p)
+        if (-not $p -or -not (Test-Path -LiteralPath $p)) { return }
+        $script:PickedApkPath = $p
+        $txtFile.Text = $p
+        try {
+            $inf = Inspect-LocalApk -Path $p
+            $box.Clear()
+            $addL = {
+                param($t, $col, $bold)
+                $box.SelectionStart = $box.TextLength; $box.SelectionLength = 0
+                $box.SelectionColor = $col
+                if ($bold) { $box.SelectionFont = (New-UiFont -Size 9.5 -Style Bold -Mono) } else { $box.SelectionFont = $box.Font }
+                $box.AppendText($t + "`r`n")
+            }
+            & $addL ((T 'Файл:         ') + $inf.FileName + ' (' + $inf.SizeMb + ' MB, split: ' + $inf.SplitCount + ')') $th.Text $true
+            & $addL ((T 'Пакет:        ') + $(if ($inf.PackageName) { $inf.PackageName } else { '?' })) $th.Ok $false
+            & $addL ((T 'Версия:       ') + $inf.VersionName + ' (code: ' + $inf.VersionCode + ') | minSdk=' + $inf.MinSdk + ' targetSdk=' + $inf.TargetSdk) $th.Text $false
+            & $addL ((T 'На телефоне:  ') + (T $inf.DeviceStatus)) $(if ($inf.IsInstalled) { $th.Warn } else { $th.TextDim }) $false
+            & $addL ((T 'Подпись APK:  ') + $inf.SignatureInfo) $th.Info $false
+            if ($inf.CertSubject) { & $addL ('Cert Subject: ' + $inf.CertSubject) $th.TextDim $false }
+            & $addL ('SHA-256:      ' + $inf.FileSha256) $th.TextDim $false
+            & $addL '' $th.Text $false
+            if ($inf.DangerousPerms.Count -gt 0) {
+                & $addL ((T '[!] Чувствительные разрешения (' + $inf.DangerousPerms.Count + '): ') + ($inf.DangerousPerms -join ', ')) $th.Warn $true
+            } else {
+                & $addL (T '[OK] Особо опасных разрешений (SMS / звонки / геолокация / спецвозможности) не найдено.') $th.Ok $true
+            }
+            & $addL '' $th.Text $false
+            & $addL ((T 'Все разрешения (' + $inf.Permissions.Count + '):')) $th.Text $true
+            foreach ($pm in $inf.Permissions) { & $addL ('  • ' + $pm) $th.TextDim $false }
+            $bInst.Enabled = $true
+        } catch {
+            $box.Text = $_.Exception.Message
+            $bInst.Enabled = $false
+        }
+    }
+
+    $bPick.Add_Click({
+        $ofd = New-Object System.Windows.Forms.OpenFileDialog
+        $ofd.Filter = 'Android Packages (*.apk;*.apks;*.xapk;*.zip)|*.apk;*.apks;*.xapk;*.zip'
+        if ($ofd.ShowDialog($dlg) -eq 'OK') { & $runInspect $ofd.FileName }
+    })
+    $bInst.Add_Click({
+        if (-not $script:PickedApkPath) { return }
+        $dlg.Tag = $script:PickedApkPath
+        $dlg.DialogResult = 'OK'
+    })
+
+    if ($InitialPath) { & $runInspect $InitialPath }
+    if ($dlg.ShowDialog($script:Gui.Form) -eq 'OK' -and $dlg.Tag) {
+        $fp = [string]$dlg.Tag
+        Gui-Run 'Установка проверенного APK' { Install-Apks -Paths @($fp) }
+    }
+    $dlg.Dispose()
+}
+
+function Gui-MediaBackupDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'Быстрый бэкап DCIM / Документов на ПК (ADB с дозаливкой)' -Width 640 -Height 370 -MinW 540 -MinH 320
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
+    $lay.ColumnCount = 1; $lay.RowCount = 4
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 56))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 42))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 42))))
+    $dlg.Controls.Add($lay)
+
+    $lbl = New-Object System.Windows.Forms.Label; $lbl.Dock = 'Fill'; $lbl.UseMnemonic = $false; $lbl.ForeColor = $th.TextDim
+    $lbl.Text = (T 'Копирует файлы с телефона по кабелю через ADB. Уже скопированные на ПК файлы (совпадающие по размеру) автоматически пропускаются.')
+    $lay.Controls.Add($lbl, 0, 0)
+
+    $chkRow = New-Object System.Windows.Forms.FlowLayoutPanel; $chkRow.Dock = 'Fill'
+    $cDcim = New-Object System.Windows.Forms.CheckBox; $cDcim.Text = 'DCIM (Фото/Видео)'; $cDcim.Checked = $true; $cDcim.AutoSize = $true; $cDcim.Margin = New-Object Windows.Forms.Padding(0, (S 8), (S 14), 0)
+    $cPic  = New-Object System.Windows.Forms.CheckBox; $cPic.Text = 'Pictures'; $cPic.Checked = $true; $cPic.AutoSize = $true; $cPic.Margin = New-Object Windows.Forms.Padding(0, (S 8), (S 14), 0)
+    $cDoc  = New-Object System.Windows.Forms.CheckBox; $cDoc.Text = 'Documents'; $cDoc.Checked = $true; $cDoc.AutoSize = $true; $cDoc.Margin = New-Object Windows.Forms.Padding(0, (S 8), (S 14), 0)
+    $cDl   = New-Object System.Windows.Forms.CheckBox; $cDl.Text = 'Download'; $cDl.Checked = $false; $cDl.AutoSize = $true; $cDl.Margin = New-Object Windows.Forms.Padding(0, (S 8), 0, 0)
+    $chkRow.Controls.AddRange(@($cDcim, $cPic, $cDoc, $cDl))
+    $lay.Controls.Add($chkRow, 0, 1)
+
+    $dirPanel = New-Object System.Windows.Forms.Panel; $dirPanel.Dock = 'Fill'
+    $lblDir = New-Object System.Windows.Forms.Label; $lblDir.Text = (T 'Папка сохранения на ПК:'); $lblDir.AutoSize = $true; $lblDir.Location = New-Object Drawing.Point(0, (S 6))
+    $txtDir = New-Object System.Windows.Forms.TextBox; $txtDir.Location = New-Object Drawing.Point(0, (S 28)); $txtDir.Width = (S 460); $txtDir.BackColor = $th.Panel; $txtDir.ForeColor = $th.Text
+    $txtDir.Text = Join-Path $script:DataDir 'media-backup'
+    $bDir = New-Object System.Windows.Forms.Button; Style-ModalButton $bDir 'Обзор...' -Width 110 -Height 24; $bDir.Location = New-Object Drawing.Point((S 470), (S 27))
+    $lblProg = New-Object System.Windows.Forms.Label; $lblProg.Location = New-Object Drawing.Point(0, (S 66)); $lblProg.Size = New-Object Drawing.Size((S 580), (S 60)); $lblProg.ForeColor = $th.Ok; $lblProg.UseMnemonic = $false
+    $dirPanel.Controls.AddRange(@($lblDir, $txtDir, $bDir, $lblProg))
+    $lay.Controls.Add($dirPanel, 0, 2)
+
+    $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 100; $bClose.DialogResult = 'Cancel'
+    $bGo = New-Object System.Windows.Forms.Button; Style-ModalButton $bGo 'Скачать / Дозалить на ПК' -Width 215 -Accent
+    $bot.Controls.AddRange(@($bClose, $bGo))
+    $lay.Controls.Add($bot, 0, 3)
+
+    $bDir.Add_Click({
+        $fbd = New-Object System.Windows.Forms.FolderBrowserDialog
+        $fbd.SelectedPath = $txtDir.Text
+        if ($fbd.ShowDialog($dlg) -eq 'OK') { $txtDir.Text = $fbd.SelectedPath }
+    })
+    $bGo.Add_Click({
+        $dirs = @()
+        if ($cDcim.Checked) { $dirs += 'DCIM' }
+        if ($cPic.Checked)  { $dirs += 'Pictures' }
+        if ($cDoc.Checked)  { $dirs += 'Documents' }
+        if ($cDl.Checked)   { $dirs += 'Download' }
+        if ($dirs.Count -eq 0) { return }
+        $bGo.Enabled = $false
+        $lblProg.ForeColor = $th.Text
+        $lblProg.Text = (T 'Сканирую файлы на телефоне...')
+        [Windows.Forms.Application]::DoEvents()
+        try {
+            $res = Invoke-MediaBackup -Folders $dirs -OutputDir $txtDir.Text -OnProgress {
+                param($p, $kind, $c, $s)
+                if ((($c + $s) % 10) -eq 0) {
+                    $lblProg.Text = ((T 'Скопировано новых: ') + $c + ' | ' + (T 'Пропущено дублей: ') + $s + "`r`n" + $p)
+                    [Windows.Forms.Application]::DoEvents()
+                }
+            }
+            $lblProg.ForeColor = $th.Ok
+            $lblProg.Text = (T 'Готово! Новых файлов: ') + $res.Copied + ' (' + $res.Megabytes + ' MB), ' + (T 'пропущено дублей: ') + $res.Skipped
+        } catch {
+            $lblProg.ForeColor = $th.Bad
+            $lblProg.Text = $_.Exception.Message
+        } finally {
+            $bGo.Enabled = $true
+        }
+    })
+    $null = $dlg.ShowDialog($script:Gui.Form)
+    $dlg.Dispose()
+}
+
+function Gui-GlobalizeChecklistDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'Твики глобализации (Статус и применение без root)' -Width 860 -Height 560 -MinW 680 -MinH 420
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 10))
+    $lay.ColumnCount = 1; $lay.RowCount = 3
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 40))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 42))))
+    $dlg.Controls.Add($lay)
+
+    $top = New-Object System.Windows.Forms.FlowLayoutPanel; $top.Dock = 'Fill'
+    $bRec = New-Object System.Windows.Forms.Button; Style-ModalButton $bRec 'Выбрать не применённые' -Width 210
+    $bNone = New-Object System.Windows.Forms.Button; Style-ModalButton $bNone 'Снять выбор' -Width 120
+    $bRechk = New-Object System.Windows.Forms.Button; Style-ModalButton $bRechk 'Перепроверить статус' -Width 175
+    $top.Controls.AddRange(@($bRec, $bNone, $bRechk))
+    $lay.Controls.Add($top, 0, 0)
+
+    $grid = New-Object System.Windows.Forms.DataGridView
+    Style-ModalGrid -Grid $grid
+    $cPick = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn; $cPick.Name = 'Pick'; $cPick.HeaderText = ''; $cPick.FillWeight = 5
+    [void]$grid.Columns.Add($cPick)
+    foreach ($cd in @(@('Title', 'Твик глобализации', 38), @('Category', 'Раздел', 12), @('Status', 'Статус', 14), @('Desc', 'Описание', 31))) {
+        $c = New-Object System.Windows.Forms.DataGridViewTextBoxColumn; $c.Name = $cd[0]; $c.HeaderText = (T $cd[1]); $c.FillWeight = $cd[2]; $c.ReadOnly = $true
+        [void]$grid.Columns.Add($c)
+    }
+    $wrap = New-Object System.Windows.Forms.Panel; $wrap.Dock = 'Fill'; $wrap.Padding = New-Object Windows.Forms.Padding(1); $wrap.BackColor = $th.Border
+    $wrap.Controls.Add((New-DarkScrollHost -Control $grid -Theme $th -BackRole 'panel'))
+    $lay.Controls.Add($wrap, 0, 1)
+
+    $fillG = {
+        $grid.Rows.Clear()
+        try {
+            foreach ($it in (Get-GlobalizationStatus)) {
+                $st = if ($it.Applied) { (T 'Применён') } else { (T 'Не применён') }
+                $idx = $grid.Rows.Add((-not $it.Applied), (T $it.Title), (T $it.Category), $st, (T $it.Desc))
+                $grid.Rows[$idx].Tag = $it.Id
+                if ($it.Applied) { $grid.Rows[$idx].Cells['Status'].Style.ForeColor = $th.Ok }
+            }
+        } catch {
+            $null = Show-Msg $_.Exception.Message, (T 'Твики глобализации'), 'OK', 'Warning'
+        }
+    }
+    & $fillG
+
+    $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 100; $bClose.DialogResult = 'Cancel'
+    $bApply = New-Object System.Windows.Forms.Button; Style-ModalButton $bApply 'Применить выбранные' -Width 195 -Accent
+    $bot.Controls.AddRange(@($bClose, $bApply))
+    $lay.Controls.Add($bot, 0, 2)
+
+    $bRec.Add_Click({ foreach ($r in $grid.Rows) { $r.Cells['Pick'].Value = ($r.Cells['Status'].Value -eq (T 'Не применён')) } })
+    $bNone.Add_Click({ foreach ($r in $grid.Rows) { $r.Cells['Pick'].Value = $false } })
+    $bRechk.Add_Click($fillG)
+    $bApply.Add_Click({
+        $ids = @()
+        foreach ($r in $grid.Rows) { if ($r.Cells['Pick'].Value -eq $true -and $r.Tag) { $ids += [string]$r.Tag } }
+        if ($ids.Count -eq 0) { return }
+        $dlg.Tag = ($ids -join ',')
+        $dlg.DialogResult = 'OK'
+    })
+
+    if ($dlg.ShowDialog($script:Gui.Form) -eq 'OK' -and $dlg.Tag) {
+        $selectedIds = ([string]$dlg.Tag) -split ','
+        Gui-Run 'Применение твиков глобализации' {
+            foreach ($id in $selectedIds) {
+                switch ($id) {
+                    'breeno_feed' { Invoke-DisplayTweaks -Action 'feed_off' }
+                    'gms_doze'    { Enable-Gms }
+                    'linkwin'     { Invoke-LinkWindowsTweak }
+                    'nfc'         { Invoke-NfcTweak }
+                    'ads'         { Invoke-Ads -Apply }
+                    'apkcheck'    { Invoke-ApkCheckTweak }
+                    'roles'       { Invoke-GoogleRoles }
+                    'search'      { Enable-Search }
+                    'power'       { Disable-PowerAssistant }
+                    'anim_05'     { Invoke-DisplayTweaks -Action 'anim05' }
+                    'dns_adguard' { Invoke-NetCli -Dns 'dns.adguard-dns.com' -NoScan -Apply }
+                }
+            }
+            Gui-FillRestore
+            Gui-UpdateJournal
+        }
+    }
+    $dlg.Dispose()
+}
+
+function Gui-UnlockPrepDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'Подготовка к разблокировке загрузчика (все бренды)' -Width 760 -Height 500 -MinW 620 -MinH 380
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
+    $lay.ColumnCount = 1; $lay.RowCount = 3
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 92))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
+    $dlg.Controls.Add($lay)
+
+    $lbl = New-Object System.Windows.Forms.Label; $lbl.Dock = 'Fill'; $lbl.UseMnemonic = $false; $lbl.ForeColor = $th.Text
+    $lay.Controls.Add($lbl, 0, 0)
+
+    $grid = New-Object System.Windows.Forms.DataGridView
+    Style-ModalGrid -Grid $grid
+    foreach ($cd in @(@('Package', 'Пакет службы', 38), @('Note', 'Назначение', 38), @('Status', 'Статус', 24))) {
+        $c = New-Object System.Windows.Forms.DataGridViewTextBoxColumn; $c.Name = $cd[0]; $c.HeaderText = (T $cd[1]); $c.FillWeight = $cd[2]; $c.ReadOnly = $true
+        [void]$grid.Columns.Add($c)
+    }
+    $wrap = New-Object System.Windows.Forms.Panel; $wrap.Dock = 'Fill'; $wrap.Padding = New-Object Windows.Forms.Padding(1); $wrap.BackColor = $th.Border
+    $wrap.Controls.Add((New-DarkScrollHost -Control $grid -Theme $th -BackRole 'panel'))
+    $lay.Controls.Add($wrap, 0, 1)
+
+    $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 100; $bClose.DialogResult = 'Cancel'
+    $bRestore = New-Object System.Windows.Forms.Button; Style-ModalButton $bRestore 'Восстановить отключённые службы' -Width 250 -Accent
+    $bDev = New-Object System.Windows.Forms.Button; Style-ModalButton $bDev 'Параметры разработчика' -Width 195
+    $bGuide = New-Object System.Windows.Forms.Button; Style-ModalButton $bGuide 'Полный гайд (GitHub)' -Width 165
+    $bot.Controls.AddRange(@($bClose, $bRestore, $bDev, $bGuide))
+    $lay.Controls.Add($bot, 0, 2)
+
+    $script:UnlockUrl = 'https://github.com/Sulisong/OnePlus16-Jailbreak'
+    $script:UnlockRestoreList = @()
+    try {
+        $u = Get-MultiVendorUnlockStatus
+        $script:UnlockUrl = $u.GuideUrl
+        $script:UnlockRestoreList = @($u.NeedsRestoreList)
+        $lbl.Text = ($u.Profile.Brand + ' ' + $u.Profile.Model + ' (' + $u.Profile.Family + ') | ' + (T 'Загрузчик: ') + (T $u.BootState) + ' | OEM Unlock: ' + $u.OemAllowed + "`r`n`r`n" + (T $u.BrandRule))
+        foreach ($s in $u.Services) {
+            $idx = $grid.Rows.Add($s.Package, (T $s.Note), (T $s.Status))
+            if ($s.NeedsRestore) { $grid.Rows[$idx].Cells['Status'].Style.ForeColor = $th.Warn }
+        }
+        $bRestore.Enabled = ($script:UnlockRestoreList.Count -gt 0)
+    } catch {
+        $lbl.Text = $_.Exception.Message
+        $bRestore.Enabled = $false
+    }
+
+    $bGuide.Add_Click({ try { Start-Process -FilePath $script:UnlockUrl } catch { } })
+    $bDev.Add_Click({ try { Invoke-DisplayTweaks -Action 'dev_menu' } catch { $null = Show-Msg $_.Exception.Message, 'ADB', 'OK', 'Warning' } })
+    $bRestore.Add_Click({
+        if ($script:UnlockRestoreList.Count -eq 0) { return }
+        $dlg.DialogResult = 'OK'
+    })
+
+    if ($dlg.ShowDialog($script:Gui.Form) -eq 'OK' -and $script:UnlockRestoreList.Count -gt 0) {
+        $pkgsR = @($script:UnlockRestoreList)
+        Gui-Run 'Восстановление служб разблокировки' {
+            [void](Invoke-PackageToggleBatch -Packages $pkgsR -Action 'Restore' -Reason 'unlock-prep' -Note 'подготовка к разблокировке')
+            Gui-FillRestore
+            Gui-UpdateJournal
+        }
+    }
+    $dlg.Dispose()
+}
+
+function Gui-DisplayTweaksDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'Твики экрана, анимаций и сети (без root)' -Width 560 -Height 370 -MinW 480 -MinH 320
+    $flow = New-Object System.Windows.Forms.FlowLayoutPanel
+    $flow.Dock = 'Fill'; $flow.Padding = New-Object Windows.Forms.Padding((S 14))
+    $dlg.Controls.Add($flow)
+
+    foreach ($btnDef in @(
+        @{ Text = 'Ускорить анимации (0.5x)'; Act = 'anim05'; Acc = $true },
+        @{ Text = 'Вернуть анимации (1.0x)'; Act = 'anim10'; Acc = $false },
+        @{ Text = 'Принудительно 120 Гц'; Act = 'maxhz'; Acc = $true },
+        @{ Text = 'Вернуть Авто-герцовку'; Act = 'autohz'; Acc = $false },
+        @{ Text = 'Убрать китайский Breeno Feed / Minus Screen'; Act = 'feed_off'; Acc = $true },
+        @{ Text = 'Включить Wi-Fi ADB в 1 клик (TCP 5555)'; Act = 'wifi_adb_on'; Acc = $true },
+        @{ Text = 'Открыть Параметры разработчика на телефоне'; Act = 'dev_menu'; Acc = $false },
+        @{ Text = 'Открыть скрытое меню сети (*#*#4636#*#*)'; Act = 'radio_menu'; Acc = $false }
+    )) {
+        $b = New-Object System.Windows.Forms.Button
+        Style-ModalButton $b $btnDef.Text -Width 510 -Height 30 -Accent:$btnDef.Acc
+        $b.Margin = New-Object Windows.Forms.Padding(0, 0, 0, (S 6))
+        $actCode = $btnDef.Act
+        $b.Add_Click({
+            try { Invoke-DisplayTweaks -Action $actCode } catch { $null = Show-Msg $_.Exception.Message, (T 'Твики экрана'), 'OK', 'Warning' }
+        }.GetNewClosure())
+        $flow.Controls.Add($b)
+    }
+    $null = $dlg.ShowDialog($script:Gui.Form)
+    $dlg.Dispose()
+}

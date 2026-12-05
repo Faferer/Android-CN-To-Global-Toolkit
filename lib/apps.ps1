@@ -70,8 +70,8 @@ function New-CatalogBadgeBitmap {
         'global_pack' = '#475569'
         'root'        = '#DC2626'
         'F-Droid'     = '#1976D2'
+        'IzzyOnDroid' = '#F59E0B'
         'GitHub'      = '#0F766E'
-        'RuStore'     = '#0077FF'
     }
     $hex = if ($palette.ContainsKey($Group)) { $palette[$Group] } else { '#10B981' }
     $c = [System.Drawing.ColorTranslator]::FromHtml($hex)
@@ -183,10 +183,80 @@ function Get-AppCatalog {
     return $list.ToArray()
 }
 
+function Update-IzzyIndex {
+    param([switch]$Force)
+    $cache = Join-Path $script:DataDir 'izzy-slim.json'
+    if (-not $Force -and (Test-Path -LiteralPath $cache)) {
+        $age = ((Get-Date) - (Get-Item -LiteralPath $cache).LastWriteTime).TotalHours
+        if ($age -lt 24) {
+            return (Get-Content -LiteralPath $cache -Raw -Encoding UTF8 | ConvertFrom-Json)
+        }
+    }
+    try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem, System.Web.Extensions -ErrorAction SilentlyContinue
+    $tmpJar = Join-Path ([IO.Path]::GetTempPath()) ('izzy-' + [Guid]::NewGuid().ToString('N').Substring(0, 6) + '.jar')
+    try {
+        Invoke-WebRequest -Uri 'https://apt.izzysoft.de/fdroid/repo/index-v1.jar' -OutFile $tmpJar -TimeoutSec 25 -UseBasicParsing -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit' }
+        $zip = [System.IO.Compression.ZipFile]::OpenRead($tmpJar)
+        try {
+            $ent = $zip.GetEntry('index-v1.json')
+            if (-not $ent) { throw 'index-v1.json not found in IzzyOnDroid jar' }
+            $sr = New-Object IO.StreamReader($ent.Open(), [Text.Encoding]::UTF8)
+            $raw = $sr.ReadToEnd()
+            $sr.Dispose()
+        } finally {
+            $zip.Dispose()
+        }
+        $ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+        $ser.MaxJsonLength = [int]::MaxValue
+        $doc = $ser.DeserializeObject($raw)
+        $pkgsMap = $doc['packages']
+        $slim = New-Object System.Collections.Generic.List[object]
+        foreach ($a in @($doc['apps'])) {
+            $pkg = [string]$a['packageName']
+            if (-not $pkg -or -not $pkgsMap.ContainsKey($pkg)) { continue }
+            $verList = @($pkgsMap[$pkg])
+            if ($verList.Count -eq 0) { continue }
+            $apkName = [string]$verList[0]['apkName']
+            if (-not $apkName) { continue }
+
+            $name = [string]$a['name']
+            $sum = [string]$a['summary']
+            $iconFile = [string]$a['icon']
+            if ($a.ContainsKey('localized') -and $a['localized'] -is [System.Collections.IDictionary]) {
+                $loc = if ($a['localized'].ContainsKey('en-US')) { $a['localized']['en-US'] } elseif ($a['localized'].ContainsKey('en')) { $a['localized']['en'] } else { $null }
+                if ($loc) {
+                    if (-not $name -and $loc['name']) { $name = [string]$loc['name'] }
+                    if (-not $sum -and $loc['summary']) { $sum = [string]$loc['summary'] }
+                    if (-not $iconFile -and $loc['icon']) { $iconFile = [string]$loc['icon'] }
+                }
+            }
+            if (-not $name) { $name = $pkg }
+            $iconUrl = if ($iconFile) {
+                if ($iconFile -match '^icon') { 'https://apt.izzysoft.de/fdroid/repo/' + $pkg + '/en-US/' + $iconFile }
+                else { 'https://apt.izzysoft.de/fdroid/repo/icons-320/' + $iconFile }
+            } else { '' }
+
+            $slim.Add([pscustomobject]@{
+                package  = $pkg
+                title    = $name
+                note     = $sum
+                apk      = $apkName
+                icon_url = $iconUrl
+            })
+        }
+        $arr = $slim.ToArray()
+        [IO.File]::WriteAllText($cache, ($arr | ConvertTo-Json -Depth 4 -Compress), [Text.UTF8Encoding]::new($false))
+        return $arr
+    } finally {
+        if (Test-Path -LiteralPath $tmpJar) { Remove-Item -LiteralPath $tmpJar -Force -ErrorAction SilentlyContinue }
+    }
+}
+
 function Search-OnlineAppStores {
     param(
         [Parameter(Mandatory = $true)][string]$Query,
-        [ValidateSet('all', 'fdroid', 'github', 'rustore', 'global_pack')][string]$Source = 'all'
+        [ValidateSet('all', 'fdroid', 'izzy', 'github', 'global_pack')][string]$Source = 'all'
     )
     $q = $Query.Trim()
     if (-not $q) { return @() }
@@ -203,7 +273,7 @@ function Search-OnlineAppStores {
     if ($Source -in @('all', 'fdroid')) {
         try {
             $fd = Invoke-RestMethod -Uri ('https://search.f-droid.org/api/search_apps?q=' + [uri]::EscapeDataString($q)) -TimeoutSec 10 -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit' }
-            foreach ($a in @($fd.apps | Select-Object -First 15)) {
+            foreach ($a in @($fd.apps | Select-Object -First 12)) {
                 $pkg = ''
                 if ([string]$a.url -match '/packages/([^/]+)$') { $pkg = $matches[1] }
                 if (-not $pkg) { continue }
@@ -223,6 +293,39 @@ function Search-OnlineAppStores {
                     note         = [string]$a.summary
                     note_en      = [string]$a.summary
                 })
+            }
+        } catch { }
+    }
+
+    if ($Source -in @('all', 'izzy')) {
+        try {
+            $izList = @(Update-IzzyIndex)
+            $ql = $q.ToLowerInvariant()
+            $hits = 0
+            foreach ($iz in $izList) {
+                $hay = ([string]$iz.title + ' ' + [string]$iz.package + ' ' + [string]$iz.note).ToLowerInvariant()
+                if ($hay -like ('*' + $ql + '*')) {
+                    $pkg = [string]$iz.package
+                    $results.Add([pscustomobject]@{
+                        id           = ('iz_' + ($pkg -replace '[^A-Za-z0-9_]', '_'))
+                        title        = [string]$iz.title
+                        title_en     = [string]$iz.title
+                        category     = 'foss'
+                        group        = 'IzzyOnDroid'
+                        tags         = @('izzyondroid', 'fdroid')
+                        package      = $pkg
+                        cn_pkg       = ''
+                        safe_keep_cn = $true
+                        source_type  = 'izzy_direct'
+                        url          = ('https://apt.izzysoft.de/fdroid/repo/' + [string]$iz.apk)
+                        file         = [string]$iz.apk
+                        icon_url     = [string]$iz.icon_url
+                        note         = [string]$iz.note
+                        note_en      = [string]$iz.note
+                    })
+                    $hits++
+                    if ($hits -ge 15) { break }
+                }
             }
         } catch { }
     }
@@ -251,35 +354,6 @@ function Search-OnlineAppStores {
                     icon_url     = ''
                     note         = $(if ($r.description) { [string]$r.description } else { 'GitHub open-source release' })
                     note_en      = $(if ($r.description) { [string]$r.description } else { 'GitHub open-source release' })
-                })
-            }
-        } catch { }
-    }
-
-    if ($Source -in @('all', 'rustore')) {
-        try {
-            $rsUrl = 'https://backapi.rustore.ru/applicationData/apps?query=' + [uri]::EscapeDataString($q) + '&pageNumber=0&pageSize=10'
-            $rs = Invoke-RestMethod -Uri $rsUrl -TimeoutSec 10 -Headers @{ 'User-Agent' = 'Mozilla/5.0' }
-            foreach ($r in @($rs.body.content)) {
-                $pkg = [string]$r.packageName
-                $dl = if ($r.roundedDownloadsText) { ' | ' + [string]$r.roundedDownloadsText } else { '' }
-                $desc = ([string]$r.shortDescription) + $dl
-                $results.Add([pscustomobject]@{
-                    id           = ('rs_' + ($pkg -replace '[^A-Za-z0-9_]', '_'))
-                    title        = [string]$r.appName
-                    title_en     = [string]$r.appName
-                    category     = 'rustore'
-                    group        = 'RuStore'
-                    tags         = @('rustore', 'web')
-                    package      = $pkg
-                    cn_pkg       = ''
-                    safe_keep_cn = $true
-                    source_type  = 'rustore_web'
-                    url          = ('https://www.rustore.ru/catalog/app/' + $pkg)
-                    file         = ($pkg + '.apk')
-                    icon_url     = [string]$r.iconUrl
-                    note         = $desc
-                    note_en      = $desc
                 })
             }
         } catch { }
@@ -320,6 +394,9 @@ function Resolve-CatalogDownloadUrl {
     $st = [string]$Item.source_type
     switch ($st) {
         'direct_url' {
+            return [string]$Item.url
+        }
+        'izzy_direct' {
             return [string]$Item.url
         }
         'globalizer_pack' {
@@ -530,6 +607,10 @@ function Invoke-AppsCli {
             continue
         }
         $itemTitle = Get-CatalogText -Item $item -Field 'title'
+        if ($item.source_type -eq 'web_guide') {
+            Ok ($itemTitle + ' -> ' + [string]$item.url)
+            continue
+        }
         if ($item.category -eq 'root_tool') {
             Warn ($itemTitle + ' — инструмент только для root-устройств.')
         }

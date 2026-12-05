@@ -283,7 +283,11 @@ if ($line -match '^pull\s+(\S+)\s+(.+)$') {
     $remote = $Matches[1]
     $local = $Matches[2].Trim('"')
     try {
-        if ($local -match '\.(apk|png|obb|tar\.gz|zip)$') {
+        if ($local -match '\.(jpg|jpeg)$') {
+            $parent = Split-Path $local -Parent
+            if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+            if (-not (Test-Path -LiteralPath $local)) { [IO.File]::WriteAllText($local, '0123456789', [Text.UTF8Encoding]::new($false)) }
+        } elseif ($local -match '\.(apk|png|obb|tar\.gz|zip)$') {
             $parent = Split-Path $local -Parent
             if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
             if (-not (Test-Path -LiteralPath $local)) { Set-Content -LiteralPath $local -Value 'fake-binary-data' -Encoding UTF8 }
@@ -297,6 +301,10 @@ if ($line -match '^pull\s+(\S+)\s+(.+)$') {
         }
         Write-Output ($remote + ': 1 file pulled.')
     } catch { }
+    return
+}
+if ($line -match '^tcpip\s+\d+') {
+    Write-Output ('restarting in TCP mode port: 5555')
     return
 }
 if ($line -match '^install-multiple') {
@@ -660,6 +668,17 @@ if ($cmd -match '^input tap (\d+) (\d+)') {
 }
 if ($cmd -match '^input ') { return }
 if ($cmd -match '^rm ') { return }
+if ($cmd -match '^find\s+/sdcard/([A-Za-z0-9_/-]+)') {
+    if ($Matches[1] -eq 'DCIM') {
+        Write-Output '10|/sdcard/DCIM/Camera/test1.jpg'
+        Write-Output '10|/sdcard/DCIM/Camera/test2.jpg'
+    }
+    return
+}
+if ($cmd -match '^ip route') {
+    Write-Output '192.168.1.50'
+    return
+}
 if ($cmd -match '^command -v su') { Write-Output 'none'; return }
 if ($cmd -match '^pm list packages moe.shizuku') { return }
 if ($cmd -match '^for p in') {

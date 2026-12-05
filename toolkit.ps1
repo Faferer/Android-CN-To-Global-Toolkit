@@ -2,7 +2,7 @@
 # Запуск: AndroidToolkit.exe / Start.cmd (GUI) или toolkit.cmd <команда> (CLI).
 
 $script:Root = $PSScriptRoot
-$script:Version = '1.9.0'
+$script:Version = '2.0.0'
 $verFile = Join-Path $script:Root 'VERSION'
 if (Test-Path -LiteralPath $verFile) {
     $verText = (Get-Content -LiteralPath $verFile -Raw -Encoding UTF8).Trim()
@@ -30,6 +30,7 @@ Initialize-Paths
 . (Join-Path $script:Root 'lib\support.ps1')
 . (Join-Path $script:Root 'lib\wizard.ps1')
 . (Join-Path $script:Root 'lib\transfer.ps1')
+. (Join-Path $script:Root 'lib\analyzer.ps1')
 . (Join-Path $script:Root 'lib\theme.ps1')
 . (Join-Path $script:Root 'lib\i18n.ps1')
 foreach ($dict in @('lib\i18n-dict.ps1', 'lib\i18n-extra.ps1')) {
@@ -47,7 +48,7 @@ function Split-List {
 
 function Show-Help {
     $lines = @(
-        'Android CN-to-Global Toolkit 1.9 — настройка ColorOS, OxygenOS, Realme UI, HyperOS, MIUI и Android без root.'
+        'Android CN-to-Global Toolkit 2.0 — настройка ColorOS, OxygenOS, Realme UI, HyperOS, MIUI и Android без root.'
         ''
         '  toolkit.cmd gui                         открыть окно (то же, что Start.cmd)'
         '  toolkit.cmd check                       сведения о телефоне и прошивке'
@@ -99,6 +100,10 @@ function Show-Help {
         '  toolkit.cmd type -Text "hello" [-Enter]             быстрый ввод текста на экран телефона с ПК'
         '  toolkit.cmd screenshot [-Out file.png]              скриншот экрана телефона на ПК'
         '  toolkit.cmd update [-Download]                      проверка обновлений тулкита (GitHub)'
+        '  toolkit.cmd analyze -Path app.apk                   анализатор APK перед установкой (права и подпись)'
+        '  toolkit.cmd mediabackup [-Out dir]                  инкрементальный бэкап DCIM/Pictures/Documents на ПК'
+        '  toolkit.cmd display [-Action anim05|maxhz|feed_off|wifi_adb_on]  твики экрана и анимаций'
+        '  toolkit.cmd unlockprep                              мультивендорная подготовка к разблокировке загрузчика'
         '  toolkit.cmd wear                        часы Huawei / Wear OS / OHealth'
         '  toolkit.cmd root                        совместимость с временным root'
         '  toolkit.cmd unlock                      условия разблокировки загрузчика'
@@ -117,7 +122,7 @@ if ($args.Count -gt 0) { $Command = ([string]$args[0]).ToLowerInvariant() }
 
 $Opt = @{}
 $Pos = @()
-$valueOptions = @('tier', 'package', 'serial', 'point', 'lang', 'dns', 'address', 'code', 'connect', 'install', 'id', 'apk', 'cnpkg', 'category', 'perm', 'path', 'import', 'mode', 'out', 'text')
+$valueOptions = @('tier', 'package', 'serial', 'point', 'lang', 'dns', 'address', 'code', 'connect', 'install', 'id', 'apk', 'cnpkg', 'category', 'perm', 'path', 'import', 'mode', 'out', 'text', 'action', 'hz')
 for ($i = 1; $i -lt $args.Count; $i++) {
     $a = [string]$args[$i]
     if ($a -match '^-([A-Za-z]+)(?::(.+))?$') {
@@ -317,6 +322,35 @@ try {
         }
         'update' {
             [void](Invoke-UpdateCheckCli -Download:(Has-Opt 'download'))
+        }
+        'analyze' {
+            $ap = [string]$Opt['path']
+            if (-not $ap -and $Pos.Count -gt 0) { $ap = [string]$Pos[0] }
+            $inf = Inspect-LocalApk -Path $ap
+            Head ('Анализ APK: ' + $inf.FileName)
+            Say ('  Пакет:     ' + $inf.PackageName + ' (v' + $inf.VersionName + ', code ' + $inf.VersionCode + ')')
+            Say ('  SDK/Split: min=' + $inf.MinSdk + ' target=' + $inf.TargetSdk + ' splits=' + $inf.SplitCount)
+            Say ('  Подпись:   ' + (T $inf.SignatureInfo))
+            Say ('  SHA-256:   ' + $inf.FileSha256)
+            Say ('  Статус:    ' + (T $inf.DeviceStatus))
+            if ($inf.DangerousPerms.Count -gt 0) { Warn ('  Опасные права: ' + ($inf.DangerousPerms -join ', ')) }
+            else { Ok '  Опасных разрешений не найдено.' }
+        }
+        'mediabackup' {
+            [void](Invoke-MediaBackup -OutputDir ([string]$Opt['out']))
+        }
+        'display' {
+            $act = if ($Opt['action']) { [string]$Opt['action'] } else { 'status' }
+            $hzV = if ($Opt['hz']) { [string]$Opt['hz'] } else { '120' }
+            Invoke-DisplayTweaks -Action $act -Hz $hzV
+        }
+        'unlockprep' {
+            $u = Get-MultiVendorUnlockStatus
+            Head ('Подготовка к разблокировке: ' + $u.Profile.Brand + ' ' + $u.Profile.Model)
+            Say ('  Загрузчик: ' + (T $u.BootState) + ' | OEM Unlock: ' + $u.OemAllowed)
+            Say ('  ' + (T $u.BrandRule))
+            foreach ($s in $u.Services) { Say ('  ' + $s.Package.PadRight(32) + (T $s.Status)) }
+            Say ('  Гайд: ' + $u.GuideUrl)
         }
         'wear' {
             Show-WearInfo
