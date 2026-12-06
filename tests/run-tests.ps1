@@ -1346,6 +1346,18 @@ Test-Case 'GUI WinForms, EN-локализация пресетов и UTF-8 BOM
             Gui-FillNotify
             if ($ng.Rows.Count -lt 1) { return $false }
 
+            # Проверка, что подсказки рекомендаций не затираются вызовом Apply-Language.
+            Apply-Language
+            for ($i = 0; $i -lt $np.Items.Count; $i++) { if ($np.Items[$i].Id -eq 'ru_banks') { $np.SelectedIndex = $i; break } }
+            Gui-FillNotify
+            if ($nh.Text -ne 'Рекомендация: включить уведомления') { return $false }
+
+            for ($i = 0; $i -lt $bp.Items.Count; $i++) { if ($bp.Items[$i].Id -eq 'ru_banks') { $bp.SelectedIndex = $i; break } }
+            $bf.SelectedIndex = 1
+            Gui-FillBattery
+            if ($bh.Text -ne 'Рекомендация: Без ограничений (критично для пушей/фона)') { return $false }
+            $bp.SelectedIndex = 0
+
             $bf.SelectedIndex = 2 # RAM/svc
             $bs.SelectedIndex = 0
             Gui-FillBattery
@@ -1362,6 +1374,9 @@ Test-Case 'GUI WinForms, EN-локализация пресетов и UTF-8 BOM
             Gui-FillBattery
             if ($bg.Rows.Count -ne 0) { return $false }
             if ($bc.Text -match '[\u0400-\u04FF]' -or $bp.GetItemText($bp.SelectedItem) -match '[\u0400-\u04FF]') { return $false }
+            if ($bh.Text -match '[\u0400-\u04FF]' -or $bh.Text -notlike 'Recommended:*') { return $false }
+            if ($nh.Text -match '[\u0400-\u04FF]' -or $nh.Text -notlike 'Recommended:*') { return $false }
+            if (-not (Test-IsBatteryProtectedPackage -Package 'com.android.systemui')) { return $false }
 
             $form.Dispose()
             return $true

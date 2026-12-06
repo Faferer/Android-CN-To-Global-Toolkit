@@ -243,6 +243,7 @@ function Test-IsBatteryProtectedPackage {
     )
     if (-not $Package) { return $false }
     if ($Row -and $Row.PSObject.Properties['HardBlock'] -and $Row.HardBlock) { return $true }
+    if ($script:StaticHardBlock -and $script:StaticHardBlock.ContainsKey($Package)) { return $true }
     $cfg = Get-AppPresetsConfig
     foreach ($prot in @($cfg.protected_from_restrict)) {
         if ([string]$prot -ieq $Package) { return $true }

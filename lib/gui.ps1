@@ -814,9 +814,9 @@ function Gui-UpdatePresetHints {
     if ($script:Gui.NotifyPreset -and $script:Gui.NotifyPresetHint) {
         $nid = Gui-GetSelectedPresetId -Combo $script:Gui.NotifyPreset
         if ($nid -ne 'all' -and $gMap.ContainsKey($nid)) {
-            $script:Gui.NotifyPresetHint.Text = (T (Format-PresetRecommendation -Group $gMap[$nid] -Scope 'notify'))
+            Set-GuiText -Control $script:Gui.NotifyPresetHint -RuText (Format-PresetRecommendation -Group $gMap[$nid] -Scope 'notify')
         } else {
-            $script:Gui.NotifyPresetHint.Text = (T 'Выберите группу приложений или статус')
+            Set-GuiText -Control $script:Gui.NotifyPresetHint -RuText 'Выберите группу приложений или статус'
         }
     }
 
@@ -826,13 +826,13 @@ function Gui-UpdatePresetHints {
         $profileMode = ''
         if ($bid -ne 'all' -and $gMap.ContainsKey($bid)) {
             $grp = $gMap[$bid]
-            $script:Gui.BatteryPresetHint.Text = (T (Format-PresetRecommendation -Group $grp -Scope 'battery'))
+            Set-GuiText -Control $script:Gui.BatteryPresetHint -RuText (Format-PresetRecommendation -Group $grp -Scope 'battery')
             if ($grp.BatteryRecommended -in @('unrestricted', 'restricted')) {
                 $canProfile = ($script:Gui.BatteryGrid -and $script:Gui.BatteryGrid.Rows.Count -gt 0)
                 $profileMode = $grp.BatteryRecommended
             }
         } else {
-            $script:Gui.BatteryPresetHint.Text = (T 'Выберите группу или статус фона')
+            Set-GuiText -Control $script:Gui.BatteryPresetHint -RuText 'Выберите группу или статус фона'
         }
         if ($script:Gui.BtnBatteryGroupProfile) {
             $script:Gui.BtnBatteryGroupProfile.Enabled = $canProfile
@@ -955,6 +955,7 @@ function Gui-FillNotify {
     } finally {
         $grid.ResumeLayout()
     }
+    Gui-UpdatePresetHints
     Apply-Language
 }
 
@@ -2206,6 +2207,14 @@ public class Op16Dpi {
     })
     $layNotify.Controls.Add((New-BorderWrap -Control $notifyGrid), 0, 1)
     $script:Gui.NotifyGrid = $notifyGrid
+    if (Get-Command -Name 'Set-UiTooltip' -ErrorAction SilentlyContinue) {
+        Set-UiTooltip -Control $notifyPreset -Text '[Безопасно · фильтр] Тематический шаблон приложений (РФ и популярные сервисы) со счётчиком установленных программ.'
+        Set-UiTooltip -Control $notifyStatusFilter -Text '[Безопасно · фильтр] Отбирает приложения по текущему статусу уведомлений: Все, Разрешено или Запрещено.'
+        Set-UiTooltip -Control $notifySort -Text '[Безопасно] Сортировка списка: важные первыми, по количеству каналов уведомлений или по алфавиту.'
+        Set-UiTooltip -Control $notifySearch -Text '[Безопасно · фильтр] Быстрый поиск по названию приложения или имени пакета.'
+        Set-UiTooltip -Control $btnNotifyAll -Text '[Безопасно] Отмечает все строки, видимые с учётом текущих фильтров.'
+        Set-UiTooltip -Control $btnNotifyNone -Text '[Безопасно] Снимает отметку со всех строк в таблице уведомлений.'
+    }
 
     # --- Батарея ---
     $pageBattery = Add-GuiTab -Title 'Батарея'
@@ -2434,6 +2443,14 @@ public class Op16Dpi {
     })
     $layBattery.Controls.Add((New-BorderWrap -Control $batteryGrid), 0, 1)
     $script:Gui.BatteryGrid = $batteryGrid
+    if (Get-Command -Name 'Set-UiTooltip' -ErrorAction SilentlyContinue) {
+        Set-UiTooltip -Control $batteryPreset -Text '[Безопасно · фильтр] Тематический шаблон приложений (РФ и популярные сервисы) со счётчиком установленных программ.'
+        Set-UiTooltip -Control $batteryStatusFilter -Text '[Безопасно · фильтр] Фильтр по реальному состоянию фона: Разрешено (Doze whitelist), Запрещено (appops ignore / restricted bucket) или Оптимизировано.'
+        Set-UiTooltip -Control $batterySearch -Text '[Безопасно · фильтр] Быстрый поиск по названию приложения или имени пакета.'
+        Set-UiTooltip -Control $btnBatAll -Text '[Безопасно] Отмечает все строки, видимые с учётом текущих фильтров.'
+        Set-UiTooltip -Control $btnBatNone -Text '[Безопасно] Снимает отметку со всех строк в таблице батареи.'
+        Set-UiTooltip -Control $btnBatProfile -Text '[Без root · с откатом] Отмечает видимые приложения группы и применяет рекомендуемый профиль («Без ограничений» для критичных, «Ограничить фон» для второстепенных, пропуская защищённые пакеты).'
+    }
 
     # --- Откат ---
     $pageRestore = Add-GuiTab -Title 'Откат'
