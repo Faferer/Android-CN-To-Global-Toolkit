@@ -850,6 +850,68 @@ Test-Case 'v2.5.1: un-hardcoded Show-RootInfo/romwatch, EN/RU AI Prompt с Custo
     return ($noPybLeak -and $romSectionOk -and $noDefaultPyb -and $candOk)
 }
 
+Test-Case 'v2.5.2: конструктор Root-патча (8-путевой GMS, анти-HANS battery XML, ExpFeatures и без мусора)' {
+    Reset-Fake
+    $out = Run @('rootpatch', '-ExpFeatures', '-Carrier')
+    $zipPath = Join-Path $Tmp 'data\modules\op16-global-patch.zip'
+    if (-not (Test-Path -LiteralPath $zipPath)) { return $false }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $arc = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+    try {
+        $entryNames = @($arc.Entries | ForEach-Object { $_.FullName })
+        $readEntry = {
+            param([string]$Name)
+            $e = $arc.Entries | Where-Object { $_.FullName -eq $Name } | Select-Object -First 1
+            if (-not $e) { return '' }
+            $sr = New-Object IO.StreamReader($e.Open(), [Text.Encoding]::UTF8)
+            try { return $sr.ReadToEnd() } finally { $sr.Dispose() }
+        }
+        $applyTxt = & $readEntry 'apply.sh'
+        $sysProp = & $readEntry 'system.prop'
+        $hasPaths = ($applyTxt -match '/my_bigball/etc/permissions/oplus_google_cn_gms_features\.xml') -and ($applyTxt -match '/my_heytap/etc/permissions/my_heytap_cn_gms_features\.xml')
+        $hasHans = ($applyTxt -match 'oplusfeature\.region_cn\.com\.oplus\.battery\.xml') -and ($applyTxt -match 'hans_restriction')
+        $hasExp = ($applyTxt -match 'com\.oppo\.features_allnet_android\.xml') -and ($applyTxt -match 'oppo\.version\.exp') -and ('files/oplus_google_lens_config.xml' -in $entryNames)
+        $hasProps = ($sysProp -match 'persist\.dbg\.allow_ims_off=1') -and ($sysProp -match 'ro\.opa\.eligible_device=true') -and ($sysProp -match 'ro\.oplus\.wifi\.11be_disabled=0')
+        $safeClean = ($sysProp -notmatch 'OnePlus 15T') -and ($applyTxt -notmatch 'pm uninstall')
+        $ok = ($out -match 'ZIP-модуль собран') -and $hasPaths -and $hasHans -and $hasExp -and $hasProps -and $safeClean
+        if (-not $ok) {
+            Write-Host ("DBG252 paths=$hasPaths hans=$hasHans exp=$hasExp props=$hasProps safe=$safeClean`nENTRIES=$($entryNames -join ',')`nSYS=$sysProp")
+        }
+        return $ok
+    } finally {
+        $arc.Dispose()
+    }
+}
+
+Test-Case 'v2.5.3: диагностика ADB-таймаута/unauthorized/offline и кеш пакетов в точке восстановления' {
+    Reset-Fake
+    $res = & {
+        $script:Root = $Root
+        . (Join-Path $Root 'lib\i18n.ps1'); . (Join-Path $Root 'lib\i18n-dict.ps1'); . (Join-Path $Root 'lib\i18n-extra.ps1')
+        . (Join-Path $Root 'lib\core.ps1'); Initialize-Paths
+        . (Join-Path $Root 'lib\journal.ps1')
+        $script:Lang = 'ru'; $script:MsgCache = @{}
+        $ruTo  = Format-AdbError 'adb не ответил за 65 с: -s 3B169 shell pm list packages --user 0'
+        $ruUna = Format-AdbError 'adb: device unauthorized.'
+        $ruOff = Format-AdbError 'adb: device offline'
+        $ruSec = Format-AdbError 'java.lang.SecurityException: Permission denial: WRITE_SECURE_SETTINGS'
+        $script:Lang = 'en'; $script:MsgCache = @{}
+        $enTo  = Format-AdbError 'adb did not respond within 65 s: shell pm list packages'
+        $enUna = Format-AdbError 'adb: device unauthorized.'
+        $enOff = Format-AdbError 'adb: device offline'
+        $script:Lang = 'ru'; $script:MsgCache = @{}
+        $snap = New-RestorePoint -Reason 'test253' -Packages @('com.heytap.browser')
+        $ruOk = ($ruTo -match 'мониторинг разрешений') -and ($ruUna -match 'Разрешить отладку') -and ($ruOff -match 'Передача файлов') -and ($ruSec -match 'Настройки безопасности')
+        $enOk = ($enTo -match 'Disable permission monitoring') -and ($enUna -match 'Allow USB Debugging') -and ($enOff -match 'File Transfer') -and (($enTo + $enUna + $enOff) -notmatch '\p{IsCyrillic}')
+        $snapOk = ($null -ne $snap.Installed) -and ($snap.Installed.Count -gt 10) -and ($null -ne $snap.Disabled)
+        if (-not ($ruOk -and $enOk -and $snapOk)) {
+            Write-Host ("DBG253 ruOk=$ruOk enOk=$enOk snapOk=$snapOk`nRUTO=$ruTo`nENTO=$enTo")
+        }
+        return ($ruOk -and $enOk -and $snapOk)
+    }
+    return [bool]$res
+}
+
 Write-Host ''
 Write-Host ('Пройдено: ' + $script:Pass + ', провалено: ' + $script:Fail)
 if ($script:Fail -gt 0) { exit 1 }

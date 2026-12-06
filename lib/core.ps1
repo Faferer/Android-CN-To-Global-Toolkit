@@ -178,6 +178,11 @@ function Invoke-Adb {
             try { $p.Dispose() } catch { }
             $sw.Stop()
             Write-AdbTrace -Args $Arguments -Code -1 -Ms $sw.ElapsedMilliseconds -ErrorText 'timeout'
+            try {
+                if ($script:AdbPath -notmatch '\.(cmd|bat)$') {
+                    Start-Process -FilePath $script:AdbPath -ArgumentList 'reconnect' -NoNewWindow -ErrorAction SilentlyContinue | Out-Null
+                }
+            } catch { }
             throw ("adb не ответил за $Timeout с: " + ($Arguments -join ' '))
         }
         $out = $outTask.Result
@@ -247,11 +252,24 @@ function Get-Devices {
     return $list.ToArray()
 }
 
+function Get-AdbDeviceDiagnostics {
+    try {
+        $raw = Invoke-Adb -Arguments @('devices') -Timeout 8 -AllowFail -Retries 0
+        if ($raw -match '(?m)^\S+\s+unauthorized\b') {
+            return 'Телефон подключён, но ждёт подтверждения на экране (unauthorized): разблокируйте телефон и нажмите «Разрешить отладку по USB».'
+        }
+        if ($raw -match '(?m)^\S+\s+offline\b') {
+            return 'Телефон в состоянии offline: разблокируйте экран, переключите USB в «Передача файлов» и переподключите кабель.'
+        }
+    } catch { }
+    return 'Телефон не найден. Включите отладку по USB, выберите режим «Передача файлов» и подтвердите запрос на экране.'
+}
+
 function Select-Device {
     param([string]$Serial)
     $devices = @(Get-Devices)
     if (-not $devices -or $devices.Count -eq 0) {
-        throw 'Телефон не найден. Включите отладку по USB и подтвердите запрос на экране.'
+        throw (Get-AdbDeviceDiagnostics)
     }
     $device = $null
     if ($Serial) {
@@ -568,8 +586,27 @@ function Format-AdbError {
     if ($t -match 'INSTALL_FAILED_DEPRECATED_SDK_VERSION') {
         return 'Старый targetSdk: требуется флаг --bypass-low-target-sdk-block (Android 14+).'
     }
+    $isEn = (Get-Command -Name 'Get-Lang' -ErrorAction SilentlyContinue) -and ((Get-Lang) -eq 'en')
     if ($t -match '^Performing Streamed Install\s*$') {
         return 'Потоковая установка ADB прервана телефоном (включите «Установка через USB» / «Отключение мониторинга прав» на ColorOS или проверьте кабель).'
+    }
+    if ($t -match 'adb не ответил|did not respond within') {
+        if ($isEn) {
+            return ($t + "`r`nWhat to do: 1) Unlock phone screen; 2) Switch USB mode to File Transfer; 3) In Developer Options enable 'Disable permission monitoring' and 'Disable ADB authorization timeout'; 4) Plug cable directly into a PC port and click Find.")
+        }
+        return ($t + "`r`nЧто сделать: 1) Разблокируйте экран телефона; 2) Переключите USB на «Передача файлов»; 3) В «Для разработчиков» включите «Отключить мониторинг разрешений» и «Отключить тайм-аут авторизации ADB»; 4) Воткните кабель в прямой порт ПК и нажмите «Найти».")
+    }
+    if ($t -match '\bunauthorized\b') {
+        if ($isEn) { return 'USB debugging authorization pending (unauthorized): unlock the phone screen and tap Allow USB Debugging (check Always allow).' }
+        return 'Телефон ждёт подтверждения отладки по USB (unauthorized): разблокируйте экран телефона и нажмите «Разрешить отладку по USB» (поставьте «Всегда разрешать»).'
+    }
+    if ($t -match 'device offline|protocol fault') {
+        if ($isEn) { return 'USB connection dropped (offline): unlock screen, switch USB to File Transfer, replug the cable, and click Find.' }
+        return 'Телефон временно отвалился по USB (offline): разблокируйте экран, переключите USB на «Передача файлов», переподключите кабель и нажмите «Найти».'
+    }
+    if ($t -match 'WRITE_SECURE_SETTINGS|SecurityException') {
+        if ($isEn) { return 'Firmware blocked system setting: in Developer Options enable Disable permission monitoring (ColorOS/OPPO/OnePlus) or USB debugging Security settings (Xiaomi/HyperOS).' }
+        return 'Прошивка заблокировала системную настройку: в «Для разработчиков» включите «Отключить мониторинг разрешений» (ColorOS/OPPO/OnePlus) или «Отладка по USB (Настройки безопасности)» (Xiaomi/HyperOS).'
     }
     return $t
 }

@@ -1,5 +1,28 @@
 ﻿# История версий
 
+## 2.5.3 — 06.12.2026
+
+**Апгрейд Root-патча (анти-HANS / 8-путевой GMS) и защита новичков от двойного таймаута ADB (`65 с`)**
+
+* **Анти-двойное зависание и переиспользование снимка пакетов (`New-RestorePoint`, `Invoke-DebloatPlan`, `Invoke-Adb`):**
+  * Точка восстановления теперь возвращает уже прочитанные списки `Installed` / `Disabled` прямо в `Invoke-DebloatPlan`, убирая 2 лишних прохода `pm list packages --user 0` при каждом применении.
+  * При таймауте / обрыве USB внутри `New-RestorePoint` операция не зависает повторно ещё на 65 секунд на втором `Get-PackageSet`, а автоматически пробует `adb reconnect` и сразу показывает понятный чеклист (`Разблокировать экран` -> `USB: Передача файлов` -> `Отключить мониторинг разрешений` -> `Отключить тайм-аут авторизации ADB`).
+* **Точная диагностика `unauthorized` и `offline` при нажатии «Найти» (`Get-AdbDeviceDiagnostics`, `Format-AdbError`):**
+  * Вместо сухого «Телефон не найден» и непонятных системных ошибок (`SecurityException`, `WRITE_SECURE_SETTINGS`, `adb не ответил за 65 с`) тулкит на русском и английском объясняет, висит ли на экране запрос «Разрешить отладку по USB» или кабель отвалился в `offline`.
+* **Улучшения Root-патча (включены из `2.5.2`):**
+  * 8-путевой `sed`-патч `unlock-cn-gms` (`/my_bigball`, `/my_heytap`, `/my_product`, `/product`, `/vendor`, `/system`), патч `oplusfeature.region_cn.com.oplus.battery.xml` (анти-HANS + Doze-сеть) и опциональная галочка Global-фич (`com.oppo.features_allnet_android.xml` -> `oppo.version.exp`, `Autofill`, `Lens`, `Assistant`, `Wi-Fi 7`) без тяжёлых чужих APK, сноса программ и подмены модели.
+
+## 2.5.2 — 06.12.2026
+
+**Апгрейд конструктора Root-патча (`lib\rootmod.ps1`): анти-HANS пуш-фикс, 8-путевой `unlock-cn-gms` и Global-фичи ColorOS**
+
+* **8-путевой точечный `unlock-cn-gms` вместо перезаписи одного файла:**
+  * Скрипт `apply.sh` теперь ищет оригинальные XML на всех возможных разделах (`/my_bigball`, `/my_heytap`, `/my_product`, `/product`, `/vendor`, `/system`), копирует оригинал и вырезает `cn.google.services` / `services_updater` через `sed` — без затирания заводских фич конкретной модели.
+* **Анти-HANS и Doze-сеть (`oplusfeature.region_cn.com.oplus.battery.xml`):**
+  * По умолчанию в собираемый Root-модуль добавлен точечный `bind-mount` патч, отключающий `oplus.software.hans_restriction` (агрессивный freezer уведомлений ColorOS) и `oplus.software.deviceidle_network_optimization`.
+* **Новая опция «Global-фичи: Google Lens, Автозаполнение, Assistant, Wi-Fi 7» (`-ExpFeatures`):**
+  * Корректно вставляет `oppo.version.exp`, `android.software.autofill`, `oppo.exp.default.browser`, `com.oplus.assistantscreen.google_play_exp` внутрь `<permissions>` файла `com.oppo.features_allnet_android.xml`, добавляет `oplus_google_lens_config.xml`, `ro.opa.eligible_device=true`, `ro.oplus.wifi.11be_disabled=0` и `persist.dbg.allow_ims_off=1` — без 1.3 ГБ чужих APK, без подмены названия устройства (`OnePlus 15T`) и без сноса пользовательских приложений.
+
 ## 2.5.1 — 06.12.2026
 
 **Блок «Прошивки, разблокировка и Root» в Сервисе, список кастомных ROM, чистый EN/RU ИИ-промпт с мгновенным копированием и отказ от жёсткой привязки к PYB110**

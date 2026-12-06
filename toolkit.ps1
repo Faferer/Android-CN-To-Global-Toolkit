@@ -256,10 +256,11 @@ try {
         'rootpatch' {
             $noGms = Has-Opt 'nogms'
             $noWear = Has-Opt 'nowearos'
+            $noHans = Has-Opt 'noantihans'
             $noDisc = Has-Opt 'nodiscover'
             $noDoze = Has-Opt 'nodoze'
-            Invoke-RootPatchCli -Gms:(-not $noGms) -WearOS:(-not $noWear) -Discover:(-not $noDisc) -GlobalDoze:(-not $noDoze) `
-                -Desktop:(Has-Opt 'desktop') -Carrier:(Has-Opt 'carrier') `
+            Invoke-RootPatchCli -Gms:(-not $noGms) -WearOS:(-not $noWear) -AntiHans:(-not $noHans) -Discover:(-not $noDisc) -GlobalDoze:(-not $noDoze) `
+                -ExpFeatures:(Has-Opt 'expfeatures') -Desktop:(Has-Opt 'desktop') -Carrier:(Has-Opt 'carrier') `
                 -Apply:(Has-Opt 'apply') -Remove:(Has-Opt 'remove') -Status:(Has-Opt 'status')
         }
         'reboot' {

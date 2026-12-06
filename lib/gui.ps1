@@ -3276,26 +3276,28 @@ function Gui-RootPatchDialog {
     $dlg.StartPosition = 'CenterParent'
     $dlg.FormBorderStyle = 'FixedDialog'
     $dlg.MaximizeBox = $false; $dlg.MinimizeBox = $false
-    $dlg.ClientSize = New-Object Drawing.Size((S 520), (S 350))
+    $dlg.ClientSize = New-Object Drawing.Size((S 560), (S 416))
     $dlg.BackColor = $th.Back; $dlg.ForeColor = $th.Text
     $dlg.Font = (New-UiFont -Size 9)
     try { Set-DarkTitleBar -Form $dlg -Dark ($th.Name -eq 'dark') } catch { }
     try { if ($script:Gui.Form.Icon) { $dlg.Icon = $script:Gui.Form.Icon } } catch { }
 
     $warn = New-Object System.Windows.Forms.Label
-    $warn.Text = (T 'Требуется root (su). Может нарушить Play Integrity и работу банков. Метод bind-mount адаптирован из ColorOS-Globalizer.')
+    $warn.Text = (T 'Требуется root (su). Лёгкий bind-mount патч без тяжёлых APK и сноса ваших программ: может нарушить Play Integrity.')
     $warn.Location = New-Object Drawing.Point((S 14), (S 12))
-    $warn.Size = New-Object Drawing.Size((S 440), (S 36))
+    $warn.Size = New-Object Drawing.Size((S 528), (S 36))
     $warn.ForeColor = $th.Warn
     $dlg.Controls.Add($warn)
 
     $opts = @(
-        @{ Key = 'Gms'; Text = 'Global GMS Unlock (Assistant / Android Auto / Quick Share)'; Def = $true },
+        @{ Key = 'Gms'; Text = 'Global GMS Unlock (8 путей /my_bigball, /my_heytap, /my_product)'; Def = $true },
         @{ Key = 'WearOS'; Text = 'Фикс Global-часов (Wear OS / OnePlus Watch / Galaxy Watch)'; Def = $true },
+        @{ Key = 'AntiHans'; Text = 'Анти-HANS и Doze-сеть ColorOS (уведомления и пуши)'; Def = $true },
         @{ Key = 'Discover'; Text = 'Google Discover слева (REGION_NAME=IN)'; Def = $true },
         @{ Key = 'GlobalDoze'; Text = 'Doze Whitelist для мессенджеров и часов'; Def = $true },
+        @{ Key = 'ExpFeatures'; Text = 'Global-фичи: Google Lens, Автозаполнение, Assistant, Wi-Fi 7'; Def = $false },
         @{ Key = 'Desktop'; Text = 'Extended Desktop Mode (принудительный режим рабочего стола)'; Def = $false },
-        @{ Key = 'Carrier'; Text = 'VoLTE / VoWiFi props'; Def = $false }
+        @{ Key = 'Carrier'; Text = 'VoLTE / VoWiFi / IMS props'; Def = $false }
     )
     $checks = @{}
     $y = 56
@@ -3312,37 +3314,37 @@ function Gui-RootPatchDialog {
 
     $btnBuild = New-Object System.Windows.Forms.Button
     $btnBuild.Text = (T 'Собрать ZIP'); $btnBuild.Width = (S 110); $btnBuild.Height = (S 28)
-    $btnBuild.Location = New-Object Drawing.Point((S 16), (S 256))
+    $btnBuild.Location = New-Object Drawing.Point((S 16), (S 316))
     $btnBuild.FlatStyle = 'Flat'; $btnBuild.BackColor = $th.Panel; $btnBuild.ForeColor = $th.Text; $btnBuild.FlatAppearance.BorderColor = $th.Border
     $dlg.Controls.Add($btnBuild)
 
     $btnFlash = New-Object System.Windows.Forms.Button
     $btnFlash.Text = (T 'Прошить (su)'); $btnFlash.Width = (S 120); $btnFlash.Height = (S 28)
-    $btnFlash.Location = New-Object Drawing.Point((S 136), (S 256))
+    $btnFlash.Location = New-Object Drawing.Point((S 136), (S 316))
     $btnFlash.FlatStyle = 'Flat'; $btnFlash.BackColor = $th.Accent; $btnFlash.ForeColor = [Drawing.Color]::White; $btnFlash.FlatAppearance.BorderColor = $th.Accent
     $dlg.Controls.Add($btnFlash)
 
     $btnRem = New-Object System.Windows.Forms.Button
     $btnRem.Text = (T 'Удалить патч'); $btnRem.Width = (S 110); $btnRem.Height = (S 28)
-    $btnRem.Location = New-Object Drawing.Point((S 266), (S 256))
+    $btnRem.Location = New-Object Drawing.Point((S 266), (S 316))
     $btnRem.FlatStyle = 'Flat'; $btnRem.BackColor = $th.Panel; $btnRem.ForeColor = $th.Text; $btnRem.FlatAppearance.BorderColor = $th.Border
     $dlg.Controls.Add($btnRem)
 
     $btnOv = New-Object System.Windows.Forms.Button
     $btnOv.Text = (T 'Удалить Overlay'); $btnOv.Width = (S 140); $btnOv.Height = (S 28)
-    $btnOv.Location = New-Object Drawing.Point((S 16), (S 296))
+    $btnOv.Location = New-Object Drawing.Point((S 16), (S 356))
     $btnOv.FlatStyle = 'Flat'; $btnOv.BackColor = $th.Panel; $btnOv.ForeColor = $th.Text; $btnOv.FlatAppearance.BorderColor = $th.Border
     $dlg.Controls.Add($btnOv)
 
     $btnEfs = New-Object System.Windows.Forms.Button
     $btnEfs.Text = (T 'Qualcomm EFS (бэкап LTE/5G)'); $btnEfs.Width = (S 220); $btnEfs.Height = (S 28)
-    $btnEfs.Location = New-Object Drawing.Point((S 166), (S 296))
+    $btnEfs.Location = New-Object Drawing.Point((S 166), (S 356))
     $btnEfs.FlatStyle = 'Flat'; $btnEfs.BackColor = $th.Panel; $btnEfs.ForeColor = $th.Text; $btnEfs.FlatAppearance.BorderColor = $th.Border
     $dlg.Controls.Add($btnEfs)
 
     $btnCancel = New-Object System.Windows.Forms.Button
     $btnCancel.Text = (T 'Закрыть'); $btnCancel.Width = (S 100); $btnCancel.Height = (S 28)
-    $btnCancel.Location = New-Object Drawing.Point((S 398), (S 296))
+    $btnCancel.Location = New-Object Drawing.Point((S 398), (S 356))
     $btnCancel.FlatStyle = 'Flat'; $btnCancel.BackColor = $th.Panel; $btnCancel.ForeColor = $th.Text; $btnCancel.FlatAppearance.BorderColor = $th.Border
     $btnCancel.DialogResult = 'Cancel'
     $dlg.Controls.Add($btnCancel)
@@ -3357,14 +3359,15 @@ function Gui-RootPatchDialog {
     if ($dlg.ShowDialog($script:Gui.Form) -eq 'OK') {
         $act = $script:RootDlgAction
         $pGms = $checks['Gms'].Checked; $pWear = $checks['WearOS'].Checked
-        $pDisc = $checks['Discover'].Checked; $pDoze = $checks['GlobalDoze'].Checked
+        $pHans = $checks['AntiHans'].Checked; $pDisc = $checks['Discover'].Checked
+        $pDoze = $checks['GlobalDoze'].Checked; $pExp = $checks['ExpFeatures'].Checked
         $pDesk = $checks['Desktop'].Checked; $pCar = $checks['Carrier'].Checked
         Gui-Run 'Root-патч' {
             if ($act -eq 'remove') { Remove-RootPatch }
             elseif ($act -eq 'overlay') { Invoke-RootOverlayRemove }
             elseif ($act -eq 'efs') { [void](Invoke-QualcommEfsBandsCheck -BackupOnly) }
-            elseif ($act -eq 'flash') { Invoke-RootPatchCli -Gms:$pGms -WearOS:$pWear -Discover:$pDisc -GlobalDoze:$pDoze -Desktop:$pDesk -Carrier:$pCar -Apply }
-            else { Invoke-RootPatchCli -Gms:$pGms -WearOS:$pWear -Discover:$pDisc -GlobalDoze:$pDoze -Desktop:$pDesk -Carrier:$pCar }
+            elseif ($act -eq 'flash') { Invoke-RootPatchCli -Gms:$pGms -WearOS:$pWear -AntiHans:$pHans -Discover:$pDisc -GlobalDoze:$pDoze -ExpFeatures:$pExp -Desktop:$pDesk -Carrier:$pCar -Apply }
+            else { Invoke-RootPatchCli -Gms:$pGms -WearOS:$pWear -AntiHans:$pHans -Discover:$pDisc -GlobalDoze:$pDoze -ExpFeatures:$pExp -Desktop:$pDesk -Carrier:$pCar }
         }
     }
     $dlg.Dispose()
@@ -3498,8 +3501,9 @@ function Gui-Find {
             }
             Write-Ui ('Найдено: ' + (($devices | ForEach-Object { $_.Label }) -join '; ')) 'ok'
         } else {
-            if ($script:Gui.DeviceInfo) { Set-GuiText -Control $script:Gui.DeviceInfo -RuText 'Телефон не найден. Включите отладку по USB.' }
-            Write-Ui 'Телефон не найден. Включите отладку по USB и подтвердите запрос.' 'warn'
+            $diag = Get-AdbDeviceDiagnostics
+            if ($script:Gui.DeviceInfo) { Set-GuiText -Control $script:Gui.DeviceInfo -RuText $diag }
+            Write-Ui $diag 'warn'
         }
         Gui-FillOverview
         Gui-RefreshCapabilityStates

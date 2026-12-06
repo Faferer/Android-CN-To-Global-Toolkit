@@ -37,6 +37,8 @@ function Build-GlobalRootPatchZip {
         [bool]$WearOS = $true,
         [bool]$Discover = $true,
         [bool]$GlobalDoze = $true,
+        [bool]$AntiHans = $true,
+        [bool]$ExpFeatures = $false,
         [bool]$Desktop = $false,
         [bool]$Carrier = $false
     )
@@ -48,19 +50,21 @@ function Build-GlobalRootPatchZip {
     if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 
     $parts = New-Object System.Collections.Generic.List[string]
-    if ($Gms) { $parts.Add('Global GMS') }
-    if ($WearOS) { $parts.Add('Wear OS / OHealth Global Fix') }
+    if ($Gms) { $parts.Add('Global GMS (8 paths)') }
+    if ($WearOS) { $parts.Add('Wear OS / Watch Fix') }
+    if ($AntiHans) { $parts.Add('Anti-HANS / Doze Net Fix') }
     if ($Discover) { $parts.Add('Google Discover (REGION_NAME=IN)') }
     if ($GlobalDoze) { $parts.Add('Doze Whitelist') }
+    if ($ExpFeatures) { $parts.Add('Exp Features / Autofill / Lens / Wi-Fi 7') }
     if ($Desktop) { $parts.Add('Extended Desktop') }
     if ($Carrier) { $parts.Add('VoLTE/VoWiFi props') }
 
     $moduleProp = @(
         'id=android_cn_global_patch'
         'name=Android CN-to-Global Toolkit Patch'
-        'version=v1.0'
-        'versionCode=100'
-        'author=Android-CN-To-Global-Toolkit (bind-mount method adapted from ColorOS-Globalizer)'
+        'version=v1.2'
+        'versionCode=120'
+        'author=Android-CN-To-Global-Toolkit'
         ('description=' + $(if ($parts.Count -gt 0) { $parts -join ', ' } else { 'ColorOS Global Patch' }))
     ) -join "`n"
 
@@ -89,6 +93,14 @@ function Build-GlobalRootPatchZip {
 </oplus-config>
 '@
 
+    $xmlLensConfig = @'
+<?xml version="1.0" encoding="utf-8"?>
+<config>
+  <feature name="com.google.lens.feature.CAMERA_INTEGRATION" />
+  <feature name="com.google.lens.feature.IMAGE_INTEGRATION" />
+</config>
+'@
+
     $xmlGmsWhitelist = @'
 <?xml version="1.0" encoding="utf-8"?>
 <config>
@@ -98,6 +110,19 @@ function Build-GlobalRootPatchZip {
     <switch value="enable" />
 </config>
 '@
+
+    $sysProps = New-Object System.Collections.Generic.List[string]
+    if ($Carrier) {
+        $sysProps.Add('persist.dbg.ims_volte_enable=1')
+        $sysProps.Add('persist.dbg.volte_avail_ovr=1')
+        $sysProps.Add('persist.dbg.vt_avail_ovr=1')
+        $sysProps.Add('persist.dbg.allow_ims_off=1')
+        $sysProps.Add('persist.dbg.wfc_avail_ovr=1')
+    }
+    if ($ExpFeatures) {
+        $sysProps.Add('ro.oplus.wifi.11be_disabled=0')
+        $sysProps.Add('ro.opa.eligible_device=true')
+    }
 
     $apply = New-Object System.Collections.Generic.List[string]
     $apply.Add('#!/system/bin/sh')
@@ -117,20 +142,57 @@ function Build-GlobalRootPatchZip {
     $apply.Add('')
 
     if ($Gms -or $WearOS) {
-        $apply.Add('bind_one "$MODDIR/files/oplus_google_cn_gms_features.xml" "/my_product/etc/permissions/oplus_google_cn_gms_features.xml"')
-        $apply.Add('bind_one "$MODDIR/files/oplus.feature.control_cn_gms.xml" "/my_product/etc/permissions/oplus.feature.control_cn_gms.xml"')
+        $apply.Add('# Patch control_cn_gms.xml cleanly without losing existing display features')
+        $apply.Add('CTRL_XML="/my_product/etc/permissions/oplus.feature.control_cn_gms.xml"')
+        $apply.Add('CTRL_TMP="$MODDIR/files/patched_control_cn_gms.xml"')
+        $apply.Add('umount -l "$CTRL_XML" 2>/dev/null || umount "$CTRL_XML" 2>/dev/null || true')
+        $apply.Add('if [ -f "$CTRL_XML" ]; then')
+        $apply.Add('  grep -v "oplus.software.disable_cn_gms" "$CTRL_XML" > "$CTRL_TMP"')
+        if ($Desktop) {
+            $apply.Add('  if ! grep -q "display_extended_mode" "$CTRL_TMP"; then')
+            $apply.Add('    grep -v "</oplus-config>" "$CTRL_TMP" > "$CTRL_TMP.1"')
+            $apply.Add('    printf "    <oplus-feature name=\"oplus.software.display_extended_mode\" />\n</oplus-config>\n" >> "$CTRL_TMP.1"')
+            $apply.Add('    mv "$CTRL_TMP.1" "$CTRL_TMP"')
+            $apply.Add('  fi')
+        }
+        $apply.Add('  bind_one "$CTRL_TMP" "$CTRL_XML"')
+        $apply.Add('fi')
         $apply.Add('bind_one "$MODDIR/files/sys_gms_download_app_whitelist.xml" "/my_product/etc/config/sys_gms_download_app_whitelist.xml"')
         $apply.Add('setprop persist.sys.oplus.gservicesRestricted 0 2>/dev/null || true')
         $apply.Add('command -v resetprop >/dev/null 2>&1 && resetprop persist.sys.oplus.gservicesRestricted 0 2>/dev/null || true')
+        $apply.Add('')
+        $apply.Add('# Multi-partition unlock-cn-gms (strips cn.google.services / services_updater cleanly via sed)')
+        $apply.Add('idx=0')
+        $apply.Add('for f in /my_bigball/etc/permissions/oplus_google_cn_gms_features.xml /my_product/etc/permissions/oplus_google_cn_gms_features.xml /my_heytap/etc/permissions/my_heytap_cn_gms_features.xml /my_heytap/etc/permissions/my_heytap_cn_features.xml /product/etc/permissions/cn.google.services.xml /product/etc/permissions/services.cn.google.xml /vendor/etc/permissions/services.cn.google.xml /system/etc/permissions/services.cn.google.xml /system/etc/permissions/com.oppo.features.cn_google.xml /system_ext/etc/permissions/cn.google.services.xml /my_product/etc/permissions/cn.google.services.xml; do')
+        $apply.Add('  idx=$((idx + 1))')
+        $apply.Add('  umount -l "$f" 2>/dev/null || umount "$f" 2>/dev/null || true')
+        $apply.Add('  [ -f "$f" ] || continue')
+        $apply.Add('  OUT_XML="$MODDIR/files/patched_cn_gms_${idx}.xml"')
+        $apply.Add('  sed "/cn\.google\.services/d;/services_updater/d" "$f" > "$OUT_XML"')
+        if ($Gms) {
+            $apply.Add('  if [ "${f#*oplus_google_cn_gms_features}" != "$f" ] && ! grep -q "GOOGLE_EXPERIENCE" "$OUT_XML"; then')
+            $apply.Add('    cp -f "$MODDIR/files/oplus_google_cn_gms_features.xml" "$OUT_XML"')
+            $apply.Add('  fi')
+        }
+        $apply.Add('  bind_one "$OUT_XML" "$f"')
+        $apply.Add('done')
     }
 
     if ($WearOS) {
-        $apply.Add('for f in /product/etc/permissions/cn.google.services.xml /system/etc/permissions/cn.google.services.xml /system_ext/etc/permissions/cn.google.services.xml /my_product/etc/permissions/cn.google.services.xml; do')
-        $apply.Add('  bind_one "$MODDIR/files/empty_permissions.xml" "$f"')
-        $apply.Add('done')
         $apply.Add('[ "$(getprop persist.sys.bluetooth.wearcheck_support 2>/dev/null)" = "false" ] && setprop persist.sys.bluetooth.wearcheck_support true 2>/dev/null || true')
         $apply.Add('pm enable com.google.android.gms/com.google.android.gms.wearable.service.WearableService 2>/dev/null || true')
         $apply.Add('pm enable com.google.android.gms/com.google.android.gms.wearable.service.WearableControlService 2>/dev/null || true')
+    }
+
+    if ($AntiHans) {
+        $apply.Add('# Anti-HANS & Doze network fix for CN ColorOS notifications')
+        $apply.Add('BAT_XML="/my_product/etc/permissions/oplusfeature.region_cn.com.oplus.battery.xml"')
+        $apply.Add('BAT_TMP="$MODDIR/files/patched_cn_battery.xml"')
+        $apply.Add('umount -l "$BAT_XML" 2>/dev/null || umount "$BAT_XML" 2>/dev/null || true')
+        $apply.Add('if [ -f "$BAT_XML" ]; then')
+        $apply.Add('  sed "/hans_restriction/d;/deviceidle_network_optimization/d" "$BAT_XML" > "$BAT_TMP"')
+        $apply.Add('  bind_one "$BAT_TMP" "$BAT_XML"')
+        $apply.Add('fi')
     }
 
     if ($Discover) {
@@ -163,13 +225,33 @@ function Build-GlobalRootPatchZip {
         $apply.Add('fi')
     }
 
+    if ($ExpFeatures) {
+        $apply.Add('# Global ColorOS features (exp, Autofill, Assistant, Google Lens) injected cleanly before </permissions>')
+        $apply.Add('ALLNET_XML="/my_product/etc/permissions/com.oppo.features_allnet_android.xml"')
+        $apply.Add('ALLNET_TMP="$MODDIR/files/patched_allnet_android.xml"')
+        $apply.Add('umount -l "$ALLNET_XML" 2>/dev/null || umount "$ALLNET_XML" 2>/dev/null || true')
+        $apply.Add('if [ -f "$ALLNET_XML" ]; then')
+        $apply.Add('  grep -v "</permissions>" "$ALLNET_XML" > "$ALLNET_TMP"')
+        $apply.Add('  for feat in oppo.exp.default.browser android.software.autofill com.oplus.assistantscreen.google_play_exp oppo.version.exp; do')
+        $apply.Add('    grep -q "$feat" "$ALLNET_TMP" || printf "    <feature name=\"%s\" />\n" "$feat" >> "$ALLNET_TMP"')
+        $apply.Add('  done')
+        $apply.Add('  printf "</permissions>\n" >> "$ALLNET_TMP"')
+        $apply.Add('  bind_one "$ALLNET_TMP" "$ALLNET_XML"')
+        $apply.Add('fi')
+        $apply.Add('bind_one "$MODDIR/files/oplus_google_lens_config.xml" "/my_product/etc/permissions/oplus_google_lens_config.xml"')
+        $apply.Add('for p in ro.oplus.wifi.11be_disabled=0 ro.opa.eligible_device=true; do')
+        $apply.Add('  k="${p%%=*}"; v="${p#*=}"')
+        $apply.Add('  command -v resetprop >/dev/null 2>&1 && resetprop "$k" "$v" 2>/dev/null || true')
+        $apply.Add('done')
+    }
+
     if ($Desktop) {
         $apply.Add('setprop persist.wm.debug.enforce_display_extended_mode true 2>/dev/null || true')
         $apply.Add('command -v resetprop >/dev/null 2>&1 && resetprop persist.wm.debug.enforce_display_extended_mode true 2>/dev/null || true')
     }
 
     if ($Carrier) {
-        $apply.Add('for p in persist.dbg.ims_volte_enable persist.dbg.volte_avail_ovr persist.dbg.vt_avail_ovr persist.dbg.wfc_avail_ovr; do')
+        $apply.Add('for p in persist.dbg.ims_volte_enable persist.dbg.volte_avail_ovr persist.dbg.vt_avail_ovr persist.dbg.allow_ims_off persist.dbg.wfc_avail_ovr; do')
         $apply.Add('  setprop "$p" 1 2>/dev/null || true')
         $apply.Add('  command -v resetprop >/dev/null 2>&1 && resetprop "$p" 1 2>/dev/null || true')
         $apply.Add('done')
@@ -179,15 +261,9 @@ function Build-GlobalRootPatchZip {
     $bootSh = "#!/system/bin/sh`nsleep 5`nsh `"`${0%/*}/apply.sh`"`n"
     $uninstallSh = @(
         '#!/system/bin/sh',
-        'umount -l /my_product/etc/permissions/oplus_google_cn_gms_features.xml 2>/dev/null || true',
-        'umount -l /my_product/etc/permissions/oplus.feature.control_cn_gms.xml 2>/dev/null || true',
-        'umount -l /my_product/etc/config/sys_gms_download_app_whitelist.xml 2>/dev/null || true',
-        'umount -l /product/etc/permissions/cn.google.services.xml 2>/dev/null || true',
-        'umount -l /system/etc/permissions/cn.google.services.xml 2>/dev/null || true',
-        'umount -l /system_ext/etc/permissions/cn.google.services.xml 2>/dev/null || true',
-        'umount -l /my_product/etc/permissions/cn.google.services.xml 2>/dev/null || true',
-        'umount -l /my_region/etc/extension/com.oplus.app-features.xml 2>/dev/null || true',
-        'umount -l /my_region/etc/battery/sys_deviceidle_whitelist.xml 2>/dev/null || true'
+        'for u in /my_bigball/etc/permissions/oplus_google_cn_gms_features.xml /my_product/etc/permissions/oplus_google_cn_gms_features.xml /my_heytap/etc/permissions/my_heytap_cn_gms_features.xml /my_heytap/etc/permissions/my_heytap_cn_features.xml /my_product/etc/permissions/oplus.feature.control_cn_gms.xml /my_product/etc/permissions/oplusfeature.region_cn.com.oplus.battery.xml /my_product/etc/config/sys_gms_download_app_whitelist.xml /my_product/etc/permissions/com.oppo.features_allnet_android.xml /my_product/etc/permissions/oplus_google_lens_config.xml /product/etc/permissions/cn.google.services.xml /product/etc/permissions/services.cn.google.xml /vendor/etc/permissions/services.cn.google.xml /system/etc/permissions/services.cn.google.xml /system/etc/permissions/com.oppo.features.cn_google.xml /system_ext/etc/permissions/cn.google.services.xml /my_product/etc/permissions/cn.google.services.xml /my_region/etc/extension/com.oplus.app-features.xml /my_region/etc/battery/sys_deviceidle_whitelist.xml; do',
+        '  umount -l "$u" 2>/dev/null || umount "$u" 2>/dev/null || true',
+        'done'
     ) -join "`n"
     $customizeSh = @(
         '#!/system/bin/sh',
@@ -200,6 +276,9 @@ function Build-GlobalRootPatchZip {
     $archive = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
     try {
         Add-ZipTextEntry $archive 'module.prop' ($moduleProp + "`n")
+        if ($sysProps.Count -gt 0) {
+            Add-ZipTextEntry $archive 'system.prop' (($sysProps -join "`n") + "`n")
+        }
         Add-ZipTextEntry $archive 'customize.sh' ($customizeSh + "`n")
         Add-ZipTextEntry $archive 'apply.sh' (($apply -join "`n") + "`n")
         Add-ZipTextEntry $archive 'post-fs-data.sh' $hookSh
@@ -209,6 +288,7 @@ function Build-GlobalRootPatchZip {
         Add-ZipTextEntry $archive 'skip_mount' ''
         Add-ZipTextEntry $archive 'files/oplus_google_cn_gms_features.xml' $xmlGmsFeatures
         Add-ZipTextEntry $archive 'files/oplus.feature.control_cn_gms.xml' $xmlControlCnGms
+        Add-ZipTextEntry $archive 'files/oplus_google_lens_config.xml' $xmlLensConfig
         Add-ZipTextEntry $archive 'files/sys_gms_download_app_whitelist.xml' $xmlGmsWhitelist
         Add-ZipTextEntry $archive 'files/empty_permissions.xml' $xmlEmptyPerms
     } finally {
@@ -290,6 +370,8 @@ function Invoke-RootPatchCli {
         [bool]$WearOS = $true,
         [bool]$Discover = $true,
         [bool]$GlobalDoze = $true,
+        [bool]$AntiHans = $true,
+        [bool]$ExpFeatures = $false,
         [bool]$Desktop = $false,
         [bool]$Carrier = $false,
         [switch]$Apply,
@@ -301,7 +383,7 @@ function Invoke-RootPatchCli {
 
     Head 'Конструктор Root-патча'
     Warn 'Внимание: Root-модификации (особенно temp-root) могут нарушить работу банков и Play Integrity.'
-    $zip = Build-GlobalRootPatchZip -Gms:$Gms -WearOS:$WearOS -Discover:$Discover -GlobalDoze:$GlobalDoze -Desktop:$Desktop -Carrier:$Carrier
+    $zip = Build-GlobalRootPatchZip -Gms:$Gms -WearOS:$WearOS -Discover:$Discover -GlobalDoze:$GlobalDoze -AntiHans:$AntiHans -ExpFeatures:$ExpFeatures -Desktop:$Desktop -Carrier:$Carrier
     Ok ('ZIP-модуль собран: ' + $zip)
     if (-not $Apply) {
         Say '  Прошить через su (KernelSU/Magisk/APatch): .\toolkit.ps1 rootpatch -Apply'

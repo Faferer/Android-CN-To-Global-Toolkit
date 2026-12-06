@@ -114,7 +114,7 @@ function New-RestorePoint {
     foreach ($f in $old) { try { Remove-Item -LiteralPath $f.FullName -Force } catch { } }
 
     Write-SessionLog ('точка восстановления: ' + $id + ' (' + $Reason + ')')
-    return [pscustomobject]@{ Id = $id; Path = $file; Time = $snap.time; Reason = $Reason }
+    return [pscustomobject]@{ Id = $id; Path = $file; Time = $snap.time; Reason = $Reason; Installed = $installed; Disabled = $disabled }
 }
 
 function Read-RestorePoint {

@@ -370,15 +370,22 @@ function Invoke-DebloatPlan {
     $lock = Enter-DeviceLock
     try {
         $snap = $null
+        $snapFatal = $null
         try {
             $snap = New-RestorePoint -Reason $Reason -Packages @($Steps | ForEach-Object { [string]$_.Package } | Where-Object { $_ })
         } catch {
-            Warn ('Не удалось сделать точку восстановления: ' + $_.Exception.Message)
+            $errMsg = $_.Exception.Message
+            $friendly = Format-AdbError $errMsg
+            Warn ('Не удалось сделать точку восстановления: ' + $friendly)
+            if ($errMsg -match 'adb не ответил|did not respond|offline|unauthorized|protocol fault|closed|не найден|not found') {
+                $snapFatal = $friendly
+            }
         }
+        if ($snapFatal) { throw $snapFatal }
         if ($snap) { Say ('Точка восстановления: ' + $snap.Id) }
 
-        $installed = Get-PackageSet
-        $disabled  = Get-PackageSet @('-d')
+        $installed = if ($snap -and $snap.PSObject.Properties['Installed'] -and $snap.Installed) { $snap.Installed } else { Get-PackageSet }
+        $disabled  = if ($snap -and $snap.PSObject.Properties['Disabled']  -and $snap.Disabled)  { $snap.Disabled }  else { Get-PackageSet @('-d') }
         $done    = New-Object System.Collections.Generic.List[object]
         $failed  = New-Object System.Collections.Generic.List[object]
         $skipped = New-Object System.Collections.Generic.List[object]
