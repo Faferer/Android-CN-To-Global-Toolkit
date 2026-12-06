@@ -1118,7 +1118,15 @@ function Set-UiTooltip {
             $script:UiToolTip = $tt
         }
         $script:UiToolTip.SetToolTip($Control, (T $Text))
-        [void]$script:UiTooltipEntries.Add([pscustomobject]@{ Control = $Control; RuText = $Text })
+        $found = $false
+        for ($i = 0; $i -lt $script:UiTooltipEntries.Count; $i++) {
+            if ($script:UiTooltipEntries[$i].Control -eq $Control) {
+                $script:UiTooltipEntries[$i].RuText = $Text
+                $found = $true
+                break
+            }
+        }
+        if (-not $found) { [void]$script:UiTooltipEntries.Add([pscustomobject]@{ Control = $Control; RuText = $Text }) }
     } catch { }
 }
 

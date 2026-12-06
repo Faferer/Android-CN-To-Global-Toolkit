@@ -28,7 +28,7 @@ New-Item -ItemType Directory -Path $Stage -Force | Out-Null
 
 $items = @(
     'AndroidToolkit.exe', 'Start.cmd', 'toolkit.cmd', 'toolkit.ps1',
-    'README.md', 'README.en.md', 'CONTRIBUTING.md', 'LICENSE', 'VERSION', 'llms.txt'
+    'README.md', 'README.en.md', 'CONTRIBUTING.md', 'LICENSE', 'VERSION', 'llms.txt', 'llms-full.txt'
 )
 $dirs = @('assets', 'config', 'docs', 'fonts', 'lib', 'profiles', 'tools')
 

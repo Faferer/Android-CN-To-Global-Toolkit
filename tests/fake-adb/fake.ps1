@@ -276,6 +276,16 @@ function Get-AppOpsState([string]$Key) {
     return [string]$n.Value
 }
 
+function Fail-Fake([string]$Msg) {
+    if ($env:OP16_FAKE_ADB_INPROC -eq '1') {
+        $global:__FakeAdbCode = 1
+        $global:__FakeAdbErr = $Msg
+    } else {
+        [Console]::Error.WriteLine($Msg)
+        exit 1
+    }
+}
+
 $installed = @($all | Where-Object { $removed -notcontains $_ })
 
 $uid = @{}
@@ -319,8 +329,8 @@ if ($line -match '^pull\s+(\S+)\s+(.+)$') {
     $local = $Matches[2].Trim('"')
     try {
         if ($env:OP16_FAKE_DIGESTS_LOCKED -eq '1' -and $remote -notmatch '\.apk$') {
-            [Console]::Error.WriteLine("adb: error: failed to copy '$remote/base.digests': remote open failed: Permission denied")
-            exit 1
+            Fail-Fake "adb: error: failed to copy '$remote/base.digests': remote open failed: Permission denied"
+            return
         }
         if ($local -match '\.(jpg|jpeg)$') {
             $parent = Split-Path $local -Parent
@@ -364,13 +374,13 @@ if ($line -match '^push\s+') {
 if ($line -match '^install\s') {
     if ($env:OP16_FAKE_STREAMED_FAIL -eq 'user_restricted') {
         Write-Output 'Performing Streamed Install'
-        [Console]::Error.WriteLine('adb: failed to install test.apk: Failure [INSTALL_FAILED_USER_RESTRICTED]')
-        exit 1
+        Fail-Fake 'adb: failed to install test.apk: Failure [INSTALL_FAILED_USER_RESTRICTED]'
+        return
     }
     if ($env:OP16_FAKE_STREAMED_FAIL -eq '1') {
         Write-Output 'Performing Streamed Install'
-        [Console]::Error.WriteLine('adb: failed to install test.apk: Failure [INSTALL_FAILED_INTERNAL_ERROR]')
-        exit 1
+        Fail-Fake 'adb: failed to install test.apk: Failure [INSTALL_FAILED_INTERNAL_ERROR]'
+        return
     }
     $apk = @($argv | Where-Object { $_ -like '*.apk' }) | Select-Object -First 1
     if ($apk) {

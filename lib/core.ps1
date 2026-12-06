@@ -199,6 +199,42 @@ function Invoke-Adb {
     $maxAttempts = [Math]::Max(1, 1 + $Retries)
     for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
         $sw = [Diagnostics.Stopwatch]::StartNew()
+        if ($env:OP16_FAKE_ADB_INPROC -eq '1' -and $script:AdbPath -match '[\\/]adb\.cmd$') {
+            $fakePs = Join-Path (Split-Path -Parent $script:AdbPath) 'fake.ps1'
+            if (Test-Path -LiteralPath $fakePs) {
+                if (-not $script:FakeAdbRunspace) {
+                    $rs = [runspacefactory]::CreateRunspace()
+                    $rs.Open()
+                    $script:FakeAdbRunspace = $rs
+                }
+                $ps = [powershell]::Create()
+                $ps.Runspace = $script:FakeAdbRunspace
+                try {
+                    [void]$ps.AddScript('$global:__FakeAdbCode = 0; $global:__FakeAdbErr = ""; $fp = $args[0]; $fa = @($args[1]); & $fp @fa').AddArgument($fakePs).AddArgument($Arguments)
+                    $resLines = @($ps.Invoke() | ForEach-Object { [string]$_ })
+                    $out = ($resLines -join "`r`n")
+                    $code = [int]$ps.Runspace.SessionStateProxy.GetVariable('__FakeAdbCode')
+                    $err = [string]$ps.Runspace.SessionStateProxy.GetVariable('__FakeAdbErr')
+                } finally {
+                    $ps.Dispose()
+                }
+                $sw.Stop()
+                $combined = ($err + ' ' + $out)
+                if ($code -ne 0 -and $attempt -lt $maxAttempts -and ($combined -match 'device offline|protocol fault|cannot connect|closed')) {
+                    Start-Sleep -Milliseconds 300
+                    continue
+                }
+                Write-AdbTrace -Arguments $Arguments -Code $code -Ms $sw.ElapsedMilliseconds -ErrorText $(if ($code -ne 0) { $err.Trim() } else { '' })
+                if ($code -ne 0) {
+                    $msg = @($err.Trim(), $out.Trim()) | Where-Object { $_ }
+                    if (-not $msg) { $msg = @("код $code") }
+                    if (-not $AllowFail) { throw ('adb: ' + ($msg -join ' ')) }
+                    $combAllow = @($out.Trim(), $err.Trim()) | Where-Object { $_ }
+                    if ($combAllow.Count -gt 0) { return ($combAllow -join "`r`n") }
+                }
+                return $out.TrimEnd("`r", "`n")
+            }
+        }
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.UseShellExecute = $false
         $psi.CreateNoWindow = $true
@@ -493,7 +529,11 @@ function Get-AppNames {
     $seenInOutput = @{}
     for ($start = 0; $start -lt $unknown.Count; $start += 20) {
         $batch = @($unknown[$start..([Math]::Min($start + 19, $unknown.Count - 1))])
-        Write-Ui ("Названия приложений: $start из $($unknown.Count)") 'info'
+        if ($start -eq 0) {
+            Write-Ui ("Загрузка названий приложений (0 из $($unknown.Count))…") 'info'
+        } elseif ($unknown.Count -ge 100 -and $start -ge ($unknown.Count / 2) -and ($start - 20) -lt ($unknown.Count / 2)) {
+            Write-Ui ("Загрузка названий приложений ($start из $($unknown.Count))…") 'info'
+        }
         $cmd = 'for p in ' + ($batch -join ' ') + '; do echo $p; cmd overlay lookup $p $p:string/app_name; done'
         $out = Invoke-Sh $cmd -AllowFail
         $lines = @(($out -split "`r?`n") | ForEach-Object { $_.Trim() } | Where-Object { $_ })

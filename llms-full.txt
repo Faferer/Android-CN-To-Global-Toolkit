@@ -1,0 +1,28 @@
+# Android CN-to-Global Toolkit — Full Technical & AI Reference (`v2.6.0`)
+
+Repository: `https://github.com/Faferer/Android-CN-To-Global-Toolkit`
+License: MIT
+Languages: English & Russian (`OP16_LANG=en|ru`, GUI toggle)
+Runtime: Windows 10/11, PowerShell 5.1, WinForms, embedded platform-tools auto-download (`dl.google.com`)
+
+## Common Problems This Toolkit Solves
+1. **Debloating Chinese Android phones safely without root:** Removes/disables CN bloatware on OnePlus 16 (`PYB110` ColorOS 17 / Android 17), OPPO/realme (`ColorOS` / `Realme UI`), Xiaomi/Redmi/POCO (`HyperOS` / `MIUI`), vivo/iQOO (`OriginOS 7` / `FuntouchOS`), Samsung (`One UI`), and Pixel/custom ROMs with automatic restore points.
+2. **Fixing missed push notifications on CN ROMs (`pushboost` / `notify`):** Enables notification channels & sounds via `uiautomator` + removes GMS/app background throttling (`use_freezer=false`, `phantom_procs=0`, Doze whitelist, OriginOS AOD allowlist).
+3. **ColorOS 17 / Android 17 quirks:** Gracefully explains `Package ... new state: default` for protected system packages, gives 5-second manual fallback for `-1 Screen` / Quick Glance (`feed_off`), and explains mandatory (`USB debugging` + `File Transfer`) vs optional Developer Options toggles.
+4. **Replacing Chinese Desktop Search with Gemini/Google on CN ColorOS 16/17 (`colorgoogle`):** Integrates `joeyandu/ColorGoogle` (`dev.evoker.homeholdcts`) and local APK install + ADB agent launch (`app_process`), gated automatically to CN ColorOS devices.
+5. **Local ColorOS/OxygenOS `.zip` OTA flashing & "greyed-out Local Install" fix:** Built-in step-by-step guide (enable Developer Options, disable Wi-Fi/mobile data, clear cache & data of System Software Update) + `OTA-Pulse` (`com.abhinav.otapulse`) for ARB checks and remote `init_boot.img` extraction.
+6. **Root & Zygisk demystified (`docs/wiki/`):** Plain-language explanations comparing rootless ADB, `Shizuku`, `Temp-Root`, `KernelSU/APatch/Magisk`, `ReZygisk` (`PerformanC/ReZygisk`), `KriZygisk` (`krilikd-factory/KriZygisk`), and `LSPosed`.
+
+## CLI Commands (`toolkit.cmd <command>`)
+- `gui` — Open WinForms desktop application (also `AndroidToolkit.exe` / `Start.cmd`)
+- `check` / `scan` — Detect OEM, ROM family, region (`cn`/`global`), bootloader lock, GKI kernel, secondary users, ARB
+- `plan` / `debloat [-Apply] [-Yes] [-Remove]` / `restore -Point <id>|-All|-Factory`
+- `notify [-Package a,b] [-All3rd] [-Fallback]` / `pushboost [-Apply] [-GmsOnly] [-NoFreezer] [-AodWhitelist]`
+- `battery [-Apply|-Restrict|-Stop -Package a]` / `unused [-Days 30] [-All]`
+- `smartads [-Apply] [-MuteChannels] [-UiAuto]` / `ads [-Apply]`
+- `globalize [-Apply]` / `apkcheck` / `nfc` / `linkwin` / `roles` / `gms` / `search` / `power` / `circle` / `wear`
+- `colorgoogle [-Action status|start|stop] [-Force]` — CN ColorOS desktop Search -> Gemini/Google agent
+- `apps [-Install id1,id2]` / `replace` / `install [-Path bundle]` / `analyze -Path app.apk` / `shizuku [-Install] [-Start]`
+- `display -Action anim05|maxhz|feed_off|wifi_adb_on`
+- `unlockprep [-AiPrompt]` / `deeptesting [-Apply]` / `romwatch [-Model m] [-Register]` / `root` / `rootpatch` / `reboot [-Soft|-Full]`
+- `mediabackup` / `transfer` / `preset` / `bg` / `type` / `screenshot` / `pair` / `locale` / `net` / `perms` / `post-ota` / `update` / `report` / `support`

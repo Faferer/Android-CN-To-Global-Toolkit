@@ -11,7 +11,8 @@
   * Крупный UX-апгрейд всплывающих подсказок при наведении (`AutoPopDelay = 25 с`, ширина `420 px`, акцентная полоса и пометки `[Безопасно]` / `[Без root]` / `[Только Root]` на кнопках тулбара и вкладки `Root`).
   * Встроенная пошаговая инструкция **локального обновления ColorOS (.zip)** («Установить на устройство») + **фикс неактивной (серой) кнопки** (отключение Wi-Fi/сети -> системное приложение «Обновление программного обеспечения» -> очистка кэша и данных).
   * В гайдах Root добавлены ссылки с человеческими пояснениями на **[`ReZygisk`](https://github.com/PerformanC/ReZygisk)** (рекомендуемый стандарт) и **[`KriZygisk`](https://github.com/krilikd-factory/KriZygisk)** (форк для OnePlus / Android 17 / RU WebUI) с предупреждением ставить только один Zygisk.
-* **Добавлены [`OTA Pulse`](https://github.com/RemuruSama/OTA-Pulse) и [`ColorGoogle`](https://github.com/joeyandu/ColorGoogle) (`dev.evoker.homeholdcts`):**
+* **Добавлены [`OTA Pulse`](https://github.com/RemuruSama/OTA-Pulse), [`Komi Store`](https://github.com/komi-store/komi-store) и [`ColorGoogle`](https://github.com/joeyandu/ColorGoogle) (`dev.evoker.homeholdcts`):**
+  * `Komi Store` (`zed.rainxch.githubstore`, бывший GitHub Store): витрина и установка в 1 клик релизов с GitHub / Codeberg / Forgejo.
   * `OTA Pulse`: официальные OTA OnePlus/OPPO/realme, проверка ARB до прошивки и извлечение `init_boot/boot.img` по HTTP range без скачки 8 ГБ.
   * `ColorGoogle` (активен строго на CN ColorOS 16/17): перенаправление кнопки рабочего стола `Search -> Gemini / Google Search` по ADB (`toolkit.cmd colorgoogle [-Action status|start|stop]`) + совместимость с 4PDA-сборкой `ColorGoogle-16.3.0-Gemini-Search.apk`.
 * **Точная обработка `ColorOS 17` / Android 17 и визуальное обновление GitHub (`README`, `FUNDING.yml`, Releases):**

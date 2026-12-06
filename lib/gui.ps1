@@ -1466,17 +1466,18 @@ public class Op16Dpi {
 
     $deviceBox = New-Object System.Windows.Forms.ComboBox
     $deviceBox.DropDownStyle = 'DropDownList'
-    $deviceBox.Width = (S 300)
+    $deviceBox.Width = (S 245)
     $deviceBox.Add_SelectedIndexChanged({ Sync-SelectedDeviceFromBox })
-    $flow.Controls.Add((New-ComboWrap -Combo $deviceBox -Margin (New-Object Windows.Forms.Padding(0, (S 2), (S 8), 0))))
+    $flow.Controls.Add((New-ComboWrap -Combo $deviceBox -Margin (New-Object Windows.Forms.Padding(0, (S 2), (S 6), 0))))
     $script:Gui.DeviceBox = $deviceBox
 
     $btnFind = New-Object System.Windows.Forms.Button
     $btnFind.Text = 'Найти'
-    $btnFind.Width = (S 84)
+    $btnFind.Width = (S 76)
     $btnFind.Height = (S 28)
     $btnFind.Margin = New-Object Windows.Forms.Padding(0, (S 2), (S 6), 0)
     $btnFind.FlatStyle = 'Flat'
+    $btnFind.Cursor = [Windows.Forms.Cursors]::Hand
     $btnFind.Add_Click({ Gui-Find })
     Set-UiTooltip -Control $btnFind -Text '[Безопасно] Ищет телефон по USB или Wi-Fi ADB и сразу подсказывает, если висит запрос «Разрешить отладку» или выключена передача файлов.'
     $flow.Controls.Add($btnFind)
@@ -1485,10 +1486,11 @@ public class Op16Dpi {
 
     $btnScan = New-Object System.Windows.Forms.Button
     $btnScan.Text = 'Анализировать'
-    $btnScan.Width = (S 124)
+    $btnScan.Width = (S 118)
     $btnScan.Height = (S 28)
     $btnScan.Margin = New-Object Windows.Forms.Padding(0, (S 2), (S 6), 0)
     $btnScan.FlatStyle = 'Flat'
+    $btnScan.Cursor = [Windows.Forms.Cursors]::Hand
     $btnScan.Add_Click({ Gui-Scan })
     Set-UiTooltip -Control $btnScan -Text '[Безопасно · только чтение] Определяет модель, прошивку, регион (CN/Global), индекс ARB, root (su) и собирает список программ без каких-либо изменений на телефоне.'
     $flow.Controls.Add($btnScan)
@@ -1497,10 +1499,11 @@ public class Op16Dpi {
 
     $btnHelp = New-Object System.Windows.Forms.Button
     $btnHelp.Text = 'Справка'
-    $btnHelp.Width = (S 86)
+    $btnHelp.Width = (S 80)
     $btnHelp.Height = (S 28)
     $btnHelp.Margin = New-Object Windows.Forms.Padding(0, (S 2), (S 6), 0)
     $btnHelp.FlatStyle = 'Flat'
+    $btnHelp.Cursor = [Windows.Forms.Cursors]::Hand
     $btnHelp.Add_Click({
         $text = "1. Подключите телефон, включите отладку по USB и подтвердите запрос.`r`n" +
                 "2. Нажмите «Найти», выберите телефон, нажмите «Анализировать».`r`n" +
@@ -1520,10 +1523,11 @@ public class Op16Dpi {
 
     $btnWiki = New-Object System.Windows.Forms.Button
     $btnWiki.Text = 'Вики'
-    $btnWiki.Width = (S 74)
+    $btnWiki.Width = (S 70)
     $btnWiki.Height = (S 28)
-    $btnWiki.Margin = New-Object Windows.Forms.Padding(0, (S 2), (S 10), 0)
+    $btnWiki.Margin = New-Object Windows.Forms.Padding(0, (S 2), (S 8), 0)
     $btnWiki.FlatStyle = 'Flat'
+    $btnWiki.Cursor = [Windows.Forms.Cursors]::Hand
     $btnWiki.Add_Click({ Gui-WikiDialog })
     Set-UiTooltip -Control $btnWiki -Text '[Для новичков] Понятный словарь без сложных терминов: без root vs Root, Shizuku, Zygisk (ReZygisk/KriZygisk), ARB и инструкция локального обновления ColorOS (серая кнопка).'
     $flow.Controls.Add($btnWiki)
@@ -1533,7 +1537,7 @@ public class Op16Dpi {
     $badge = New-Object System.Windows.Forms.Label
     $badge.Text = 'Не проверено'
     $badge.AutoSize = $false
-    $badge.Size = New-Object Drawing.Size((S 146), (S 24))
+    $badge.Size = New-Object Drawing.Size((S 132), (S 24))
     $badge.TextAlign = 'MiddleCenter'
     $badge.Font = (New-UiFont -Size 8 -Style Bold)
     $badge.BackColor = $theme.Muted
@@ -1645,11 +1649,11 @@ public class Op16Dpi {
     $layOverview.Controls.Add($barOverviewQuick, 0, 0)
 
     foreach ($qBtn in @(
-        @{ Text = 'Мастер первого запуска'; W = 185; Accent = $true;  Click = { Gui-SetupWizardDialog } },
-        @{ Text = 'Перенос телефона';       W = 148; Accent = $false; Click = { Gui-TransferDialog } },
-        @{ Text = 'Магазин приложений';     W = 158; Accent = $false; Click = { Gui-CatalogDialog } },
-        @{ Text = 'Ввод с ПК / Скрин';      W = 142; Accent = $false; Click = { Gui-RemoteInputDialog } },
-        @{ Text = 'Обновления';             W = 112; Accent = $false; Click = {
+        @{ Text = 'Мастер первого запуска'; W = 185; Accent = $true; Hint = '[Для новичков · без root] Пошагово ведёт по настройке нового CN-телефона: точка восстановления -> очистка -> глобализация -> базовые программы -> уведомления.'; Click = { Gui-SetupWizardDialog } },
+        @{ Text = 'Перенос телефона';       W = 148; Accent = $false; Hint = '[Без root или с Root] Переносит приложения (.apk / split / OBB) со старого телефона на новый с защитой от дублей.'; Click = { Gui-TransferDialog } },
+        @{ Text = 'Магазин приложений';     W = 158; Accent = $false; Hint = '[Безопасно] Каталог 65+ проверенных программ (FOSS, VPN, Google, OTA Pulse, ColorGoogle) + поиск по F-Droid, IzzyOnDroid и GitHub.'; Click = { Gui-CatalogDialog } },
+        @{ Text = 'Ввод с ПК / Скрин';      W = 142; Accent = $false; Hint = '[Однократно] Позволяет вставлять пароли/ссылки с клавиатуры ПК прямо в телефон и сохранять PNG-скриншот экрана.'; Click = { Gui-RemoteInputDialog } },
+        @{ Text = 'Обновления';             W = 112; Accent = $false; Hint = '[Безопасно · проверка] Проверяет наличие новой версии тулкита на GitHub Releases.'; Click = {
             Gui-Run 'Проверка обновлений' {
                 $info = Invoke-UpdateCheckCli
                 if ($info.HasUpdate) {
@@ -1667,8 +1671,10 @@ public class Op16Dpi {
         $qb.Height = (S 28)
         $qb.Margin = New-Object Windows.Forms.Padding(0, (S 3), (S 6), 0)
         $qb.FlatStyle = 'Flat'
+        $qb.Cursor = [Windows.Forms.Cursors]::Hand
         $qb.UseMnemonic = $false
         $qb.UseCompatibleTextRendering = $true
+        if ($qBtn.Hint) { Set-UiTooltip -Control $qb -Text $qBtn.Hint }
         $qb.Add_Click($qBtn.Click)
         $barOverviewQuick.Controls.Add($qb)
         $script:Gui.Buttons.Add($qb)
