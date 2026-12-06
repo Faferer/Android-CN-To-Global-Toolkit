@@ -49,7 +49,7 @@ function Split-List {
 
 function Show-Help {
     $lines = @(
-        'Android CN-to-Global Toolkit 2.0 — настройка ColorOS, OxygenOS, Realme UI, HyperOS, MIUI и Android без root.'
+        'Android CN-to-Global Toolkit 2.5 — настройка ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, OriginOS, One UI и Android без root.'
         ''
         '  toolkit.cmd gui                         открыть окно (то же, что Start.cmd)'
         '  toolkit.cmd check                       сведения о телефоне и прошивке'
@@ -75,8 +75,8 @@ function Show-Help {
         '  toolkit.cmd battery -Stop -Package a      принудительно остановить (force-stop)'
         '  toolkit.cmd search                      поиск по точкам на рабочем столе'
         '  toolkit.cmd power                       отключить Breeno с кнопки питания'
-        '  toolkit.cmd ads [-Apply] [-Remove]      реклама и телеметрия ColorOS / Xiaomi'
-        '  toolkit.cmd autostart                   открыть экран автозапуска Xiaomi'
+        '  toolkit.cmd ads [-Apply] [-Remove]      реклама ColorOS / Xiaomi / vivo / Samsung'
+        '  toolkit.cmd autostart                   открыть экран автозапуска Xiaomi / vivo'
         '  toolkit.cmd globalize [-Apply]          безопасная глобализация ColorOS (без root)'
         '  toolkit.cmd apkcheck                    отключить китайскую проверку APK'
         '  toolkit.cmd nfc                         приоритет NFC-оплаты (Mir Pay / SberPay)'
@@ -108,7 +108,7 @@ function Show-Help {
         '  toolkit.cmd smartads [-Apply] [-MuteChannels] [-UiAuto]  умная рекламорезка (сохранить Магазин/Браузер)'
         '  toolkit.cmd shizuku [-Install] [-Start]                 установка и запуск Shizuku через ADB'
         '  toolkit.cmd unused [-Days 30] [-All]                    когда последний раз запускались приложения'
-        '  toolkit.cmd pushboost [-Apply] [-GmsOnly] [-NoFreezer]  CN ColorOS Пуш-буст (фон GMS + анти-заморозка)'
+        '  toolkit.cmd pushboost [-Apply] [-GmsOnly] [-NoFreezer] [-AodWhitelist]  CN Пуш-буст (фон GMS + анти-заморозка + AOD vivo)'
         '  toolkit.cmd wear                        часы Huawei / Wear OS / OHealth'
         '  toolkit.cmd root                        совместимость с временным root'
         '  toolkit.cmd unlock                      условия разблокировки загрузчика'
@@ -271,7 +271,7 @@ try {
             Show-CircleInfo
         }
         'pushboost' {
-            Invoke-CnPushBoost -Apply:(Has-Opt 'apply') -GmsOnly:(Has-Opt 'gmsonly') -NoFreezer:(Has-Opt 'nofreezer')
+            Invoke-CnPushBoost -Apply:(Has-Opt 'apply') -GmsOnly:(Has-Opt 'gmsonly') -NoFreezer:(Has-Opt 'nofreezer') -AodWhitelist:(Has-Opt 'aodwhitelist')
         }
         'gms' {
             Enable-Gms
@@ -317,7 +317,8 @@ try {
         'bg' {
             Head 'Активные фоновые сервисы и процессы'
             foreach ($b in (Get-RunningBgServices)) {
-                Say ('  ' + $b.Package.PadRight(38) + ('svc:' + $b.ServiceCount).PadRight(8) + ('ram:' + $b.MemoryMb + 'MB').PadRight(12) + $b.Sample)
+                $pkgCol = if ($b.Package.Length -ge 38) { $b.Package + '  ' } else { $b.Package.PadRight(38) }
+                Say ('  ' + $pkgCol + ('svc:' + $b.ServiceCount).PadRight(8) + ('ram:' + $b.MemoryMb + 'MB').PadRight(12) + $b.Sample)
             }
         }
         'type' {
@@ -362,7 +363,8 @@ try {
             }
             $u = Get-MultiVendorUnlockStatus
             Head ('Подготовка к разблокировке: ' + $u.Profile.Family + ' ' + $u.Profile.Model)
-            Say ('  Загрузчик: ' + (T $u.BootState) + ' | OEM Unlock: ' + $u.OemAllowed)
+            $oemTxt = if ($u.OemAllowed) { $u.OemAllowed } else { (T 'н/д') }
+            Say ('  Загрузчик: ' + (T $u.BootState) + ' | OEM Unlock: ' + $oemTxt)
             if ($u.Verdict) { Say ('  Вердикт:   ' + (T $u.Verdict)) }
             Say ('  ' + (T $u.BrandRule))
             foreach ($s in $u.Services) { Say ('  ' + $s.Package.PadRight(32) + (T $s.Status)) }

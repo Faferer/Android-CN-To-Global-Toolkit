@@ -1,13 +1,19 @@
-{
+﻿{
   "version": 1,
   "allow": ["Разрешить уведомления", "Allow notifications", "允许通知"],
-  "silent": ["Установить беззвучный режим", "Silent", "设为无声"],
-  "sound": ["Звонить", "Sound", "响铃"],
-  "vibrate": ["Вибрировать", "Vibrate", "振动"],
+  "silent": ["Установить беззвучный режим", "Беззвучное уведомление", "Silent", "Silent notifications", "设为无声", "静默通知"],
+  "smart_silent": ["Умная тишина", "Smart mute", "Smart silent", "智能静音"],
+  "sound": ["Звонить", "Звук", "Звук уведомлений", "Sound", "响铃", "声音"],
+  "vibrate": ["Вибрировать", "Вибрация", "Vibrate", "振动", "震动"],
+  "lock": ["Уведомления на экране блокировки", "Экран блокировки", "Lock screen notifications", "Lock screen", "锁屏通知"],
+  "banner": ["Всплывающие уведомления", "Плавающие уведомления", "Баннеры", "Floating notifications", "Banners", "悬浮通知", "横幅通知"],
+  "aod": ["Уведомления AOD", "AOD notifications", "息屏通知"],
   "system_default": ["Как в системе", "System default", "跟随系统"],
   "battery_row": [
     "Разрешить использование в фоновом режиме",
+    "Allow background usage",
     "Allow background activity",
+    "允许后台使用",
     "允许后台活动",
     "Использование батареи",
     "Battery usage",
@@ -15,5 +21,13 @@
     "Расход заряда",
     "电池用量"
   ],
-  "unrestricted": ["Без ограничений", "Unrestricted", "无限制"]
+  "unrestricted": [
+    "Без ограничений",
+    "Unrestricted",
+    "无限制",
+    "Высокое фоновое энергопотребление",
+    "Разрешить высокое фоновое энергопотребление",
+    "High background power usage",
+    "允许高后台耗电"
+  ]
 }

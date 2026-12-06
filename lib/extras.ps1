@@ -128,9 +128,17 @@ function Invoke-NotifyCli {
             if ($Mute) { Mute-AppNotifications -Package $p }
             elseif ($GrantOnly) {
                 Set-NotificationScreen -Package $p
+                if ($script:LastNotifyLocked) {
+                    Warn ('Уведомления заблокированы системой: ' + $p)
+                    continue
+                }
                 $perm = Get-NotificationPermissions
-                if ($perm[$p] -ne $true) { throw 'Разрешение не подтвердилось.' }
-                Invoke-Sh 'input keyevent 3' | Out-Null
+                if ($perm.ContainsKey($p)) {
+                    if ($perm[$p] -ne $true) { throw 'Разрешение не подтвердилось.' }
+                } else {
+                    $opNow = Get-PostNotificationOpMode -Package $p
+                    if ($opNow -eq 'ignore' -or $opNow -eq 'deny') { throw 'Разрешение не подтвердилось (appops).' }
+                }
                 Ok ('Разрешение выдано: ' + $p)
             } else { Enable-AppNotifications -Package $p -Channels $channels }
         } catch {
@@ -208,6 +216,10 @@ function Enable-Gms {
     Say '  Дальше на телефоне:'
     if ($profile.IsXiaomi) {
         Say '   1. Настройки -> Аккаунты и синхронизация -> Базовые сервисы Google -> включить.'
+        Say '   2. Открыть Play Store и войти в аккаунт.'
+        Say '   3. Play Store -> аватар -> Настройки -> «Сертификация Play Защиты».'
+    } elseif ($profile.IsVivo) {
+        Say '   1. Настройки -> Аккаунты (Пользователи и аккаунты) -> Базовые сервисы Google -> включить.'
         Say '   2. Открыть Play Store и войти в аккаунт.'
         Say '   3. Play Store -> аватар -> Настройки -> «Сертификация Play Защиты».'
     } else {
@@ -358,8 +370,12 @@ function Invoke-Ads {
         Invoke-ColorOsAds -Apply:$Apply -Remove:$Remove
         return
     }
+    if ($profile.IsVivo -or $profile.RomFamily -eq 'oneui') {
+        Invoke-SmartAdCleaner -Apply:$Apply -MuteChannels:$Apply -Remove:$Remove
+        return
+    }
     if (-not $profile.IsXiaomi) {
-        Warn 'Команда применима только к прошивкам ColorOS и Xiaomi (HyperOS/MIUI).'
+        Warn 'Команда применима к прошивкам ColorOS, Xiaomi (HyperOS/MIUI), vivo (OriginOS/FuntouchOS) и Samsung (One UI).'
         return
     }
     Head 'Реклама и аналитика'
@@ -397,8 +413,32 @@ function Invoke-Ads {
 function Invoke-Autostart {
     Ensure-Device
     $profile = Get-DeviceProfile
+    if ($profile.IsVivo -or $profile.Family -eq 'vivo / iQOO') {
+        Head 'Автозапуск (vivo OriginOS / FuntouchOS)'
+        Say '  vivo не даёт выдать автозапуск через adb: этим управляет менеджер разрешений.'
+        Say '  Откройте список на телефоне и включите «Автозапуск» и «Связанный запуск» для нужных программ.'
+        $out = Invoke-Adb -Arguments @('-s', $script:Serial, 'shell', 'am', 'start', '-W', '-f', '0x10008000', '-n',
+            'com.vivo.permissionmanager/.activity.BgStartUpManagerActivity') -AllowFail
+        if ($out -match 'Status: ok|Starting: Intent') {
+            Ok 'Экран автозапуска vivo открыт на телефоне.'
+        } else {
+            $out2 = Invoke-Adb -Arguments @('-s', $script:Serial, 'shell', 'am', 'start', '-W', '-f', '0x10008000', '-p', 'com.iqoo.secure') -AllowFail
+            if ($out2 -match 'Status: ok|Starting: Intent') {
+                Ok 'Открыт iManager (выберите Управление приложениями -> Автозапуск).'
+            } else {
+                Warn 'Не удалось открыть экран автозапуска.'
+                Say '  Путь вручную: Настройки -> Приложения -> Диспетчер приложений -> приложение -> Разрешения -> Автозапуск.'
+            }
+        }
+        Say ''
+        Say '  Чтобы уведомления на OriginOS приходили вовремя, дополнительно проверьте:'
+        Say '   - Настройки -> Батарея -> Потребление энергии в фоновом режиме -> «Высокое фоновое энергопотребление».'
+        Say '   - Настройки -> Батарея -> Управление энергосбережением -> выкл. «Оптимизация режима ожидания во сне».'
+        Say '   - Закрепите приложение «замочком» в меню недавних.'
+        return
+    }
     if (-not $profile.IsXiaomi) {
-        Warn 'Команда применима только к прошивкам Xiaomi (HyperOS и MIUI).'
+        Warn 'Команда применима к прошивкам Xiaomi (HyperOS / MIUI) и vivo / iQOO (OriginOS / FuntouchOS).'
         return
     }
     Head 'Автозапуск'

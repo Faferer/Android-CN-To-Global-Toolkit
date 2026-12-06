@@ -28,13 +28,22 @@ $script:ColorOsAdPackages = @(
 
 function Set-SettingsSafe {
     param([object[]]$Items)
+    $ok = 0
+    $fail = 0
     foreach ($item in $Items) {
         try {
             $res = Set-ToolSetting -Namespace $item.Ns -Key $item.Key -Value $item.Val
             Ok ('  ' + $item.Ns + '/' + $item.Key + ' = ' + $res)
+            $ok++
         } catch {
             Warn ('  ' + $item.Ns + '/' + $item.Key + ' — ' + $_.Exception.Message)
+            $fail++
         }
+    }
+    $script:LastSettingsResult = [pscustomobject]@{
+        Total  = @($Items).Count
+        Ok     = $ok
+        Failed = $fail
     }
 }
 
@@ -43,7 +52,8 @@ function Invoke-PackageToggleBatch {
         [string[]]$Packages,
         [string]$Action = 'Disable',
         [string]$Reason = 'globalize',
-        [string]$Note = ''
+        [string]$Note = '',
+        [switch]$NoSnapshot
     )
     $rows = $script:ScanRows
     if (-not $rows) { $rows = Invoke-Scan -Quiet }
@@ -70,8 +80,8 @@ function Invoke-PackageToggleBatch {
         })
     }
     if ($steps.Count -eq 0) { return $false }
-    Invoke-DebloatPlan -Steps $steps.ToArray() -Apply -Yes -Fallback:$true -Reason $Reason
-    return $true
+    Invoke-DebloatPlan -Steps $steps.ToArray() -Apply -Yes -Fallback:$true -Reason $Reason -NoSnapshot:$NoSnapshot
+    return ($null -ne $script:LastPlanSummary -and $script:LastPlanSummary.Verified -gt 0)
 }
 
 function Invoke-ApkCheckTweak {
@@ -315,7 +325,10 @@ function Invoke-LocaleCli {
         return
     }
     if (-not $Apply) {
-        $probe = if ($Packages -and $Packages.Count -gt 0) { $Packages } else {
+        $profile = Get-DeviceProfile -Props $props
+        $probe = if ($Packages -and $Packages.Count -gt 0) { $Packages } elseif ($profile.IsVivo) {
+            @('com.android.contacts', 'com.android.mms', 'com.bbk.calendar', 'com.vivo.weather', 'com.android.BBKClock', 'com.android.filemanager', 'com.vivo.browser', 'com.vivo.gallery', 'com.bbk.appstore')
+        } else {
             @('com.android.contacts', 'com.android.mms', 'com.coloros.calendar', 'com.coloros.weather2', 'com.coloros.alarmclock', 'com.coloros.filemanager', 'com.heytap.browser')
         }
         $installed = Get-PackageSet

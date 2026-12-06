@@ -369,6 +369,48 @@ function Invoke-MediaBackup {
     return [pscustomobject]@{ OutputDir = $baseOut; Copied = $copied; Skipped = $skipped; Failed = $failed; Megabytes = $mb }
 }
 
+function Get-VivoFeedFlagItems {
+    return @(
+        @{ Ns = 'system'; Key = 'hiboard_enabled'; Val = '0'; Package = 'com.vivo.hiboard' }
+        @{ Ns = 'secure'; Key = 'simple_hiboard_enabled'; Val = '0'; Package = 'com.vivo.hiboard' }
+        @{ Ns = 'global'; Key = 'smart_launcher'; Val = '0'; Package = 'com.vivo.hiboard' }
+    )
+}
+
+function Get-ActiveFeedState {
+    param($Profile, $Installed, $Disabled)
+    $feedPkgs = @('com.coloros.assistantscreen', 'com.heytap.pictorial', 'com.mi.globalminusscreen', 'com.miui.android.fashiongallery', 'com.samsung.android.app.spage', 'com.vivo.hiboard')
+    $present = @($feedPkgs | Where-Object { $Installed.ContainsKey($_) })
+    $active = New-Object System.Collections.Generic.List[string]
+    if ($Profile -and $Profile.IsVivo) {
+        $items = Get-VivoFeedFlagItems
+        $vivoFlags = @{}
+        $cmd = ($items | ForEach-Object { "echo `"$($_.Ns)/$($_.Key)=`$(settings get $($_.Ns) $($_.Key))`"" }) -join '; '
+        $out = Invoke-Sh $cmd -AllowFail
+        foreach ($line in @($out -split "`r?`n")) {
+            if ($line -match '^([^=]+)=(.*)$') { $vivoFlags[$Matches[1].Trim()] = $Matches[2].Trim() }
+        }
+        foreach ($pkg in $present) {
+            if ($Disabled.ContainsKey($pkg)) { continue }
+            if ($pkg -eq 'com.vivo.hiboard') {
+                $isOn = $false
+                foreach ($pf in $items) {
+                    $fv = $vivoFlags[$pf.Ns + '/' + $pf.Key]
+                    if ($fv -and $fv -ne 'null' -and $fv -ne $pf.Val) { $isOn = $true; break }
+                }
+                if ($isOn) { [void]$active.Add($pkg) }
+            } else {
+                [void]$active.Add($pkg)
+            }
+        }
+    } else {
+        foreach ($pkg in $present) {
+            if (-not $Disabled.ContainsKey($pkg)) { [void]$active.Add($pkg) }
+        }
+    }
+    return [pscustomobject]@{ Present = $present; Active = $active.ToArray() }
+}
+
 function Get-DisplayCapabilities {
     param($Profile = $null, $Installed = $null, $Disabled = $null)
     Ensure-Device
@@ -405,10 +447,11 @@ function Get-DisplayCapabilities {
     $curAnim = (Invoke-Sh 'settings get global window_animation_scale' -AllowFail).Trim()
     $curMin = (Invoke-Sh 'settings get system min_refresh_rate' -AllowFail).Trim()
     $curPeak = (Invoke-Sh 'settings get system peak_refresh_rate' -AllowFail).Trim()
+    $curVivoHz = if ($Profile -and $Profile.IsVivo) { (Invoke-Sh 'settings get global vivo_screen_refresh_rate_mode' -AllowFail).Trim() } else { '' }
 
-    $feedTargets = @('com.coloros.assistantscreen', 'com.heytap.pictorial', 'com.mi.globalminusscreen', 'com.miui.android.fashiongallery', 'com.samsung.android.app.spage')
-    $feedPresent = @($feedTargets | Where-Object { $Installed.ContainsKey($_) })
-    $feedActive = @($feedPresent | Where-Object { -not $Disabled.ContainsKey($_) })
+    $feedState = Get-ActiveFeedState -Profile $Profile -Installed $Installed -Disabled $Disabled
+    $feedPresent = $feedState.Present
+    $feedActive = $feedState.Active
     $su = (Invoke-Sh 'command -v su || echo none' -AllowFail).Trim()
 
     return [pscustomobject]@{
@@ -420,6 +463,7 @@ function Get-DisplayCapabilities {
         CurAnimScale     = $(if ($curAnim -and $curAnim -ne 'null') { $curAnim } else { '1.0' })
         CurMinHz         = $(if ($curMin -and $curMin -ne 'null') { $curMin } else { '' })
         CurPeakHz        = $(if ($curPeak -and $curPeak -ne 'null') { $curPeak } else { '' })
+        CurVivoHzMode    = $(if ($curVivoHz -and $curVivoHz -ne 'null') { $curVivoHz } else { '' })
         FeedPresentCount = $feedPresent.Count
         FeedActiveCount  = $feedActive.Count
         HasRoot          = ($su -and $su -ne 'none')
@@ -446,9 +490,9 @@ function Get-GlobalizationStatus {
     $pwr = & $getSet 'secure' 'speech_assist_power_wakeup'
     $gmsSet = & $getSet 'global' 'oplus_gms_enable'
 
-    $feedPkgs = @('com.coloros.assistantscreen', 'com.heytap.pictorial', 'com.mi.globalminusscreen', 'com.miui.android.fashiongallery', 'com.samsung.android.app.spage')
-    $feedPresent = @($feedPkgs | Where-Object { $pkgs.ContainsKey($_) })
-    $feedActive = @($feedPresent | Where-Object { -not $disabled.ContainsKey($_) })
+    $feedState = Get-ActiveFeedState -Profile $prof -Installed $pkgs -Disabled $disabled
+    $feedPresent = $feedState.Present
+    $feedActive = $feedState.Active
 
     $linkPkgs = @('com.oplus.heysynergy', 'com.oplus.synergy')
     $linkPresent = @($linkPkgs | Where-Object { $pkgs.ContainsKey($_) })
@@ -456,8 +500,22 @@ function Get-GlobalizationStatus {
 
     $adPkgsColor = @('com.opos.ads', 'com.oplus.statistics.rom', 'com.oplus.metis', 'com.oplus.logkit', 'com.oplus.crashbox', 'com.oplus.commercial', 'com.nearme.instant.platform')
     $adPkgsMi = @('com.miui.msa.global', 'com.miui.systemAdSolution', 'com.miui.analytics')
+    $adPkgsVivo = @('com.vivo.ad', 'com.vivo.easyshare.ad', 'com.vivo.apprecommend')
     $adActiveColor = @($adPkgsColor | Where-Object { $pkgs.ContainsKey($_) -and -not $disabled.ContainsKey($_) })
     $adActiveMi = @($adPkgsMi | Where-Object { $pkgs.ContainsKey($_) -and -not $disabled.ContainsKey($_) })
+    $adActiveVivo = @($adPkgsVivo | Where-Object { $pkgs.ContainsKey($_) -and -not $disabled.ContainsKey($_) })
+    $vivoAdFlagsOk = $true
+    if ($prof.IsVivo) {
+        $adProfVivo = Get-SmartAdProfile -Profile $prof
+        foreach ($fl in $adProfVivo.Flags) {
+            $curFl = & $getSet $fl.Ns $fl.Key
+            if ($fl.Key -in @('vivo_ad_switch', 'personalized_ad_enabled')) {
+                if ($curFl -ne $fl.Val) { $vivoAdFlagsOk = $false; break }
+            } elseif ($curFl -and $curFl -ne 'null' -and $curFl -ne $fl.Val) {
+                $vivoAdFlagsOk = $false; break
+            }
+        }
+    }
 
     $hasNfcHw = $true
     try {
@@ -493,7 +551,7 @@ function Get-GlobalizationStatus {
 
     # 1. Боковой экран Breeno / Minus Screen
     if ($feedPresent.Count -eq 0) {
-        $items.Add((& $makeRow 'breeno_feed' 'Боковой свайп: убрать китайский Breeno Feed / Minus Screen' 'Экран' $false $false 'NotNeeded' 'Не требуется' 'Постоянно (после OTA проверить)' 'На этой прошивке нет Breeno Feed / Minus Screen / Samsung Free'))
+        $items.Add((& $makeRow 'breeno_feed' 'Боковой свайп: убрать китайский Breeno Feed / Minus Screen' 'Экран' $false $false 'NotNeeded' 'Не требуется' 'Постоянно (после OTA проверить)' 'На этой прошивке нет Breeno Feed / OriginOS Minus Screen / Samsung Free'))
     } elseif ($feedActive.Count -eq 0) {
         $items.Add((& $makeRow 'breeno_feed' 'Боковой свайп: убрать китайский Breeno Feed / Minus Screen' 'Экран' $true $false 'Applied' 'Применён' 'Постоянно (после OTA проверить)' 'Боковой рекламный экран уже отключён'))
     } else {
@@ -501,10 +559,12 @@ function Get-GlobalizationStatus {
     }
 
     # 2. GMS
-    if ($pkgs.ContainsKey('com.google.android.gms') -and ($gmsSet -ne '0') -and (-not $prof.IsCn)) {
+    $gmsActive = $pkgs.ContainsKey('com.google.android.gms') -and (-not $disabled.ContainsKey('com.google.android.gms'))
+    if ($gmsActive -and ($gmsSet -ne '0') -and (-not $prof.IsCn)) {
         $items.Add((& $makeRow 'gms_doze' 'Активировать GMS + проверка Play Маркета' 'Google' $true $false 'Applied' 'Уже так (Global)' 'Постоянно' 'На Global-прошивке сервисы Google уже встроены и активны'))
-    } elseif ($pkgs.ContainsKey('com.google.android.gms') -and ($gmsSet -ne '0')) {
-        $items.Add((& $makeRow 'gms_doze' 'Активировать GMS + проверка Play Маркета' 'Google' $true $true 'Applied' 'Применён' 'Постоянно' 'oplus_gms_enable=1 + Doze whitelist для GMS/Play'))
+    } elseif ($gmsActive -and ($gmsSet -ne '0')) {
+        $gmsDesc = if ($prof.IsColorOs) { 'oplus_gms_enable=1 + Doze whitelist для GMS/Play' } else { 'GMS активен + Doze whitelist для GMS/Play' }
+        $items.Add((& $makeRow 'gms_doze' 'Активировать GMS + проверка Play Маркета' 'Google' $true $true 'Applied' 'Применён' 'Постоянно' $gmsDesc))
     } else {
         $items.Add((& $makeRow 'gms_doze' 'Активировать GMS + проверка Play Маркета' 'Google' $false $true 'Pending' 'Не применён' 'Постоянно' 'Включит Google Mobile Services и белый список Doze'))
     }
@@ -522,14 +582,24 @@ function Get-GlobalizationStatus {
     if (-not $hasNfcHw) {
         $items.Add((& $makeRow 'nfc' 'NFC-оплата (Mir Pay / SberPay / T-Pay приоритет)' 'Платежи' $false $false 'NotSupported' 'Нет NFC' 'Постоянно' 'Устройство не сообщает о наличии NFC-чипа'))
     } elseif (($nfc -eq '1') -and (& $isOff 'com.finshell.wallet') -and (& $isOff 'com.unionpay.tsmservice')) {
-        $items.Add((& $makeRow 'nfc' 'NFC-оплата (Mir Pay / SberPay / T-Pay приоритет)' 'Платежи' $true $false 'Applied' 'Применён' 'Постоянно' 'nfc_payment_foreground=1, FinShell/UnionPay отключены или отсутствуют'))
+        $nfcDesc = 'nfc_payment_foreground=1, FinShell/UnionPay отключены или отсутствуют'
+        if ($prof.IsVivo -and -not (& $isOff 'com.vivo.pay')) {
+            $nfcDesc += ' (при конфликте с Mir Pay отключите com.vivo.pay)'
+        }
+        $items.Add((& $makeRow 'nfc' 'NFC-оплата (Mir Pay / SberPay / T-Pay приоритет)' 'Платежи' $true $false 'Applied' 'Применён' 'Постоянно' $nfcDesc))
     } else {
         $items.Add((& $makeRow 'nfc' 'NFC-оплата (Mir Pay / SberPay / T-Pay приоритет)' 'Платежи' $false $true 'Pending' 'Не применён' 'Постоянно' 'nfc_payment_foreground=1 + отключение FinShell и UnionPay TSM'))
     }
 
     # 5. Реклама и телеметрия оболочки
-    if (-not ($prof.IsColorOs -or $prof.IsXiaomi)) {
+    if (-not ($prof.IsColorOs -or $prof.IsXiaomi -or $prof.IsVivo)) {
         $items.Add((& $makeRow 'ads' 'Отключить китайскую рекламу и телеметрию оболочки' 'Приватность' $false $false 'NotNeeded' 'Через Умную рекламорезку' 'Постоянно (после OTA проверить)' ('На ' + $prof.RomName + ' реклама ColorOS/MIUI отсутствует; используйте «Умная рекламорезка» или AdGuard DNS')))
+    } elseif ($prof.IsVivo) {
+        if ($adActiveVivo.Count -eq 0 -and $vivoAdFlagsOk) {
+            $items.Add((& $makeRow 'ads' 'Отключить китайскую рекламу и телеметрию оболочки' 'Приватность' $true $false 'Applied' 'Применён' 'Постоянно (после OTA проверить)' 'Рекламные флаги и демоны OriginOS отключены'))
+        } else {
+            $items.Add((& $makeRow 'ads' 'Отключить китайскую рекламу и телеметрию оболочки' 'Приватность' $false $true 'Pending' 'Не применён' 'Постоянно (после OTA проверить)' 'Отключение рекламных флагов, рекомендаций и демонов OriginOS / FuntouchOS'))
+        }
     } elseif (($prof.IsColorOs -and $adActiveColor.Count -eq 0 -and ($adSw -eq '0' -or -not $prof.IsCn)) -or ($prof.IsXiaomi -and $adActiveMi.Count -eq 0)) {
         $items.Add((& $makeRow 'ads' 'Отключить китайскую рекламу и телеметрию оболочки' 'Приватность' $true $false 'Applied' 'Применён' 'Постоянно (после OTA проверить)' 'Системные рекламные пакеты уже отключены или отсутствуют'))
     } else {
@@ -596,20 +666,26 @@ function Invoke-DisplayTweaks {
     Ensure-Device
     switch ($Action) {
         'anim05' {
+            $snap = $null
+            try { $snap = New-RestorePoint -Reason 'display-anim05' } catch { }
             Set-SettingsSafe @(
                 @{ Ns = 'global'; Key = 'window_animation_scale'; Val = '0.5' }
                 @{ Ns = 'global'; Key = 'transition_animation_scale'; Val = '0.5' }
                 @{ Ns = 'global'; Key = 'animator_duration_scale'; Val = '0.5' }
             )
             Ok 'Анимации ускорены до 0.5x [Постоянно, до смены или сброса].'
+            if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
         }
         'anim10' {
+            $snap = $null
+            try { $snap = New-RestorePoint -Reason 'display-anim10' } catch { }
             Set-SettingsSafe @(
                 @{ Ns = 'global'; Key = 'window_animation_scale'; Val = '1.0' }
                 @{ Ns = 'global'; Key = 'transition_animation_scale'; Val = '1.0' }
                 @{ Ns = 'global'; Key = 'animator_duration_scale'; Val = '1.0' }
             )
             Ok 'Анимации возвращены к стандарту (1.0x) [Постоянно].'
+            if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
         }
         'maxhz' {
             $caps = Get-DisplayCapabilities
@@ -627,19 +703,62 @@ function Invoke-DisplayTweaks {
                 Warn ('Запрошено ' + $hzInt + ' Гц, но матрица поддерживает максимум ' + $caps.MaxHz + ' Гц. Ставлю ' + $caps.MaxHz + ' Гц.')
                 $targetHz = [string]$caps.MaxHz
             }
-            Set-SettingsSafe @(
+            $snap = $null
+            try { $snap = New-RestorePoint -Reason 'display-maxhz' } catch { }
+            $hzSettings = @(
                 @{ Ns = 'system'; Key = 'min_refresh_rate'; Val = $targetHz }
                 @{ Ns = 'system'; Key = 'peak_refresh_rate'; Val = $targetHz }
             )
+            if ($caps.Profile -and $caps.Profile.IsVivo) {
+                $hzSettings += @{ Ns = 'global'; Key = 'vivo_screen_refresh_rate_mode'; Val = $targetHz }
+            }
+            Set-SettingsSafe $hzSettings
             $supTxt = if ($caps.Rates.Count -gt 0) { ' (матрица: ' + ($caps.Rates -join '/') + ' Гц)' } else { '' }
             Ok ('Установлена максимальная герцовка: ' + $targetHz + ' Гц' + $supTxt + ' [Постоянно, LTPO/режим энергосбережения может снижать в простое].')
+            if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
         }
         'autohz' {
-            Invoke-Sh 'settings delete system min_refresh_rate' -AllowFail | Out-Null
-            Invoke-Sh 'settings delete system peak_refresh_rate' -AllowFail | Out-Null
+            $snap = $null
+            try { $snap = New-RestorePoint -Reason 'display-autohz' } catch { }
+            $autoSettings = @(
+                @{ Ns = 'system'; Key = 'min_refresh_rate'; Val = '' }
+                @{ Ns = 'system'; Key = 'peak_refresh_rate'; Val = '' }
+            )
+            $prof = Get-DeviceProfile
+            if ($prof -and $prof.IsVivo) {
+                $autoSettings += @{ Ns = 'global'; Key = 'vivo_screen_refresh_rate_mode'; Val = '1' }
+            }
+            Set-SettingsSafe $autoSettings
             Ok 'Возвращена адаптивная герцовка (Авто) [Постоянно].'
+            if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
         }
         'feed_off' {
+            $prof = Get-DeviceProfile
+            if ($prof -and $prof.IsVivo) {
+                $installed = Get-PackageSet
+                $disabled = Get-PackageSet @('-d')
+                $feedState = Get-ActiveFeedState -Profile $prof -Installed $installed -Disabled $disabled
+                $hasMag = ($installed.ContainsKey('com.vivo.magazine') -and -not $disabled.ContainsKey('com.vivo.magazine'))
+                if ($feedState.Active.Count -eq 0) {
+                    Ok 'Левый экран OriginOS (HiBoard) уже выключен — действие не требуется.'
+                    if ($hasMag) { Say '  Примечание: журнал обоев (com.vivo.magazine) на OriginOS 7 отключается только вручную: Настройки -> Экран блокировки и обои -> Плакаты экрана блокировки.' }
+                    return
+                }
+                $snap = $null
+                try { $snap = New-RestorePoint -Reason 'feed-off' } catch { }
+                $flagItems = @(Get-VivoFeedFlagItems | Where-Object { $installed.ContainsKey($_.Package) })
+                if ($flagItems.Count -gt 0) {
+                    Set-SettingsSafe $flagItems
+                }
+                if ($script:LastSettingsResult -and $script:LastSettingsResult.Failed -eq 0) {
+                    Ok 'Настройки левого экрана OriginOS выключены [Постоянно, проверить после OTA].'
+                } elseif ($script:LastSettingsResult) {
+                    Warn ('Не все настройки левого экрана применились (' + $script:LastSettingsResult.Ok + ' из ' + $script:LastSettingsResult.Total + ').')
+                }
+                if ($hasMag) { Say '  Примечание: журнал обоев (com.vivo.magazine) на OriginOS 7 отключается только вручную: Настройки -> Экран блокировки и обои -> Плакаты экрана блокировки.' }
+                if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
+                return
+            }
             $targets = @('com.coloros.assistantscreen', 'com.heytap.pictorial', 'com.mi.globalminusscreen', 'com.miui.android.fashiongallery', 'com.samsung.android.app.spage')
             $installed = Get-PackageSet
             $disabled = Get-PackageSet @('-d')
@@ -649,7 +768,7 @@ function Invoke-DisplayTweaks {
                 return
             }
             $changed = Invoke-PackageToggleBatch -Packages $toDisable -Action 'Disable' -Reason 'feed-off' -Note 'отключение китайского бокового экрана'
-            if ($changed) { Ok 'Боковой экран отключён [Постоянно, после крупного OTA проверить повторно].' } else { Ok 'Уже отключён или отсутствует на прошивке' }
+            if ($changed) { Ok 'Боковой экран отключён [Постоянно, после крупного OTA проверить повторно].' } else { Warn 'Боковой экран не удалось отключить — см. ошибки выше.' }
         }
         'dev_menu' {
             Invoke-Sh 'am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS' -AllowFail | Out-Null
@@ -684,6 +803,9 @@ function Invoke-DisplayTweaks {
             Say ((T '  Частоты матрицы:  ') + $ratesStr)
             Say ('  Шкала анимаций:   ' + $caps.CurAnimScale)
             Say ('  Герцовка мин/пик: ' + $(if ($caps.CurMinHz) { $caps.CurMinHz } else { (T 'авто') }) + ' / ' + $(if ($caps.CurPeakHz) { $caps.CurPeakHz } else { (T 'авто') }))
+            if ($caps.CurVivoHzMode) {
+                Say ('  Режим vivo Hz:    ' + $(if ($caps.CurVivoHzMode -eq '1') { (T 'авто (1)') } else { $caps.CurVivoHzMode + ' ' + (T 'Гц') }))
+            }
         }
     }
 }
@@ -1363,10 +1485,12 @@ function Invoke-CnPushBoost {
     param(
         [switch]$Apply,
         [switch]$GmsOnly,
-        [switch]$NoFreezer
+        [switch]$NoFreezer,
+        [switch]$AodWhitelist
     )
     Ensure-Device
     $prof = Get-DeviceProfile
+    $isVivo = ($prof.IsVivo -or $prof.Family -eq 'vivo / iQOO')
     $installed = Get-PackageSet
     $disabled = Get-PackageSet @('-d')
     $third = Get-PackageSet @('-3')
@@ -1392,26 +1516,69 @@ function Invoke-CnPushBoost {
     $phantomCur = (Invoke-Sh 'settings get global settings_enable_monitor_phantom_procs' -AllowFail).Trim()
     $freezerCur = (Invoke-Sh 'device_config get activity_manager_native_boot use_freezer' -AllowFail).Trim()
 
+    $aodKey = 'allow_notification_applist_v3'
+    $aodRaw = ''
+    $aodExisting = @()
+    $aodMissing = @()
+    if ($isVivo) {
+        $aodRaw = (Invoke-Sh ('settings get secure ' + $aodKey) -AllowFail).Trim()
+        if ($aodRaw -eq 'null' -or -not $aodRaw) {
+            $altRaw = (Invoke-Sh 'settings get secure allow_notification_applist' -AllowFail).Trim()
+            if ($altRaw -and $altRaw -ne 'null') { $aodKey = 'allow_notification_applist'; $aodRaw = $altRaw }
+            else { $aodRaw = '' }
+        }
+        $aodExisting = @($aodRaw -split ';' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        $aodSet = @{}
+        foreach ($ep in $aodExisting) { $aodSet[$ep] = $true }
+        foreach ($tp in $targets) {
+            if (-not $aodSet.ContainsKey($tp)) { $aodMissing += $tp }
+        }
+    }
+
     Head ('CN Пуш-буст и анти-заморозка (' + $prof.Model + ')')
-    if (-not $prof.IsCn -and $prof.RomFamily -notin @('coloros', 'hyperos', 'miui')) {
-        Say '  Примечание: на Global Pixel/AOSP пуши обычно работают без агрессивного Doze; буст нужен в основном для CN-прошивок ColorOS / HyperOS.'
+    if (-not $prof.IsCn -and $prof.RomFamily -notin @('coloros', 'hyperos', 'miui', 'originos', 'funtouchos')) {
+        Say '  Примечание: на Global Pixel/AOSP пуши обычно работают без агрессивного Doze; буст нужен в основном для CN-прошивок ColorOS / HyperOS / OriginOS.'
     }
     Say ('  Целевых пакетов (GMS + сторонние в фоне): ' + $targets.Count)
     Say ('  Дочерние процессы (phantom_procs): ' + $(if ($phantomCur -and $phantomCur -ne 'null') { $phantomCur } else { 'по умолчанию' }) + ' -> 0')
     Say ('  Заморозка кеша (use_freezer):      ' + $(if ($freezerCur -and $freezerCur -ne 'null') { $freezerCur } else { 'по умолчанию' }) + ' -> false')
+    if ($isVivo) {
+        Say ('  Белый список AOD (' + $aodKey + '): в списке ' + $aodExisting.Count + ', отсутствует целевых: ' + $aodMissing.Count)
+    }
 
     $okCount = 0
     if ($Apply) {
         $snap = $null
         try { $snap = New-RestorePoint -Reason 'pushboost' -Packages @($targets) } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
+        $idleMap = @{}
+        foreach ($w in @(Get-DeviceIdleWhitelist)) { if ($w) { $idleMap[$w] = $true } }
+        $batchAppOps = @{}
+        if (Get-Command -Name 'Get-AppOpsModesBatch' -ErrorAction SilentlyContinue) {
+            $batchAppOps = Get-AppOpsModesBatch -Packages @($targets) -Ops @('RUN_ANY_IN_BACKGROUND', 'RUN_IN_BACKGROUND', 'WAKE_LOCK')
+        }
         foreach ($p in $targets) {
             try {
-                [void](Set-ToolDeviceIdle -Package $p)
-                [void](Set-ToolAppOps -Package $p -Op 'RUN_ANY_IN_BACKGROUND' -Mode 'allow')
-                [void](Set-ToolAppOps -Package $p -Op 'WAKE_LOCK' -Mode 'allow')
+                [void](Set-ToolDeviceIdle -Package $p -KnownWhitelist $idleMap)
+                if ($batchAppOps[$p + '|RUN_ANY_IN_BACKGROUND'] -ne 'allow') {
+                    [void](Set-ToolAppOps -Package $p -Op 'RUN_ANY_IN_BACKGROUND' -Mode 'allow')
+                }
+                if ($batchAppOps[$p + '|WAKE_LOCK'] -ne 'allow') {
+                    [void](Set-ToolAppOps -Package $p -Op 'WAKE_LOCK' -Mode 'allow')
+                }
                 $okCount++
             } catch {
                 Say ('  пропуск ' + $p + ': ' + (Format-AdbError $_.Exception.Message))
+            }
+        }
+        $needRunInBg = @($targets | Where-Object { $batchAppOps[$_ + '|RUN_IN_BACKGROUND'] -ne 'allow' })
+        for ($start = 0; $start -lt $needRunInBg.Count; $start += 40) {
+            $chunk = @($needRunInBg[$start..([Math]::Min($start + 39, $needRunInBg.Count - 1))])
+            if ($chunk.Count -gt 0) {
+                Invoke-Sh ('for p in ' + ($chunk -join ' ') + '; do cmd appops set $p RUN_IN_BACKGROUND allow; done') -AllowFail | Out-Null
+                foreach ($rp in $chunk) {
+                    $prevMode = if ($batchAppOps[$rp + '|RUN_IN_BACKGROUND']) { [string]$batchAppOps[$rp + '|RUN_IN_BACKGROUND'] } else { 'default' }
+                    Write-Journal 'appops' $rp 'AppOps' 'ok' '' 'RUN_IN_BACKGROUND' $prevMode 'allow'
+                }
             }
         }
         if (-not $NoFreezer) {
@@ -1426,16 +1593,41 @@ function Invoke-CnPushBoost {
             if ($frzAfter -eq 'false') { Ok '  use_freezer = false (заморозка кешированных приложений отключена) [Постоянно, проверить после OTA]' }
             else { Say '  use_freezer: отключите «Приостановить работу кешированных приложений» в Параметрах разработчика вручную и перезагрузите.' }
         }
+        if ($isVivo -and $AodWhitelist) {
+            if ($aodMissing.Count -eq 0) {
+                Ok ('  AOD-список (' + $aodKey + '): все целевые приложения уже добавлены.')
+            } else {
+                $merged = (@($aodExisting) + @($aodMissing) | Where-Object { $_ } | Select-Object -Unique)
+                $val = ($merged -join ';') + ';'
+                try {
+                    [void](Set-ToolSetting -Namespace 'secure' -Key $aodKey -Value $val)
+                    Ok ('  AOD-список (' + $aodKey + '): добавлено приложений: ' + $aodMissing.Count + ' [Постоянно]')
+                } catch {
+                    Warn ('  AOD-список (' + $aodKey + '): ' + $_.Exception.Message)
+                }
+            }
+        }
         Ok ('Готово: фон и Doze whitelist разрешены для ' + $okCount + ' из ' + $targets.Count + ' приложений [Постоянно].')
         if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
     } else {
-        Say '  Запуск: .\toolkit.ps1 pushboost -Apply [-GmsOnly] [-NoFreezer]'
+        $hint = '  Запуск: .\toolkit.ps1 pushboost -Apply [-GmsOnly] [-NoFreezer]'
+        if ($isVivo) { $hint += ' [-AodWhitelist]' }
+        Say $hint
     }
 
     Say ''
-    Warn 'ВАЖНО для CN ColorOS 16/17 (без этого пуши всё равно могут пропадать):'
-    Say '  1. Клонирование (Clone Phone): если приложения переносились клоном со старого телефона, FCM push-токены часто ломаются — переустановите мессенджеры и банки с нуля!'
-    Say '  2. На телефоне: Автозапуск = вкл + Связанный запуск = вкл + «замочек» в недавних (для моделей вроде Find X6 обязательно).'
-    Say '  3. Gmail: три полоски -> Настройки -> аккаунт -> «Уведомления о входящих» -> «Уведомлять о каждом сообщении» (вкл).'
-    Say '  4. После правок перезагрузите телефон.'
+    if ($isVivo) {
+        Warn 'ВАЖНО для vivo OriginOS (без этого пуши и иконки AOD всё равно могут пропадать):'
+        Say '  1. Автозапуск и Связанный запуск: откройте .\toolkit.ps1 autostart (или iManager -> Приложения -> Автозапуск) и включите для нужных программ.'
+        Say '  2. Батарея приложения: выберите «Высокое фоновое энергопотребление» / «Разрешить использование в фоновом режиме».'
+        Say '  3. Настройки -> Батарея -> Управление энергосбережением: выключите «Оптимизацию режима ожидания во сне» и отключение сети при выключенном экране.'
+        Say '  4. Закрепите мессенджеры «замочком» в недавних; если приложения переносились клонированием — переустановите их с нуля для обновления FCM-токенов.'
+        Say '  5. Если иконки на AOD пропадут после перезагрузки: Настройки -> Экран и обои -> AOD -> выключите и снова включите «Уведомления на выключенном экране».'
+    } else {
+        Warn 'ВАЖНО для CN ColorOS 16/17 (без этого пуши всё равно могут пропадать):'
+        Say '  1. Клонирование (Clone Phone): если приложения переносились клоном со старого телефона, FCM push-токены часто ломаются — переустановите мессенджеры и банки с нуля!'
+        Say '  2. На телефоне: Автозапуск = вкл + Связанный запуск = вкл + «замочек» в недавних (для моделей вроде Find X6 обязательно).'
+        Say '  3. Gmail: три полоски -> Настройки -> аккаунт -> «Уведомления о входящих» -> «Уведомлять о каждом сообщении» (вкл).'
+        Say '  4. После правок перезагрузите телефон.'
+    }
 }
