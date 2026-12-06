@@ -222,7 +222,7 @@ function Invoke-Adb {
             try { $p.Kill() } catch { }
             try { $p.Dispose() } catch { }
             $sw.Stop()
-            Write-AdbTrace -Args $Arguments -Code -1 -Ms $sw.ElapsedMilliseconds -ErrorText 'timeout'
+            Write-AdbTrace -Arguments $Arguments -Code -1 -Ms $sw.ElapsedMilliseconds -ErrorText 'timeout'
             try {
                 if ($script:AdbPath -notmatch '\.(cmd|bat)$') {
                     Start-Process -FilePath $script:AdbPath -ArgumentList 'reconnect' -NoNewWindow -ErrorAction SilentlyContinue | Out-Null
@@ -240,7 +240,7 @@ function Invoke-Adb {
             Start-Sleep -Milliseconds 300
             continue
         }
-        Write-AdbTrace -Args $Arguments -Code $code -Ms $sw.ElapsedMilliseconds -ErrorText $(if ($code -ne 0) { $err.Trim() } else { '' })
+        Write-AdbTrace -Arguments $Arguments -Code $code -Ms $sw.ElapsedMilliseconds -ErrorText $(if ($code -ne 0) { $err.Trim() } else { '' })
         if ($code -ne 0) {
             $msg = @($err.Trim(), $out.Trim()) | Where-Object { $_ }
             if (-not $msg) { $msg = @("код $code") }
@@ -253,13 +253,13 @@ function Invoke-Adb {
 }
 
 function Write-AdbTrace {
-    param([string[]]$Args, [int]$Code, [long]$Ms, [string]$ErrorText = '')
+    param([string[]]$Arguments, [int]$Code, [long]$Ms, [string]$ErrorText = '')
     if (-not $script:LogsDir) { return }
     try {
         $traceFile = Join-Path $script:LogsDir 'adb.jsonl'
         $entry = [ordered]@{
             time = (Get-Date -Format 's')
-            cmd  = (($Args | Select-Object -First 6) -join ' ')
+            cmd  = (($Arguments | Select-Object -First 6) -join ' ')
             rc   = $Code
             ms   = $Ms
         }
@@ -466,20 +466,31 @@ function Get-AppNames {
     $revision = Get-ShortHash ($Props['ro.build.fingerprint'] + '|' + $Props['ro.build.display.id'])
     $langTag = if ((Get-Lang) -eq 'en') { '-en' } else { '' }
     $cacheFile = Join-Path $script:DataDir ('labels-' + $script:DeviceHash + $langTag + '.json')
+    $cachedMap = @{}
+    $missingSet = @{}
     if (Test-Path -LiteralPath $cacheFile) {
         try {
             $saved = Get-Content -LiteralPath $cacheFile -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($saved.names) {
                 foreach ($p in $saved.names.PSObject.Properties) {
-                    if (-not $names.ContainsKey($p.Name)) { $names[$p.Name] = [string]$p.Value }
+                    $v = [string]$p.Value
+                    $cachedMap[$p.Name] = $v
+                    if (-not $names.ContainsKey($p.Name)) { $names[$p.Name] = $v }
+                }
+            }
+            if ($saved.revision -eq $revision -and $saved.missing) {
+                foreach ($mp in @($saved.missing)) {
+                    $ms = [string]$mp
+                    if ($ms) { $missingSet[$ms] = $true }
                 }
             }
         } catch { }
     }
 
-    $unknown = @($Packages | Where-Object { $_ -and (Test-PackageName $_) -and -not $names.ContainsKey($_) } | Sort-Object -Unique)
+    $unknown = @($Packages | Where-Object { $_ -and (Test-PackageName $_) -and -not $names.ContainsKey($_) -and -not $missingSet.ContainsKey($_) } | Sort-Object -Unique)
     if ($unknown.Count -eq 0) { return $names }
 
+    $seenInOutput = @{}
     for ($start = 0; $start -lt $unknown.Count; $start += 20) {
         $batch = @($unknown[$start..([Math]::Min($start + 19, $unknown.Count - 1))])
         Write-Ui ("Названия приложений: $start из $($unknown.Count)") 'info'
@@ -489,6 +500,7 @@ function Get-AppNames {
         for ($i = 0; $i -lt $lines.Count; $i++) {
             $p = $lines[$i]
             if ($batch -contains $p) {
+                $seenInOutput[$p] = $true
                 $label = ''
                 if (($i + 1) -lt $lines.Count -and ($batch -notcontains $lines[$i + 1])) {
                     $label = $lines[$i + 1]
@@ -502,9 +514,18 @@ function Get-AppNames {
             }
         }
     }
+    foreach ($p in $unknown) {
+        if ($names.ContainsKey($p)) { $cachedMap[$p] = $names[$p] }
+        elseif ($seenInOutput.ContainsKey($p)) { $missingSet[$p] = $true }
+    }
     try {
-        $save = [ordered]@{ revision = $revision; names = @{} }
-        foreach ($p in $Packages) { if ($p -and $names.ContainsKey($p)) { $save.names[$p] = $names[$p] } }
+        $saveNames = [ordered]@{}
+        foreach ($k in ($cachedMap.Keys | Sort-Object)) { $saveNames[$k] = $cachedMap[$k] }
+        $save = [ordered]@{
+            revision = $revision
+            names    = $saveNames
+            missing  = @($missingSet.Keys | Sort-Object)
+        }
         ($save | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $cacheFile -Encoding UTF8
     } catch { }
     return $names
@@ -609,6 +630,9 @@ function Format-AdbError {
     if (-not $t) { return $t }
     if ($t -match 'only root can delete system app') {
         return 'Android 17 запрещает удалять системные приложения без root. Пакет можно только отключить.'
+    }
+    if ($t -match 'Cannot disable .+ no root permission') {
+        return 'Прошивка (OriginOS / Android) запрещает отключать и удалять этот системный пакет без root.'
     }
     if ($t -match 'Cannot disable system packages') {
         return 'Прошивка запрещает отключать системные приложения. Без root пакет не убрать: помогает Canta + Shizuku на самом телефоне.'

@@ -959,7 +959,8 @@ function Gui-UnlockPrepDialog {
         $script:UnlockSearchUrl = 'https://xdaforums.com/search/?q=' + $q
         $script:UnlockRestoreList = @($u.NeedsRestoreList)
         $vTxt = if ($u.Verdict) { "`r`n" + (T 'Вердикт: ') + $u.Verdict } else { '' }
-        $lbl.Text = ($u.Profile.Family + ' ' + $u.Profile.Model + ' (' + $u.Profile.RomName + ') | ' + (T 'Загрузчик: ') + $u.BootState + ' | OEM Unlock: ' + $u.OemAllowed + $vTxt + "`r`n" + $u.BrandRule)
+        $oemTxt = if ($u.OemAllowed) { $u.OemAllowed } else { (T 'н/д') }
+        $lbl.Text = ($u.Profile.Family + ' ' + $u.Profile.Model + ' (' + $u.Profile.RomName + ') | ' + (T 'Загрузчик: ') + $u.BootState + ' | OEM Unlock: ' + $oemTxt + $vTxt + "`r`n" + $u.BrandRule)
         if ($u.VerdictLevel -eq 'Ok') { $lbl.ForeColor = $th.Ok } elseif ($u.VerdictLevel -eq 'Bad') { $lbl.ForeColor = $th.Bad } else { $lbl.ForeColor = $th.Warn }
         foreach ($s in $u.Services) {
             $idx = $grid.Rows.Add($s.Package, (T $s.Note), $s.Status)
@@ -1005,13 +1006,18 @@ function Gui-DisplayTweaksDialog {
 
     $lblCaps = New-Object System.Windows.Forms.Label
     $lblCaps.Dock = 'Fill'; $lblCaps.UseMnemonic = $false; $lblCaps.ForeColor = $th.TextDim
-    if ($caps) {
-        $rTxt = if ($caps.Rates.Count -gt 0) { ($caps.Rates -join '/') + ' Гц (макс. ' + $caps.MaxHz + ' Гц)' } else { (T 'не определена') }
-        $fTxt = if ($caps.FeedPresentCount -eq 0) { T 'боковой экран отсутствует' } elseif ($caps.FeedActiveCount -eq 0) { T 'боковой экран уже отключён' } else { T 'боковой экран активен' }
-        $lblCaps.Text = (T 'Матрица: ') + $rTxt + ' · ' + (T 'Анимации: ') + $caps.CurAnimScale + 'x · ' + $fTxt
-    } else {
-        $lblCaps.Text = T 'Подключите телефон и нажмите «Анализировать» для авто-определения частот матрицы.'
+    $refreshCapsLbl = {
+        param($CurCaps)
+        if ($CurCaps) {
+            $rTxt = if ($CurCaps.Rates.Count -gt 0) { ($CurCaps.Rates -join '/') + ' Гц (макс. ' + $CurCaps.MaxHz + ' Гц)' } else { (T 'не определена') }
+            $fTxt = if ($CurCaps.FeedPresentCount -eq 0) { T 'боковой экран отсутствует' } elseif ($CurCaps.FeedActiveCount -eq 0) { T 'боковой экран уже отключён' } else { T 'боковой экран активен' }
+            $vivoTxt = if ($CurCaps.CurVivoHzMode) { ' · vivo Hz: ' + $(if ($CurCaps.CurVivoHzMode -eq '1') { (T 'авто (1)') } else { $CurCaps.CurVivoHzMode + ' ' + (T 'Гц') }) } else { '' }
+            $lblCaps.Text = (T 'Матрица: ') + $rTxt + $vivoTxt + ' · ' + (T 'Анимации: ') + $CurCaps.CurAnimScale + 'x · ' + $fTxt
+        } else {
+            $lblCaps.Text = T 'Подключите телефон и нажмите «Анализировать» для авто-определения частот матрицы.'
+        }
     }
+    & $refreshCapsLbl $caps
     $lay.Controls.Add($lblCaps, 0, 0)
 
     $flow = New-Object System.Windows.Forms.FlowLayoutPanel
@@ -1039,7 +1045,7 @@ function Gui-DisplayTweaksDialog {
         @{ Text = 'Вернуть анимации (1.0x)  [Постоянно]'; Act = 'anim10'; Acc = $false; On = $true; Hint = 'Возвращает стандартную скорость анимаций Android (1.0x). Сохраняется после перезагрузки.' },
         @{ Text = $maxHzText; Act = 'maxhz'; Acc = $true; On = $maxHzOn; Hint = 'Читает supportedModes из dumpsys display и ставит min/peak_refresh_rate на реальный максимум вашей матрицы (60/90/120/144 Гц). Сохраняется после ребута, но LTPO/энергосбережение могут снижать частоту в простое.' },
         @{ Text = 'Вернуть Авто-герцовку (адаптивную)  [Постоянно]'; Act = 'autohz'; Acc = $false; On = $true; Hint = 'Удаляет ручное переопределение min/peak_refresh_rate и возвращает заводскую адаптивную герцовку. Сохраняется постоянно.' },
-        @{ Text = $feedText; Act = 'feed_off'; Acc = $true; On = $feedNeeded; Hint = 'Отключает китайскую/фирменную ленту слева (Breeno Feed, Mi Minus Screen, Samsung Free) с точкой восстановления. Сохраняется постоянно, но может вернуться после крупного OTA.' },
+        @{ Text = $feedText; Act = 'feed_off'; Acc = $true; On = $feedNeeded; Hint = 'Отключает китайскую/фирменную ленту слева (Breeno Feed, OriginOS Minus Screen, Mi Minus Screen, Samsung Free) с точкой восстановления. Сохраняется постоянно, но может вернуться после крупного OTA.' },
         @{ Text = 'Включить Wi-Fi ADB (TCP 5555)  [До перезагрузки]'; Act = 'wifi_adb_on'; Acc = $true; On = $true; Hint = 'Открывает отладку по Wi-Fi (adb tcpip 5555 + adb connect). ДЕЙСТВУЕТ ТОЛЬКО ДО ПЕРЕЗАГРУЗКИ ТЕЛЕФОНА — после ребута нужно включить снова по кабелю.' },
         @{ Text = 'Открыть Параметры разработчика  [Однократно]'; Act = 'dev_menu'; Acc = $false; On = $true; Hint = 'Открывает системный экран Параметров разработчика на телефоне для ручных тумблеров (OEM Unlock, USB-отладка и т.п.).' },
         @{ Text = 'Открыть скрытое меню сети (*#*#4636#*#*)  [Однократно]'; Act = 'radio_menu'; Acc = $false; On = $true; Hint = 'Открывает инженерный экран RadioInfo (выбор NR/LTE/VoLTE, диагностика сети). На некоторых прошивках может быть заблокировано вендором.' }
@@ -1056,7 +1062,12 @@ function Gui-DisplayTweaksDialog {
         }
         $actCode = $btnDef.Act
         $b.Add_Click({
-            try { Invoke-DisplayTweaks -Action $actCode } catch { $null = Show-Msg $_.Exception.Message, (T 'Твики экрана'), 'OK', 'Warning' }
+            try {
+                Invoke-DisplayTweaks -Action $actCode
+                try { & $refreshCapsLbl (Get-DisplayCapabilities) } catch { }
+                if (Get-Command -Name 'Gui-FillRestore' -ErrorAction SilentlyContinue) { Gui-FillRestore }
+                if (Get-Command -Name 'Gui-UpdateJournal' -ErrorAction SilentlyContinue) { Gui-UpdateJournal }
+            } catch { $null = Show-Msg $_.Exception.Message, (T 'Твики экрана'), 'OK', 'Warning' }
         }.GetNewClosure())
         $flow.Controls.Add($b)
     }
@@ -1400,7 +1411,8 @@ function Gui-RomGuideDialog {
             $fl = Get-RomFlashFlow
             $p = $fl.Unlock.Profile
             $stateTxt = if ($fl.IsUnlocked) { T 'РАЗБЛОКИРОВАН' } elseif ($fl.UnlockBlocked) { T 'ЗАКРЫТ ПРОИЗВОДИТЕЛЕМ' } else { T 'ЗАБЛОКИРОВАН' }
-            $lblHead.Text = ($p.Family + ' ' + $p.Model + ' (' + $p.Device + ') · ' + $p.RomName + ' | ' + (T 'Загрузчик: ') + $stateTxt + ' | OEM Unlock: ' + $fl.Unlock.OemAllowed)
+            $oemRomTxt = if ($fl.Unlock.OemAllowed) { $fl.Unlock.OemAllowed } else { (T 'н/д') }
+            $lblHead.Text = ($p.Family + ' ' + $p.Model + ' (' + $p.Device + ') · ' + $p.RomName + ' | ' + (T 'Загрузчик: ') + $stateTxt + ' | OEM Unlock: ' + $oemRomTxt)
             $txt1.Text = (($fl.UnlockSteps | ForEach-Object { T $_ }) -join "`r`n`r`n")
             $txt2.Text = (($fl.FlashSteps | ForEach-Object { T $_ }) -join "`r`n`r`n")
             $script:RomFlowUrls.Unlock = $fl.UnlockUrl
@@ -1446,11 +1458,12 @@ function Gui-RomGuideDialog {
 
 function Gui-CnPushBoostDialog {
     $th = $script:Gui.Theme
-    $dlg = New-ThemedModalForm -Title 'CN ColorOS Пуш-буст и анти-заморозка уведомлений (без root)' -Width 720 -Height 460 -MinW 600 -MinH 380
+    $dlg = New-ThemedModalForm -Title 'CN Пуш-буст и анти-заморозка уведомлений (без root)' -Width 720 -Height 490 -MinW 600 -MinH 400
     $lay = New-Object System.Windows.Forms.TableLayoutPanel
     $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
-    $lay.ColumnCount = 1; $lay.RowCount = 4
+    $lay.ColumnCount = 1; $lay.RowCount = 5
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 30))))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 30))))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 30))))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
@@ -1460,12 +1473,13 @@ function Gui-CnPushBoostDialog {
     $info.Multiline = $true; $info.ReadOnly = $true; $info.ScrollBars = 'Vertical'; $info.Dock = 'Fill'
     $info.BackColor = $th.Panel; $info.ForeColor = $th.Text; $info.BorderStyle = 'FixedSingle'
     $info.Text = ((T 'Что делает Пуш-буст без root (взамен CrossProfileTestApp + ADB AppControl + oppo_script):') + "`r`n" +
-        (T '• Добавляет GMS/Play/Google Поиск и установленные сторонние программы в Doze whitelist и разрешает RUN_ANY_IN_BACKGROUND + WAKE_LOCK [Постоянно].') + "`r`n" +
+        (T '• Добавляет GMS/Play/Google Поиск и установленные сторонние программы в Doze whitelist и разрешает RUN_ANY_IN_BACKGROUND + RUN_IN_BACKGROUND + WAKE_LOCK [Постоянно].') + "`r`n" +
         (T '• Выключает агрессивное убийство дочерних процессов (settings_enable_monitor_phantom_procs=0) и заморозку кеша (use_freezer=false) [Постоянно, проверить после OTA].') + "`r`n" +
+        (T '• Для vivo OriginOS умеет добавлять приложения в белый список AOD (allow_notification_applist_v3) [Постоянно].') + "`r`n" +
         (T '• Работает без установки сторонних мостов и без смены языка на английский, с точкой восстановления.') + "`r`n`r`n" +
-        (T 'ВАЖНЫЕ РУЧНЫЕ ПРОВЕРКИ НА CN COLOROS 16/17:') + "`r`n" +
+        (T 'ВАЖНЫЕ РУЧНЫЕ ПРОВЕРКИ НА CN COLOROS / ORIGINOS:') + "`r`n" +
         (T '1. Если приложения переносились КЛОНИРОВАНИЕМ (Clone Phone), FCM-пуши часто ломаются — переустановите проблемные банки/мессенджеры с нуля.') + "`r`n" +
-        (T '2. В телефоне: Автозапуск = вкл, Связанный запуск = вкл, повесьте «замочек» в недавних (для моделей вроде Find X6 обязательно).') + "`r`n" +
+        (T '2. В телефоне: Автозапуск = вкл, Связанный запуск = вкл, повесьте «замочек» в недавних (для OriginOS также выключите «Оптимизацию режима ожидания во сне»).') + "`r`n" +
         (T '3. Gmail: Настройки -> аккаунт -> «Уведомления о входящих» -> «Уведомлять о каждом сообщении = вкл» (иначе писем не будет!).'))
     $lay.Controls.Add($info, 0, 0)
 
@@ -1479,12 +1493,18 @@ function Gui-CnPushBoostDialog {
     $chkFreezer.Checked = $true; $chkFreezer.AutoSize = $true; $chkFreezer.ForeColor = $th.Text
     $lay.Controls.Add($chkFreezer, 0, 2)
 
+    $isVivoProf = ($script:DeviceProfile -and ($script:DeviceProfile.IsVivo -or $script:DeviceProfile.Family -eq 'vivo / iQOO'))
+    $chkAod = New-Object System.Windows.Forms.CheckBox
+    $chkAod.Text = (T 'OriginOS: добавить приложения в белый список иконок AOD (allow_notification_applist_v3)')
+    $chkAod.Checked = [bool]$isVivoProf; $chkAod.Enabled = [bool]$isVivoProf; $chkAod.AutoSize = $true; $chkAod.ForeColor = $th.Text
+    $lay.Controls.Add($chkAod, 0, 3)
+
     $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
     $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 100; $bClose.DialogResult = 'Cancel'
     $bApply = New-Object System.Windows.Forms.Button; Style-ModalButton $bApply 'Применить Пуш-буст' -Width 185 -Accent
     $bDry = New-Object System.Windows.Forms.Button; Style-ModalButton $bDry 'Проверить статус' -Width 155
     $bot.Controls.AddRange(@($bClose, $bApply, $bDry))
-    $lay.Controls.Add($bot, 0, 3)
+    $lay.Controls.Add($bot, 0, 4)
 
     $script:PushAct = ''
     $bDry.Add_Click({ $script:PushAct = 'check'; $dlg.DialogResult = 'OK' })
@@ -1493,9 +1513,10 @@ function Gui-CnPushBoostDialog {
     if ($dlg.ShowDialog($script:Gui.Form) -eq 'OK') {
         $gmsOnly = (-not $chkAllThird.Checked)
         $noFrz = (-not $chkFreezer.Checked)
+        $doAod = [bool]($chkAod.Checked -and $chkAod.Enabled)
         $doApply = ($script:PushAct -eq 'apply')
         Gui-Run 'CN Пуш-буст' {
-            Invoke-CnPushBoost -Apply:$doApply -GmsOnly:$gmsOnly -NoFreezer:$noFrz
+            Invoke-CnPushBoost -Apply:$doApply -GmsOnly:$gmsOnly -NoFreezer:$noFrz -AodWhitelist:$doAod
             if ($doApply) { Gui-FillRestore; Gui-UpdateJournal }
         }
     }

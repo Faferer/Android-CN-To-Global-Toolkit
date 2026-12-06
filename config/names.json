@@ -32,5 +32,17 @@
   "com.yandex.yamb": "Яндекс Мессенджер",
   "ru.yandex.telemost": "Яндекс Телемост",
   "com.google.android.gms": "Сервисы Google",
-  "com.android.vending": "Play Store"
+  "com.android.vending": "Play Store",
+  "com.bbk.appstore": "V-Appstore",
+  "com.vivo.hiboard": "Экран «-1» (OriginOS)",
+  "com.vivo.magazine": "Журнал обоев (vivo)",
+  "com.vivo.browser": "Браузер vivo",
+  "com.bbk.theme": "Темы vivo",
+  "com.bbk.cloud": "Облако vivo",
+  "com.vivo.assistant": "Jovi / BlueLM Ассистент",
+  "com.vivo.pay": "vivo Pay",
+  "com.vivo.globalsearch": "Глобальный поиск vivo",
+  "com.vivo.easyshare": "EasyShare (vivo)",
+  "com.vivo.Tips": "Советы vivo",
+  "com.vivo.gamespace": "Игровое пространство vivo"
 }

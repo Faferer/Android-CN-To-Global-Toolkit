@@ -571,16 +571,18 @@ function Gui-RefreshCapabilityStates {
                     if (-not $hasRoot) { $enabled = $false; $suffix = ' [Нет Root]'; $hint = 'Требуется Root (su) и чипсет Qualcomm для чтения /nv/item_files/rfnv и policyman XML.' }
                 }
                 'xiaomi' {
-                    if (-not $feat.Autostart) { $enabled = $false; $suffix = ' [Не требуется]'; $hint = 'Экран автозапуска MIUI/HyperOS есть только на Xiaomi / Redmi / POCO.' }
+                    if (-not $feat.Autostart) { $enabled = $false; $suffix = ' [Не требуется]'; $hint = 'Экран автозапуска доступен на прошивках Xiaomi (HyperOS / MIUI) и vivo / iQOO (OriginOS / FuntouchOS).' }
                 }
                 'coloros_dots' {
                     if (-not $p.IsColorOs) { $enabled = $false; $suffix = ' [Только ColorOS]'; $hint = 'Поиск по точкам и отключение Breeno с кнопки питания работают только на прошивках ColorOS / OPPO / OnePlus CN.' }
                 }
                 'coloros_global' {
-                    if (-not $p.IsColorOs) { $enabled = $false; $suffix = ' [Только ColorOS]'; $hint = ('На ' + $p.RomName + ' пакеты глобализации ColorOS отсутствуют — используйте Чеклист твиков или Умную рекламорезку.') }
+                    $romLbl = if ($p.RomName) { $p.RomName } else { $p.Family }
+                    if (-not $p.IsColorOs) { $enabled = $false; $suffix = ' [Только ColorOS]'; $hint = ('На ' + $romLbl + ' пакеты глобализации ColorOS отсутствуют — используйте Чеклист твиков или Умную рекламорезку.') }
                 }
                 'ads_sys' {
-                    if (-not $feat.Ads) { $enabled = $false; $suffix = ' [Не требуется]'; $hint = ('На ' + $p.RomName + ' нет системных рекламных пакетов ColorOS/MIUI. Для остальных устройств используйте AdGuard DNS или Умную рекламорезку.') }
+                    $romLbl = if ($p.RomName) { $p.RomName } else { $p.Family }
+                    if (-not $feat.Ads) { $enabled = $false; $suffix = ' [Не требуется]'; $hint = ('На прошивке ' + $romLbl + ' нет системных рекламных пакетов ColorOS/MIUI/vivo. Для остальных устройств используйте AdGuard DNS или Умную рекламорезку.') }
                 }
             }
         }
@@ -2127,7 +2129,7 @@ public class Op16Dpi {
             $ans = Show-Msg 'Применить безопасную глобализацию ColorOS (проверка APK, NFC, Link to Windows, реклама, поиск по точкам, кнопка питания)? Ненужные для вашей сборки шаги пропустятся автоматически. Создаётся точка восстановления.', 'Глобализация ColorOS', 'YesNo', 'Question'
             if ($ans -eq 'Yes') { Gui-Run 'Глобализация' { Invoke-GlobalizePreset -Apply; Gui-FillRestore; Gui-UpdateJournal } }
         } -CapKey 'coloros_global' -Hint 'Запускает пакет безопасной глобализации ColorOS/OxygenOS: проверка APK, NFC, LinkWin, реклама, поиск по точкам, кнопка питания. Недоступные на прошивке ключи пропускает без ошибок. [Постоянно]'),
-        (New-ServiceButton 'Отключить рекламные пакеты (ads -Apply)' { Gui-Run 'Реклама' { Invoke-Ads -Apply; Gui-FillRestore } } -CapKey 'ads_sys' -Hint 'Жёстко отключает системные рекламные пакеты ColorOS и HyperOS / MIUI с точкой восстановления. Для Samsung и других оболочек используйте Умную рекламорезку или AdGuard DNS. [Постоянно]'),
+        (New-ServiceButton 'Отключить рекламные пакеты (ads -Apply)' { Gui-Run 'Реклама' { Invoke-Ads -Apply; Gui-FillRestore } } -CapKey 'ads_sys' -Hint 'Отключает рекламные пакеты и флаги ColorOS, HyperOS / MIUI, vivo (OriginOS / FuntouchOS) и Samsung с точкой восстановления. Для остальных оболочек используйте Умную рекламорезку или AdGuard DNS. [Постоянно]'),
         (New-ServiceButton 'Твики экрана, герцовки, анимаций и сети' { Gui-DisplayTweaksDialog } -Hint 'Автоматически определяет частоты матрицы (60/90/120/144 Гц), ускоряет анимации до 0.5x [Постоянно], убирает боковой экран и включает Wi-Fi ADB TCP/5555 [До перезагрузки].'),
         (New-ServiceButton 'Включить GMS и проверить Play Маркет' { Gui-Run 'GMS' { Enable-Gms } } -Hint 'Включает Google Mobile Services (oplus_gms_enable=1), добавляет GMS/Play Store/Android Auto в белый список Doze и проверяет наличие Play Маркета. [Постоянно]')
     )
@@ -2152,14 +2154,14 @@ public class Op16Dpi {
     $gOemFeatures = Gui-ServiceGroup -Title 'Оболочки, перенос и роли Android' -Buttons @(
         (New-ServiceButton 'Мастер первого запуска (из коробки)' { Gui-SetupWizardDialog } -Hint 'Пошаговый сценарий для нового телефона из коробки: точка восстановления -> деблоат -> безопасная глобализация -> базовые программы -> мессенджеры.'),
         (New-ServiceButton 'Перенос с телефона на телефон (APK / данные)' { Gui-TransferDialog } -Hint 'Метод 1 (без root): перенос сторонних APK, Split-APK и OBB с защитой от дублей. Метод 2 (с root su на обоих телефонах): перенос данных /data/data (также вынесен на вкладку Root).'),
-        (New-ServiceButton 'HyperOS / MIUI: открыть экран автозапуска' { Gui-Run 'Автозапуск' { Invoke-Autostart } } -CapKey 'xiaomi' -Hint 'Только для Xiaomi / Redmi / POCO: открывает скрытый экран «Автозапуск», чтобы мессенджеры и будильники не убивались в фоне. [Постоянно после включения на экране]'),
+        (New-ServiceButton 'HyperOS / MIUI / OriginOS: открыть экран автозапуска' { Gui-Run 'Автозапуск' { Invoke-Autostart } } -CapKey 'xiaomi' -Hint 'Для Xiaomi (HyperOS / MIUI) и vivo / iQOO (OriginOS / FuntouchOS): открывает экран «Автозапуск», чтобы мессенджеры и будильники не убивались в фоне. [Постоянно после включения на экране]'),
         (New-ServiceButton 'ColorOS: поиск по точкам и Breeno с кнопки' {
             Gui-Run 'Твики ColorOS' { Enable-Search; Disable-PowerAssistant; Gui-FillRestore }
         } -CapKey 'coloros_dots' -Hint 'Только для ColorOS CN / совместимых сборок: возвращает глобальный поиск по точкам рабочего стола и отвязывает Breeno от кнопки питания. На Global OxygenOS обычно не требуется. [Постоянно]'),
         (New-ServiceButton 'Роли Google (Звонилка / SMS / Chrome) и Circle' {
             Gui-Run 'Google' { Invoke-GoogleRoles; Show-CircleInfo }
         } -Hint 'Назначает приложения Google по умолчанию (cmd role), добавляет Google Поиск (googlequicksearchbox) в Doze whitelist для быстрого Circle to Search и даёт гайд Key Mapper + MiCTS для CN ColorOS 16/17. [Постоянно]'),
-        (New-ServiceButton 'CN ColorOS Пуш-буст (фон GMS + анти-заморозка)' { Gui-CnPushBoostDialog } -Hint 'Без установки сторонних APK: снимает Doze/фон для GMS и сторонних программ, отключает use_freezer и phantom_procs, а также показывает чеклист Clone Phone / замочка / Gmail. [Постоянно, проверить после OTA]')
+        (New-ServiceButton 'CN Пуш-буст (ColorOS / HyperOS / OriginOS)' { Gui-CnPushBoostDialog } -Hint 'Без установки сторонних APK: снимает Doze/фон для GMS и сторонних программ, отключает use_freezer и phantom_procs, добавляет приложения в AOD-список OriginOS и показывает чеклист. [Постоянно, проверить после OTA]')
     )
 
     $gNetLocale = Gui-ServiceGroup -Title 'Сеть, часы и ввод с ПК' -Buttons @(

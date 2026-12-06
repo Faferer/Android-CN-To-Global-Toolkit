@@ -123,7 +123,7 @@ function Get-InstalledPackagesWithInfo {
             $inst = if ($matches[2]) { $matches[2].Trim() } else { 'null' }
             $kind = if ($inst -eq 'com.android.vending') {
                 'play_store'
-            } elseif ($inst -in @('ru.vk.store', 'com.huawei.appmarket', 'com.heytap.market', 'com.oppo.market', 'com.xiaomi.market', 'com.sec.android.app.samsungapps', 'com.vivo.appstore', 'com.looker.droidify', 'org.fdroid.fdroid', 'dev.imranr.obtainium')) {
+            } elseif ($inst -in @('ru.vk.store', 'com.huawei.appmarket', 'com.heytap.market', 'com.oppo.market', 'com.xiaomi.market', 'com.sec.android.app.samsungapps', 'com.vivo.appstore', 'com.bbk.appstore', 'com.looker.droidify', 'org.fdroid.fdroid', 'dev.imranr.obtainium')) {
                 'alt_store'
             } else {
                 'sideload'

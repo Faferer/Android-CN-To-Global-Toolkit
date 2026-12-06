@@ -961,6 +961,81 @@ Test-Case 'v2.5.5: Export-AdbToProcessEnv пробрасывает папку ad
     return [bool]$res
 }
 
+Test-Case 'vivo OriginOS 7: профиль, HardBlock, packages-vivo.csv, UI-разметка уведомлений, Parse-AppOpsMode, SmartAds и Format-AdbError' {
+    Reset-Fake
+    $res = & {
+        $script:Root = $Root
+        . (Join-Path $Root 'lib\i18n.ps1'); . (Join-Path $Root 'lib\i18n-dict.ps1'); . (Join-Path $Root 'lib\i18n-extra.ps1')
+        . (Join-Path $Root 'lib\core.ps1'); Initialize-Paths
+        . (Join-Path $Root 'lib\device.ps1'); . (Join-Path $Root 'lib\journal.ps1')
+        . (Join-Path $Root 'lib\notify.ps1'); . (Join-Path $Root 'lib\smartads.ps1')
+        . (Join-Path $Root 'lib\debloat.ps1')
+
+        $prof = Get-DeviceProfile -Props @{
+            'ro.product.brand'            = 'vivo'
+            'ro.product.manufacturer'     = 'vivo'
+            'ro.product.model'            = 'V2405A'
+            'ro.product.device'           = 'PD2405'
+            'ro.build.display.id'         = 'PD2405_A_17.2.14.2.W10'
+            'ro.vivo.os.build.display.id' = 'OriginOS 7'
+            'ro.vivo.os.version'          = '17.0'
+            'ro.vivo.product.overseas'    = 'no'
+        }
+        $feat = Get-FeatureSupport -Profile $prof
+        $profOk = $prof.IsVivo -and $prof.IsCn -and ($prof.RomFamily -eq 'originos') -and ($prof.CsvFamily -eq 'vivo') -and
+                  ($prof.Level -eq 'compatible') -and $feat.Notifications -and $feat.Battery -and $feat.Ads -and $feat.Autostart
+
+        $hbOk = $script:VivoHardBlock.ContainsKey('com.vivo.systemuiplugin') -and
+                $script:VivoHardBlock.ContainsKey('com.vivo.pem') -and
+                $script:VivoHardBlock.ContainsKey('com.vivo.abe')
+
+        $csvPath = Join-Path $Root 'config\packages-vivo.csv'
+        $csv = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
+        $hbHit = @($csv | Where-Object { $script:VivoHardBlock.ContainsKey($_.package) }).Count
+        $recHiboard = ($csv | Where-Object { $_.package -eq 'com.vivo.hiboard' }).recommend
+        $recMag     = ($csv | Where-Object { $_.package -eq 'com.vivo.magazine' }).recommend
+        $recTips    = ($csv | Where-Object { $_.package -eq 'com.vivo.Tips' }).recommend
+        $csvOk = ($csv.Count -ge 40) -and ($hbHit -eq 0) -and ($recHiboard -eq '0') -and ($recMag -eq '0') -and ($recTips -eq '1')
+
+        $opOk = ((Parse-AppOpsMode -Output 'Uid mode: POST_NOTIFICATION: ignore' -Op 'POST_NOTIFICATION') -eq 'ignore') -and
+                ((Parse-AppOpsMode -Output 'WAKE_LOCK: allow; time=+2h3m4s ago' -Op 'WAKE_LOCK') -eq 'allow') -and
+                ((Parse-AppOpsMode -Output 'No operations.' -Op 'RUN_IN_BACKGROUND') -eq 'default') -and
+                ((Parse-AppOpsMode -Output 'Error: No UID for com.fake in user 0' -Op 'WAKE_LOCK') -eq '')
+
+        $adP = Get-SmartAdProfile -Profile $prof
+        $adOk = ($adP.Flags.Count -eq 9) -and ($adP.PureAdPkgs -notcontains 'com.vivo.abe') -and ($adP.UiRecipes.Count -eq 0)
+
+        $script:Lang = 'ru'; $script:MsgCache = @{}
+        $errMsg = Format-AdbError 'java.lang.SecurityException: Cannot disable com.vivo.hiboard no root permission'
+        $errOk = ($errMsg -match 'OriginOS') -and ($errMsg -match 'без root')
+
+        [xml]$originXml = @'
+<hierarchy rotation="0">
+  <node class="android.widget.FrameLayout" package="com.vivo.systemuiplugin">
+    <node class="android.widget.Switch" checked="false" checkable="false" clickable="true" enabled="true" resource-id="">
+      <node class="android.widget.TextView" resource-id="com.vivo.systemuiplugin:id/title" text="Разрешить уведомления" />
+      <node class="android.widget.Switch" resource-id="com.vivo.systemuiplugin:id/switch_btn" checked="true" checkable="true" enabled="true" bounds="[900,100][1000,180]" />
+    </node>
+    <node class="android.widget.CheckBox" resource-id="com.vivo.systemuiplugin:id/chk_nightPearl_notification" checked="false" checkable="true" enabled="true" bounds="[100,300][300,450]" />
+    <node class="android.widget.CheckBox" resource-id="com.vivo.systemuiplugin:id/chk_keyguard_notification" checked="true" checkable="true" enabled="true" bounds="[400,300][600,450]" />
+    <node class="android.widget.CheckBox" resource-id="com.vivo.systemuiplugin:id/chk_top_preview" checked="false" checkable="true" enabled="true" bounds="[700,300][900,450]" />
+  </node>
+</hierarchy>
+'@
+        $st = Get-ScreenState -Xml $originXml
+        $uiOk = $st.ContainsKey('allow') -and ($st['allow'].Value -eq $true) -and
+                $st.ContainsKey('aod') -and ($st['aod'].Value -eq $false) -and
+                $st.ContainsKey('lock') -and ($st['lock'].Value -eq $true) -and
+                $st.ContainsKey('banner') -and ($st['banner'].Value -eq $false)
+
+        if (-not ($profOk -and $hbOk -and $csvOk -and $opOk -and $adOk -and $errOk -and $uiOk)) {
+            Write-Host ("DBGVIVO profOk=$profOk hbOk=$hbOk csvOk=$csvOk opOk=$opOk adOk=$adOk errOk=$errOk uiOk=$uiOk")
+        }
+        return ($profOk -and $hbOk -and $csvOk -and $opOk -and $adOk -and $errOk -and $uiOk)
+    }
+    return [bool]$res
+}
+
 Write-Host ''
 Write-Host ('Пройдено: ' + $script:Pass + ', провалено: ' + $script:Fail)
 if ($script:Fail -gt 0) { exit 1 }

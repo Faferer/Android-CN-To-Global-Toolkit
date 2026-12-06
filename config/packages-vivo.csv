@@ -1,0 +1,49 @@
+package,tier,recommend,family,region,note
+com.vivo.magazine,2,0,vivo,cn,Журнал обоев — OriginOS 7 запрещает pm disable без root; отключайте вручную в Настройках экрана блокировки
+com.vivo.hiboard,2,0,vivo,cn,Левый экран OriginOS — OriginOS 7 запрещает pm disable без root; отключайте через feed_off (настройки)
+com.vivo.Tips,1,1,vivo,,Советы и подсказки vivo
+com.vivo.vhomeguide,1,1,vivo,cn,Гид по рабочему столу OriginOS
+com.vivo.cardstore,2,0,vivo,cn,Магазин карточек и виджетов vivo — OriginOS 7 блокирует отключение без root
+com.vivo.desktopstickers,1,1,vivo,cn,Стикеры рабочего стола
+com.vivo.moodcube,1,1,vivo,cn,Кубик настроения (виджет)
+com.vivo.vivokaraoke,1,1,vivo,cn,Караоке-эффекты vivo
+com.vivo.appsuggestion,2,0,vivo,cn,Рекомендации приложений — OriginOS 7 блокирует отключение без root
+com.vivo.suggestion,2,0,vivo,cn,Умные подсказки и рекомендации vivo — OriginOS 7 блокирует отключение без root
+com.vivo.nps,1,1,vivo,cn,Опросы удовлетворённости vivo (NPS)
+com.vivo.hybrid,2,0,vivo,cn,Быстрые приложения vivo (Quick Apps) — OriginOS 7 блокирует отключение без root
+com.vivo.lifeservice,1,1,vivo,cn,Китайские сервисы (Life Service)
+com.vivo.ad,1,1,vivo,,Рекламный сервис vivo
+com.vivo.easyshare.ad,1,1,vivo,,Рекламный модуль EasyShare
+com.vivo.apprecommend,1,1,vivo,cn,Рекомендации приложений vivo
+com.vivo.browser,2,0,vivo,,Браузер vivo — отключайте при наличии Chrome/Firefox
+com.bbk.theme,2,0,vivo,,Магазин тем vivo — нужен для смены тем и шрифтов
+com.bbk.appstore,2,0,vivo,cn,V-Appstore — нужен для обновлений системных приложений
+com.vivo.globalsearch,2,0,vivo,cn,Глобальный поиск свайпом вниз
+com.vivo.puresearch,2,0,vivo,cn,Чистый поиск vivo
+com.baidu.input_vivo,2,0,vivo,cn,Клавиатура Baidu — отключайте только после установки Gboard
+com.vivo.ai.ime.nex,2,0,vivo,cn,ИИ-клавиатура vivo — отключайте только при наличии другой
+com.vivo.assistant,2,0,vivo,cn,Китайский голосовой ассистент Jovi / BlueLM
+com.vivo.voicewakeup,2,0,vivo,cn,Голосовое пробуждение Jovi
+com.vivo.ai.gptagent,2,0,vivo,cn,ИИ-агент BlueLM
+com.vivo.ai.base.copilot,2,0,vivo,cn,BlueLM Copilot
+com.vivo.launchercopilot,2,0,vivo,cn,Копайлот рабочего стола
+com.vivo.carlauncher,2,0,vivo,cn,Режим автомобиля (Jovi InCar)
+com.vivo.car.networking,2,0,vivo,cn,Автомобильная интеграция vivo
+com.vivo.pay,2,0,vivo,cn,vivo Pay — китайский кошелёк (может мешать Mir Pay)
+com.vivo.quickpay,2,0,vivo,cn,Быстрые платежи vivo (CN)
+com.vivo.gamespace,2,0,vivo,,Игровое пространство vivo
+com.vivo.gamecube,2,0,vivo,,Игровой режим Ultra Game Mode
+com.vivo.weather,2,0,vivo,,Погода vivo — пропадут виджеты погоды
+com.android.bbkcalculator,2,0,vivo,,Калькулятор vivo
+com.bbk.calendar,2,0,vivo,,Календарь vivo
+com.android.bbksoundrecorder,2,0,vivo,,Диктофон vivo
+com.bbk.cloud,2,0,vivo,,Облако vivo
+com.vivo.smartoffice,2,0,vivo,cn,Умный офис vivo
+com.vivo.pcsuite,2,0,vivo,cn,Связь с ПК (vivo Office Suite)
+com.vivo.floatingball,2,0,vivo,,Плавающая кнопка
+com.vivo.healthservice,2,0,vivo,,Служба здоровья vivo
+com.vivo.familycare.local,2,0,vivo,,Цифровое благополучие и семейный контроль
+com.vivo.numbermark,2,0,vivo,cn,Китайский определитель номеров
+com.vivo.devicereg,2,0,vivo,cn,Авторегистрация устройства у китайского оператора
+com.bbk.iqoo.logsystem,2,0,vivo,,Сбор системных логов vivo
+com.android.bbklog,2,0,vivo,,Отладочный логгер BBK

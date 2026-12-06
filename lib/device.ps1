@@ -70,6 +70,23 @@ $script:XiaomiHardBlockPatterns = @(
     '^com\.xiaomi\.bluetooth'
 )
 
+# Пакеты vivo / iQOO (OriginOS / FuntouchOS), которые нельзя трогать ни при каких условиях.
+$script:VivoHardBlock = @{
+    'com.bbk.launcher2'          = 'Рабочий стол OriginOS / FuntouchOS'
+    'com.iqoo.secure'            = 'iManager (центр безопасности и управления приложениями vivo)'
+    'com.vivo.permissionmanager' = 'Менеджер разрешений и автозапуска vivo'
+    'com.vivo.pem'               = 'Системный менеджер энергопотребления vivo: отключение ломает батарею и GMS'
+    'com.vivo.abe'               = 'Системный движок фонового поведения vivo'
+    'com.bbk.account'            = 'Аккаунт vivo'
+    'com.vivo.findphone'         = 'Поиск устройства vivo'
+    'com.bbk.updater'            = 'Системное обновление vivo'
+    'com.vivo.safecenter'        = 'Центр безопасности vivo'
+    'com.vivo.daemonService'     = 'Системный сервис vivo'
+    'com.vivo.pushservice'       = 'Служба push-уведомлений vivo'
+    'com.vivo.setupwizard'       = 'Мастер первоначальной настройки vivo'
+    'com.vivo.systemuiplugin'    = 'Плагин системного интерфейса OriginOS (шторка и уведомления)'
+}
+
 function Get-DeviceProfile {
     param($Props)
     if (-not $Props) { $Props = Get-PropMap }
@@ -91,6 +108,11 @@ function Get-DeviceProfile {
     $miOsCode = [string]$Props['ro.mi.os.version.code']
     $miuiName = [string]$Props['ro.miui.ui.version.name']
     $miRegion = [string]$Props['ro.miui.build.region']
+
+    $vivoDisplay  = [string]$Props['ro.vivo.os.build.display.id']
+    $vivoOsVer    = [string]$Props['ro.vivo.os.version']
+    $vivoRomVer   = [string]$Props['ro.vivo.rom.version']
+    $vivoOverseas = ([string]$Props['ro.vivo.product.overseas']).Trim().ToLowerInvariant()
 
     $brandText = (@(
         [string]$Props['ro.product.brand'],
@@ -137,17 +159,40 @@ function Get-DeviceProfile {
         $romName = 'One UI'
         $vNum = [int]$oneUiRaw
         $romVersion = ([string][int][Math]::Floor($vNum / 10000)) + '.' + ([string][int][Math]::Floor(($vNum % 10000) / 100))
+    } elseif ($vivoDisplay -or $vivoOsVer -or $vivoRomVer -or $family -eq 'vivo / iQOO') {
+        if ($vivoDisplay -match '(?i)originos' -or ($vivoOverseas -eq 'no' -and $family -eq 'vivo / iQOO')) {
+            $romFamily = 'originos'
+            $romName = 'OriginOS'
+            if ($vivoDisplay -match '(?i)originos\s+(.+)$') {
+                $romVersion = $Matches[1].Trim()
+            } elseif ($vivoOsVer) {
+                $romVersion = $vivoOsVer
+            }
+        } else {
+            $romFamily = 'funtouchos'
+            $romName = 'Funtouch OS'
+            if ($vivoDisplay -match '([\d.]+)') {
+                $romVersion = $Matches[1]
+            } elseif ($vivoOsVer) {
+                $romVersion = $vivoOsVer
+            } elseif ($vivoRomVer) {
+                $romVersion = $vivoRomVer
+            }
+        }
     }
 
     $customHint = ($build + ' ' + $fingerprint + ' ' + $incremental) -match
                   '(?i)lineage|crdroid|pixelos|evolution|aosp|arrow|rising|havoc|paranoid|derp'
     if ($customHint) { $romFamily = 'custom' }
 
-    # Регион прошивки: у Xiaomi, ColorOS/OxygenOS и Samsung CSC определяем автоматически.
+    # Регион прошивки: у Xiaomi, ColorOS/OxygenOS, vivo/OriginOS и Samsung CSC определяем автоматически.
     $region = ''
     if ($miRegion) { $region = $miRegion.ToLowerInvariant() }
     elseif ($build -match '\(CN\d+\)' -or $fingerprint -match '(?i)/CN') { $region = 'cn' }
     elseif ($incremental -match '(?i)CN[A-Z]{2}$') { $region = 'cn' }
+    elseif ($vivoOverseas -eq 'no') { $region = 'cn' }
+    elseif ($vivoOverseas -eq 'yes') { $region = 'global' }
+    elseif ($family -eq 'vivo / iQOO' -and $build -match '^PD\d+_A_') { $region = 'cn' }
     elseif ($Props['ro.csc.sales_code']) { $region = ([string]$Props['ro.csc.sales_code']).Trim().ToLowerInvariant() }
     elseif ($Props['ro.vendor.oplus.regionmark']) { $region = ([string]$Props['ro.vendor.oplus.regionmark']).Trim().ToLowerInvariant() }
     elseif ($Props['ro.oplus.pipeline_key']) { $region = ([string]$Props['ro.oplus.pipeline_key']).Trim().ToLowerInvariant() }
@@ -173,6 +218,10 @@ function Get-DeviceProfile {
         $level = 'compatible'
         $levelLabel = 'Совместимо'
         $detail = 'One UI распознана: работают умная рекламорезка (AppCloud/Knox), уведомления, неиспользуемые приложения, перенос и APK.'
+    } elseif ($romFamily -in @('originos', 'funtouchos')) {
+        $level = 'compatible'
+        $levelLabel = 'Совместимо'
+        $detail = 'OriginOS / FuntouchOS распознана: работают уведомления, батарея, автозапуск, Пуш-буст (вкл. AOD), умная рекламорезка и APK.'
     } else {
         $level = 'unknown'
         $levelLabel = 'Не проверено'
@@ -193,13 +242,14 @@ function Get-DeviceProfile {
         Region      = $region
         IsCn        = $isCn
         IsXiaomi    = ($romFamily -in @('hyperos', 'miui'))
+        IsVivo      = ($romFamily -in @('originos', 'funtouchos'))
         Fingerprint = $fingerprint
         IsColorOs   = ($romFamily -eq 'coloros')
         IsTested    = ($level -eq 'tested')
         Level       = $level
         LevelLabel  = $levelLabel
         Detail      = $detail
-        CsvFamily   = $(if ($romFamily -eq 'coloros') { 'oplus' } elseif ($romFamily -in @('hyperos', 'miui')) { 'xiaomi' } else { '' })
+        CsvFamily   = $(if ($romFamily -eq 'coloros') { 'oplus' } elseif ($romFamily -in @('hyperos', 'miui')) { 'xiaomi' } elseif ($romFamily -in @('originos', 'funtouchos')) { 'vivo' } else { '' })
     }
 }
 
@@ -256,6 +306,18 @@ function Get-FeatureSupport {
             $f.Notifications = $true
             $f.Ads = $true
         }
+        'originos' {
+            $f.Notifications = $true
+            $f.Battery = $true
+            $f.Ads = $true
+            $f.Autostart = $true
+        }
+        'funtouchos' {
+            $f.Notifications = $true
+            $f.Battery = $true
+            $f.Ads = $true
+            $f.Autostart = $true
+        }
     }
     return $f
 }
@@ -274,6 +336,9 @@ function Get-FamilyHardBlock {
         foreach ($k in @('com.sec.android.app.launcher', 'com.samsung.android.incallui', 'com.samsung.android.dialer', 'com.samsung.android.messaging', 'com.samsung.android.honeyboard', 'com.sec.android.app.myfiles', 'com.samsung.knox.securefolder')) {
             $map[$k] = 'Системный компонент Samsung One UI: защита от случайного отключения'
         }
+    }
+    if ($Profile.IsVivo -or $Profile.Family -eq 'vivo / iQOO') {
+        foreach ($kv in $script:VivoHardBlock.GetEnumerator()) { $map[$kv.Key] = $kv.Value }
     }
     return $map
 }
