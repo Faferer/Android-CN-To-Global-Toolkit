@@ -944,11 +944,16 @@ function Invoke-AppsCli {
                 }
             } elseif ($item.is_desktop -or $file -match '\.jar$') {
                 Ok ('ПК-инструмент скачан: ' + $file)
+                $adbDirEnv = ''
+                if (Get-Command -Name 'Export-AdbToProcessEnv' -ErrorAction SilentlyContinue) {
+                    $adbDirEnv = Export-AdbToProcessEnv
+                }
                 $jInfo = Resolve-JavaExeForJar -MinMajor 21
                 if ($jInfo.Found -and $jInfo.Exe) {
                     try {
                         Start-Process -FilePath $jInfo.Exe -ArgumentList @('-jar', $file) | Out-Null
                         Ok ("Запущен через Java $($jInfo.Version)! ($($jInfo.Exe))")
+                        if ($adbDirEnv) { Say ('  ADB передан программе в PATH: ' + $adbDirEnv) }
                     } catch {
                         Say ('  Запуск вручную: java -jar "' + $file + '"')
                     }

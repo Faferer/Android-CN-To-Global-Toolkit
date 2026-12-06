@@ -937,6 +937,30 @@ Test-Case 'v2.5.4: Resolve-JavaExeForJar определяет Java 21+ чере�
     return [bool]$res
 }
 
+Test-Case 'v2.5.5: Export-AdbToProcessEnv пробрасывает папку adb в PATH и ANDROID_HOME' {
+    Reset-Fake
+    $res = & {
+        $script:Root = $Root
+        . (Join-Path $Root 'lib\i18n.ps1'); . (Join-Path $Root 'lib\i18n-dict.ps1'); . (Join-Path $Root 'lib\i18n-extra.ps1')
+        . (Join-Path $Root 'lib\core.ps1'); Initialize-Paths
+        $fakeSdk = Join-Path $Tmp 'sdk-env'
+        $fakePt = Join-Path $fakeSdk 'platform-tools'
+        New-Item -ItemType Directory -Path $fakePt -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $fakePt 'adb.exe') -Value '' -Encoding ASCII
+        $script:AdbPath = Join-Path $fakePt 'adb.exe'
+        $oldPath = $env:PATH; $oldAh = $env:ANDROID_HOME; $oldSr = $env:ANDROID_SDK_ROOT
+        $env:ANDROID_HOME = ''; $env:ANDROID_SDK_ROOT = ''
+        try {
+            $dir = Export-AdbToProcessEnv
+            $inPath = (@($env:PATH -split ';') -contains $fakePt)
+            return ($dir -eq $fakePt) -and $inPath -and ($env:ANDROID_HOME -eq $fakeSdk) -and ($env:ANDROID_SDK_ROOT -eq $fakeSdk)
+        } finally {
+            $env:PATH = $oldPath; $env:ANDROID_HOME = $oldAh; $env:ANDROID_SDK_ROOT = $oldSr
+        }
+    }
+    return [bool]$res
+}
+
 Write-Host ''
 Write-Host ('Пройдено: ' + $script:Pass + ', провалено: ' + $script:Fail)
 if ($script:Fail -gt 0) { exit 1 }

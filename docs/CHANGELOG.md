@@ -1,5 +1,14 @@
 ﻿# История версий
 
+## 2.5.5 — 06.12.2026
+
+**Передача ADB в `Morphe Desktop` через `PATH` и автоскачка Google Platform-Tools при отсутствии `adb.exe`**
+
+* **Morphe Desktop больше не показывает «Нет ADB» при запуске из тулкита (`Export-AdbToProcessEnv` в `lib\core.ps1`, `lib\apps.ps1`):**
+  * Перед запуском ПК-инструментов (`.jar`) тулкит подставляет папку с найденным `adb.exe` (например, соседнюю `platform-tools\`) в начало `PATH`, а также `ANDROID_HOME` / `ANDROID_SDK_ROOT` в текущем процессе — `Morphe Desktop` сразу видит подключённый телефон.
+* **Автоскачка официального Android SDK Platform-Tools (`Find-Adb` в `lib\core.ps1`):**
+  * Если на чистом ПК в GUI вообще не найден `adb.exe`, тулкит предлагает в один клик скачать `platform-tools-latest-windows.zip` с `dl.google.com` и распаковать его в папку программы.
+
 ## 2.5.4 — 06.12.2026
 
 **Исправлено обнаружение Java 21+ после установки Eclipse Temurin MSI (`Morphe Desktop`)**

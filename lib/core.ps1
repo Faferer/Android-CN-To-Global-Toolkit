@@ -134,7 +134,52 @@ function Find-Adb {
     if ($cmd) { return $cmd.Source }
     $cmd = Get-Command adb -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
+    if ($script:GuiActive -and -not $env:OP16_OFFLINE_TEST) {
+        try {
+            $ans = [Windows.Forms.MessageBox]::Show(
+                (T "adb.exe (Android SDK Platform-Tools) не найден на ПК.`r`n`r`nСкачать официальный пакет Google Platform-Tools (~7 МБ) в папку программы прямо сейчас?"),
+                'Android SDK Platform-Tools (ADB)', 'YesNo', 'Question')
+            if ($ans -eq 'Yes') {
+                [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+                $zipUrl = 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip'
+                $tmpZip = Join-Path ([IO.Path]::GetTempPath()) ('platform-tools-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.zip')
+                Say ('Скачиваю Android SDK Platform-Tools: ' + $zipUrl)
+                Invoke-WebRequest -Uri $zipUrl -OutFile $tmpZip -UseBasicParsing -TimeoutSec 180
+                Add-Type -AssemblyName System.IO.Compression.FileSystem
+                [System.IO.Compression.ZipFile]::ExtractToDirectory($tmpZip, $script:Root)
+                Remove-Item -LiteralPath $tmpZip -Force -ErrorAction SilentlyContinue
+                $dlAdb = Join-Path $script:Root 'platform-tools\adb.exe'
+                if (Test-Path -LiteralPath $dlAdb) {
+                    Ok ('Platform-Tools установлены: ' + $dlAdb)
+                    return (Resolve-Path -LiteralPath $dlAdb).Path
+                }
+            }
+        } catch {
+            Warn ('Не удалось скачать Platform-Tools автоматически: ' + $_.Exception.Message)
+        }
+    }
     throw 'adb.exe не найден. Положите platform-tools рядом с папкой программы, в tools\ или добавьте adb в PATH.'
+}
+
+function Export-AdbToProcessEnv {
+    $adbExe = ''
+    if ($script:AdbPath -and (Test-Path -LiteralPath $script:AdbPath)) {
+        $adbExe = $script:AdbPath
+    } else {
+        try { $adbExe = Find-Adb } catch { $adbExe = '' }
+    }
+    if (-not $adbExe) { return '' }
+    $adbDir = Split-Path -Parent $adbExe
+    $parts = @($env:PATH -split ';' | Where-Object { $_ })
+    if ($parts -notcontains $adbDir) {
+        $env:PATH = $adbDir + ';' + $env:PATH
+    }
+    if ((Split-Path -Leaf $adbDir) -ieq 'platform-tools') {
+        $sdkRoot = Split-Path -Parent $adbDir
+        if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = $sdkRoot }
+        if (-not $env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT = $sdkRoot }
+    }
+    return $adbDir
 }
 
 function Initialize-Adb {
