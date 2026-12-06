@@ -1,5 +1,15 @@
 ﻿# История версий
 
+## В разработке (после 2.6.0)
+
+* **Единые шаблоны приложений (РФ + мир) и фильтры «Разрешено / Запрещено» (вклад `@SteelFr0st`, PR #3):**
+  * Единый справочник `config\app-presets.json` (`14` групп: `ru_all`, `ru_banks`, `messengers`, `social_video`, `ru_telecom`, `ru_marketplaces`, `ru_gov`, `ru_retail_delivery`, `yandex_eco`, `ai_apps`, `travel_transport`, `fuel_auto`, `google_apps`, `vpn_proxy`) + `lib\presets.ps1` и `+275` имён в `config\names.json`.
+  * Пакетное чтение реального статуса уведомлений (`Get-NotificationStateBundle`, `Get-NotificationDeniedAppOps`) и фона (`Get-BatteryStateMap` за 3 лёгкие команды: `deviceidle`, `appops query-op`, `am get-standby-bucket`).
+  * Мгновенные фильтры **«Разрешено / Запрещено / Оптимизировано»**, поиск, выбор группы, кнопка **«По профилю группы»**, защита критичных пакетов (`Test-IsBatteryProtectedPackage` + `StaticHardBlock`), единая точка восстановления (`-NoSnapshot`) и CLI `-Preset <id>`.
+  * Исправлен сброс подсказок рекомендаций при `Apply-Language` (`Set-GuiText`), добавлены всплывающие подсказки `Set-UiTooltip` (RU + EN).
+* **Безопасность и CI GitHub:**
+  * Добавлена политика безопасности [`SECURITY.md`](../SECURITY.md), конфигурация [`.github/dependabot.yml`](../.github/dependabot.yml), включены **Private Vulnerability Reporting**, **Dependabot alerts / security updates** и **CodeQL Code Scanning** (`actions` + `csharp`), а в CI-пайплайн добавлена жёсткая проверка UTF-8 BOM и `config\app-presets.json`.
+
 ## 2.6.0 — 06.12.2026
 
 **Поддержка vivo OriginOS 7 / Android 17 (PR #2), `OTA-Pulse`, `ColorGoogle`, Вики для новичков и обновление дизайна**

@@ -17,8 +17,8 @@ Runtime: Windows 10/11, PowerShell 5.1, WinForms, embedded platform-tools auto-d
 - `gui` — Open WinForms desktop application (also `AndroidToolkit.exe` / `Start.cmd`)
 - `check` / `scan` — Detect OEM, ROM family, region (`cn`/`global`), bootloader lock, GKI kernel, secondary users, ARB
 - `plan` / `debloat [-Apply] [-Yes] [-Remove]` / `restore -Point <id>|-All|-Factory`
-- `notify [-Package a,b] [-All3rd] [-Fallback]` / `pushboost [-Apply] [-GmsOnly] [-NoFreezer] [-AodWhitelist]`
-- `battery [-Apply|-Restrict|-Stop -Package a]` / `unused [-Days 30] [-All]`
+- `notify [-Package a,b] [-Preset id] [-All3rd] [-Mute] [-GrantOnly]` / `pushboost [-Apply] [-GmsOnly] [-NoFreezer] [-AodWhitelist]`
+- `battery [-Apply|-Restrict|-Stop -Package a|-Preset id] [-NoSnapshot]` / `unused [-Days 30] [-All]`
 - `smartads [-Apply] [-MuteChannels] [-UiAuto]` / `ads [-Apply]`
 - `globalize [-Apply]` / `apkcheck` / `nfc` / `linkwin` / `roles` / `gms` / `search` / `power` / `circle` / `wear`
 - `colorgoogle [-Action status|start|stop] [-Force]` — CN ColorOS desktop Search -> Gemini/Google agent

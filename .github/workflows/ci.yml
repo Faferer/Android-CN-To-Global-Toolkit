@@ -19,12 +19,18 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           Get-ChildItem -Recurse -Filter *.ps1 | ForEach-Object {
+            $bytes = [IO.File]::ReadAllBytes($_.FullName)
+            if ($bytes.Length -lt 3 -or $bytes[0] -ne 0xEF -or $bytes[1] -ne 0xBB -or $bytes[2] -ne 0xBF) {
+              throw "$($_.FullName): missing UTF-8 BOM"
+            }
             $t = $null; $e = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$t, [ref]$e)
             if ($e.Count -gt 0) { throw "$($_.FullName): $($e[0].Message)" }
           }
-          foreach ($jf in @('config/catalog.json', 'config/ui-lexicon.json', 'config/names.json', 'docs/profile.schema.json')) {
-            if (Test-Path -LiteralPath $jf) { [void](Get-Content -LiteralPath $jf -Raw -Encoding UTF8 | ConvertFrom-Json) }
+          foreach ($jf in @('config/app-presets.json', 'config/catalog.json', 'config/ui-lexicon.json', 'config/names.json', 'docs/profile.schema.json')) {
+            if (Test-Path -LiteralPath $jf) {
+              [void](Get-Content -LiteralPath $jf -Raw -Encoding UTF8 | ConvertFrom-Json)
+            }
           }
           Get-ChildItem profiles -Filter *.json -ErrorAction SilentlyContinue | ForEach-Object {
             [void](Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json)
