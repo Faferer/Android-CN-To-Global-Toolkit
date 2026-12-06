@@ -70,6 +70,24 @@
       "note_en": "Direct APK updates straight from GitHub Releases, GitLab, and F-Droid"
     },
     {
+      "id": "komi_store",
+      "title": "Komi Store (магазин релизов GitHub / Codeberg)",
+      "title_en": "Komi Store (GitHub / Codeberg / Forgejo App Store)",
+      "category": "foss",
+      "group": "stores",
+      "tags": ["foss", "store", "github", "codeberg", "магазин", "релизы"],
+      "package": "zed.rainxch.githubstore",
+      "cn_pkg": "",
+      "safe_keep_cn": true,
+      "source_type": "github_release",
+      "repo": "komi-store/komi-store",
+      "asset_regex": "komi-store-.*\\.apk$",
+      "file": "KomiStore.apk",
+      "icon_url": "https://raw.githubusercontent.com/komi-store/komi-store/main/media-resources/app_icon.png",
+      "note": "Удобный открытый магазин приложений с GitHub, Codeberg и Forgejo в 1 клик (бывший GitHub Store)",
+      "note_en": "Free open-source app store for one-click discovery & installs from GitHub, Codeberg, and Forgejo releases (formerly GitHub Store)"
+    },
+    {
       "id": "v2rayng",
       "title": "v2rayNG (VLESS / VMess / Trojan)",
       "title_en": "v2rayNG (VLESS / Xray Client)",

@@ -1,7 +1,8 @@
 ﻿<p align="center">
   <a href="README.md"><img src="https://img.shields.io/badge/🇷🇺%20Русский-1f2937?style=flat-square" alt="Русский"></a>
   <a href="README.en.md"><img src="https://img.shields.io/badge/🇬🇧%20English-16a34a?style=flat-square" alt="English"></a>
-  <a href="llms.txt"><img src="https://img.shields.io/badge/🤖%20AI%20%2F%20LLM%20Overview-0f172a?style=flat-square" alt="AI / LLM Overview"></a>
+  <a href="llms.txt"><img src="https://img.shields.io/badge/🤖%20llms.txt-0f172a?style=flat-square" alt="llms.txt"></a>
+  <a href="llms-full.txt"><img src="https://img.shields.io/badge/📄%20llms--full.txt-0f172a?style=flat-square" alt="llms-full.txt"></a>
 </p>
 
 <p align="center">
@@ -12,26 +13,19 @@
 <p align="center">🛡️ <b>Core toolkit runs rootless via ADB</b> — plus Root Patch builder, ARB checker, CN Push Boost, and 65+ app catalog.</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/COLOROS_17-OXYGENOS_%2F_REALME_UI-16a34a?style=for-the-badge" alt="ColorOS 17 / OxygenOS / Realme UI">
-  <img src="https://img.shields.io/badge/ORIGINOS_7-HYPEROS_%2F_ONE_UI-0f766e?style=for-the-badge" alt="OriginOS 7 / HyperOS / One UI">
-  <img src="https://img.shields.io/badge/ROOTLESS_ADB-PLUS_ROOT_TOOLS-0ea5e9?style=for-the-badge" alt="Rootless ADB + Root Tools">
-  <img src="https://img.shields.io/badge/UI-EN_%2F_RU_%2F_DARK_%2F_LIGHT-f59e0b?style=for-the-badge" alt="EN / RU / Dark / Light">
-</p>
-
-<p align="center">
   <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest"><img src="https://img.shields.io/github/v/release/Faferer/Android-CN-To-Global-Toolkit?style=for-the-badge&logo=github&label=Release&color=16a34a" alt="Release v2.6.0"></a>
-  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Faferer/Android-CN-To-Global-Toolkit/ci.yml?branch=main&style=for-the-badge&logo=github&label=CI%20%E2%80%A2%2073%20checks" alt="CI Tests"></a>
+  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Faferer/Android-CN-To-Global-Toolkit/ci.yml?branch=main&style=for-the-badge&logo=github&label=CI%20%E2%80%A2%2073" alt="CI Tests"></a>
   <a href="docs/REQUIREMENTS.md"><img src="https://img.shields.io/badge/Windows-10_%2F_11-0078d4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 10 / 11"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge" alt="MIT License"></a>
   <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/stargazers"><img src="https://img.shields.io/github/stars/Faferer/Android-CN-To-Global-Toolkit?style=for-the-badge&logo=github&label=Stars" alt="GitHub Stars"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_Latest-16a34a?style=for-the-badge&logo=github&logoColor=white" alt="Download Latest"></a>
+  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download-16a34a?style=for-the-badge&logo=github&logoColor=white" alt="Download Latest"></a>
+  <a href="docs/wiki/README.md"><img src="https://img.shields.io/badge/%F0%9F%93%96_Wiki-0ea5e9?style=for-the-badge" alt="Beginner Wiki"></a>
   <a href="https://boosty.to/faferer"><img src="https://img.shields.io/badge/Boosty-Support-F15F2C?style=for-the-badge&logo=boosty&logoColor=white" alt="Boosty"></a>
-  <a href="#support"><img src="https://img.shields.io/badge/%F0%9F%92%8E_Crypto_%2F_Sponsor-0f766e?style=for-the-badge" alt="Support the project"></a>
-  <a href="docs/wiki/README.md"><img src="https://img.shields.io/badge/%F0%9F%93%96_Beginner_Wiki-0ea5e9?style=for-the-badge" alt="Beginner Wiki"></a>
-  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/issues/new/choose"><img src="https://img.shields.io/badge/%F0%9F%90%9B_Issue_%2F_Support-334155?style=for-the-badge&logo=github&logoColor=white" alt="Open Issue"></a>
+  <a href="#support"><img src="https://img.shields.io/badge/%F0%9F%92%8E_Donate-0f766e?style=for-the-badge" alt="Support the project"></a>
+  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/issues/new/choose"><img src="https://img.shields.io/badge/%F0%9F%90%9B_Issue-334155?style=for-the-badge&logo=github&logoColor=white" alt="Open Issue"></a>
 </p>
 
 > **Universal Windows Android debloater & CN->Global tuner** for **ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, OriginOS, FuntouchOS, One UI, Pixel, and custom ROMs**. Formerly `OnePlus16-Toolkit` — all legacy URLs redirect here automatically.
@@ -309,8 +303,14 @@ The program is completely free and open-source (MIT), built in spare time. Volun
 ## Credits & Third-Party Projects
 
 * [Tsifrokayf/ColorOS-Globalizer](https://github.com/Tsifrokayf/ColorOS-Globalizer) — Global ColorOS 17 APK index & releases, bind-mount XML patching method for Wear OS / GMS / Discover.
+* [RemuruSama/OTA-Pulse](https://github.com/RemuruSama/OTA-Pulse) — official OnePlus / OPPO / realme OTAs, ARB check, and selective `init_boot`/`boot.img` extraction.
+* [komi-store/komi-store](https://github.com/komi-store/komi-store) — open-source one-click app store for GitHub, Codeberg, and Forgejo releases.
+* [joeyandu/ColorGoogle](https://github.com/joeyandu/ColorGoogle) — open-source desktop Search redirection to Gemini / Google Search on CN ColorOS 16/17.
+* [PerformanC/ReZygisk](https://github.com/PerformanC/ReZygisk) & [krilikd-factory/KriZygisk](https://github.com/krilikd-factory/KriZygisk) — open-source Zygisk providers for KernelSU / APatch / Magisk.
 * [Sulisong/OnePlus16-Jailbreak](https://github.com/Sulisong/OnePlus16-Jailbreak) — temporary root reference for OnePlus 16 (PYB110).
 * [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku), [samolego/Canta](https://github.com/samolego/Canta), [ImranR98/Obtainium](https://github.com/ImranR98/Obtainium), [localsend/localsend](https://github.com/localsend/localsend), [JingMatrix/LSPosed](https://github.com/JingMatrix/LSPosed), [luckyzyx/LuckyTool](https://github.com/luckyzyx/LuckyTool) — external tools downloaded on demand from their official releases.
+
+> **Search & AI Reference:** [`llms.txt`](llms.txt) · [`llms-full.txt`](llms-full.txt) · [Beginner Wiki](docs/wiki/README.md) · Windows Android CN-to-Global ADB debloater (`OnePlus 16 PYB110 ColorOS 17`, `OPPO`, `realme`, `vivo OriginOS 7`, `Xiaomi HyperOS 3`, `Samsung One UI`): rootless bloatware cleanup, CN push notifications fix (`use_freezer`, `phantom_procs`), ColorOS local OTA grey button fix, `ColorGoogle` Gemini desktop search, `ReZygisk`, `KriZygisk`, `Shizuku`, ARB checker.
 
 ## License
 

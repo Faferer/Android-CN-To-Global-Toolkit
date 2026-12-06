@@ -38,8 +38,11 @@ foreach ($dict in @('lib\i18n-dict.ps1', 'lib\i18n-extra.ps1')) {
     $dictPath = Join-Path $script:Root $dict
     if (Test-Path -LiteralPath $dictPath) { . $dictPath }
 }
-. (Join-Path $script:Root 'lib\gui-tools.ps1')
-. (Join-Path $script:Root 'lib\gui.ps1')
+$cmdPreview = if ($args.Count -gt 0) { ([string]$args[0]).ToLowerInvariant() } else { 'gui' }
+if ($cmdPreview -eq 'gui') {
+    . (Join-Path $script:Root 'lib\gui-tools.ps1')
+    . (Join-Path $script:Root 'lib\gui.ps1')
+}
 
 function Split-List {
     param($Value)

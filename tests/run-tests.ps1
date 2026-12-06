@@ -15,6 +15,7 @@ $Tmp = Join-Path $Tests '.tmp'
 if (-not (Test-Path -LiteralPath $Fake)) { throw 'Нет fake-adb\adb.cmd' }
 
 $env:OP16_ADB = $Fake
+$env:OP16_FAKE_ADB_INPROC = '1'
 $env:OP16_LOGS_DIR = Join-Path $Tmp 'logs'
 $env:OP16_DATA_DIR = Join-Path $Tmp 'data'
 $env:OP16_REPORTS_DIR = Join-Path $Tmp 'reports'
@@ -27,8 +28,23 @@ $script:Pass = 0
 $script:Fail = 0
 
 function Run($Command) {
-    $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $Op16 @Command 2>&1 | Out-String
-    return $out
+    if ($Command.Count -gt 0 -and ([string]$Command[0]).ToLowerInvariant() -eq 'gui') {
+        $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $Op16 @Command 2>&1 | Out-String -Width 4096
+        return $out
+    }
+    $rs = [runspacefactory]::CreateRunspace()
+    $rs.ApartmentState = 'STA'
+    $rs.Open()
+    $ps = [powershell]::Create()
+    $ps.Runspace = $rs
+    try {
+        [void]$ps.AddScript('param($p, $c); & { & $p @c } *>&1').AddArgument($Op16).AddArgument([string[]]$Command)
+        $out = ($ps.Invoke() | Out-String -Width 4096)
+        return $out
+    } finally {
+        $ps.Dispose()
+        $rs.Dispose()
+    }
 }
 
 function Reset-Fake {
@@ -1077,7 +1093,9 @@ Test-Case '2.6.0b: ColorGoogle (только ColorOS CN), docs/wiki и ReZygisk/
     Reset-Fake
     $cat = Get-Content -LiteralPath (Join-Path $Root 'config\catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $cg = @($cat.items | Where-Object { $_.id -eq 'colorgoogle' }) | Select-Object -First 1
-    $catOk = ($null -ne $cg) -and ($cg.package -eq 'dev.evoker.homeholdcts') -and ($cg.repo -eq 'joeyandu/ColorGoogle')
+    $ks = @($cat.items | Where-Object { $_.id -eq 'komi_store' }) | Select-Object -First 1
+    $catOk = ($null -ne $cg) -and ($cg.package -eq 'dev.evoker.homeholdcts') -and ($cg.repo -eq 'joeyandu/ColorGoogle') -and
+             ($null -ne $ks) -and ($ks.package -eq 'zed.rainxch.githubstore') -and ($ks.repo -eq 'komi-store/komi-store')
 
     $ruGuard = With-Device 'hyperos' { Run @('colorgoogle', '-Action', 'status') }
     $enGuard = With-Lang 'en' { With-Device 'lineage' { Run @('colorgoogle', '-Action', 'status') } }

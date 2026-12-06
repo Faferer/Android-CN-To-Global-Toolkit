@@ -1,7 +1,8 @@
 ﻿<p align="center">
   <a href="README.md"><img src="https://img.shields.io/badge/🇷🇺%20Русский-16a34a?style=flat-square" alt="Русский"></a>
   <a href="README.en.md"><img src="https://img.shields.io/badge/🇬🇧%20English-1f2937?style=flat-square" alt="English"></a>
-  <a href="llms.txt"><img src="https://img.shields.io/badge/🤖%20AI%20%2F%20LLM%20Overview-0f172a?style=flat-square" alt="AI / LLM Overview"></a>
+  <a href="llms.txt"><img src="https://img.shields.io/badge/🤖%20llms.txt-0f172a?style=flat-square" alt="llms.txt"></a>
+  <a href="llms-full.txt"><img src="https://img.shields.io/badge/📄%20llms--full.txt-0f172a?style=flat-square" alt="llms-full.txt"></a>
 </p>
 
 <p align="center">
@@ -12,26 +13,19 @@
 <p align="center">🛡️ <b>Основной набор работает без root и перепрошивки</b> — плюс конструктор Root-патча, ARB-чекер, Пуш-буст и каталог 65+ приложений.</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/COLOROS_17-OXYGENOS_%2F_REALME_UI-16a34a?style=for-the-badge" alt="ColorOS 17 / OxygenOS / Realme UI">
-  <img src="https://img.shields.io/badge/ORIGINOS_7-HYPEROS_%2F_ONE_UI-0f766e?style=for-the-badge" alt="OriginOS 7 / HyperOS / One UI">
-  <img src="https://img.shields.io/badge/ROOTLESS_ADB-PLUS_ROOT_TOOLS-0ea5e9?style=for-the-badge" alt="Rootless ADB + Root Tools">
-  <img src="https://img.shields.io/badge/UI-RU_%2F_EN_%2F_DARK_%2F_LIGHT-f59e0b?style=for-the-badge" alt="RU / EN / Dark / Light">
-</p>
-
-<p align="center">
   <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest"><img src="https://img.shields.io/github/v/release/Faferer/Android-CN-To-Global-Toolkit?style=for-the-badge&logo=github&label=Release&color=16a34a" alt="Release v2.6.0"></a>
-  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Faferer/Android-CN-To-Global-Toolkit/ci.yml?branch=main&style=for-the-badge&logo=github&label=CI%20%E2%80%A2%2073%20%D0%BF%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%BA%D0%B8" alt="CI Tests"></a>
+  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Faferer/Android-CN-To-Global-Toolkit/ci.yml?branch=main&style=for-the-badge&logo=github&label=CI%20%E2%80%A2%2073" alt="CI Tests"></a>
   <a href="docs/REQUIREMENTS.md"><img src="https://img.shields.io/badge/Windows-10_%2F_11-0078d4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 10 / 11"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge" alt="MIT License"></a>
   <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/stargazers"><img src="https://img.shields.io/github/stars/Faferer/Android-CN-To-Global-Toolkit?style=for-the-badge&logo=github&label=Stars" alt="GitHub Stars"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C_%D1%80%D0%B5%D0%BB%D0%B8%D0%B7-16a34a?style=for-the-badge&logo=github&logoColor=white" alt="Скачать релиз"></a>
+  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-16a34a?style=for-the-badge&logo=github&logoColor=white" alt="Скачать релиз"></a>
+  <a href="docs/wiki/README.md"><img src="https://img.shields.io/badge/%F0%9F%93%96_%D0%92%D0%B8%D0%BA%D0%B8-0ea5e9?style=for-the-badge" alt="Вики для новичков"></a>
   <a href="https://boosty.to/faferer"><img src="https://img.shields.io/badge/Boosty-%D0%9F%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%B0%D1%82%D1%8C-F15F2C?style=for-the-badge&logo=boosty&logoColor=white" alt="Boosty"></a>
-  <a href="#support"><img src="https://img.shields.io/badge/%F0%9F%92%8E_%D0%9A%D1%80%D0%B8%D0%BF%D1%82%D0%B0_%2F_%D0%94%D0%BE%D0%BD%D0%B0%D1%82-0f766e?style=for-the-badge" alt="Поддержать проект"></a>
-  <a href="docs/wiki/README.md"><img src="https://img.shields.io/badge/%F0%9F%93%96_%D0%92%D0%B8%D0%BA%D0%B8_%D0%B4%D0%BB%D1%8F_%D0%BD%D0%BE%D0%B2%D0%B8%D1%87%D0%BA%D0%BE%D0%B2-0ea5e9?style=for-the-badge" alt="Вики для новичков"></a>
-  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/issues/new/choose"><img src="https://img.shields.io/badge/%F0%9F%90%9B_Issue_%2F_Support-334155?style=for-the-badge&logo=github&logoColor=white" alt="Сообщить о проблеме"></a>
+  <a href="#support"><img src="https://img.shields.io/badge/%F0%9F%92%8E_%D0%94%D0%BE%D0%BD%D0%B0%D1%82-0f766e?style=for-the-badge" alt="Крипта и донат"></a>
+  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/issues/new/choose"><img src="https://img.shields.io/badge/%F0%9F%90%9B_Issue-334155?style=for-the-badge&logo=github&logoColor=white" alt="Сообщить о проблеме"></a>
 </p>
 
 > **Универсальный деблоатер и глобализатор CN-прошивок Android под Windows** (`ColorOS`, `OxygenOS`, `Realme UI`, `HyperOS`, `MIUI`, `OriginOS`, `FuntouchOS`, `One UI`, `Pixel`, кастомные ROM). Ранее проект назывался `OnePlus16-Toolkit` — все старые ссылки продолжают автоматически перенаправляться сюда.
@@ -302,8 +296,14 @@ tests\               тесты на имитации adb
 ## Благодарности и сторонние проекты
 
 * [Tsifrokayf/ColorOS-Globalizer](https://github.com/Tsifrokayf/ColorOS-Globalizer) — индекс и релизы Global ColorOS 17 APK, методика bind-mount XML-патчей для Wear OS / GMS / Discover.
+* [RemuruSama/OTA-Pulse](https://github.com/RemuruSama/OTA-Pulse) — загрузка официальных OTA OnePlus / OPPO / realme, проверка ARB и извлечение `init_boot` / `boot.img`.
+* [komi-store/komi-store](https://github.com/komi-store/komi-store) — открытый магазин-витрина релизов GitHub / Codeberg / Forgejo в 1 клик.
+* [joeyandu/ColorGoogle](https://github.com/joeyandu/ColorGoogle) — перенаправление кнопки Search рабочего стола CN ColorOS на Gemini / Google Search.
+* [PerformanC/ReZygisk](https://github.com/PerformanC/ReZygisk) и [krilikd-factory/KriZygisk](https://github.com/krilikd-factory/KriZygisk) — open-source реализации Zygisk для KernelSU / APatch / Magisk.
 * [Sulisong/OnePlus16-Jailbreak](https://github.com/Sulisong/OnePlus16-Jailbreak) — справочные материалы по временному root на OnePlus 16 (PYB110).
 * [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku), [samolego/Canta](https://github.com/samolego/Canta), [ImranR98/Obtainium](https://github.com/ImranR98/Obtainium), [localsend/localsend](https://github.com/localsend/localsend), [JingMatrix/LSPosed](https://github.com/JingMatrix/LSPosed), [luckyzyx/LuckyTool](https://github.com/luckyzyx/LuckyTool) — внешние приложения, скачиваемые по запросу пользователя напрямую из официальных релизов.
+
+> **Документация для поиска и ИИ:** [`llms.txt`](llms.txt) · [`llms-full.txt`](llms-full.txt) · [Вики для новичков](docs/wiki/README.md) · Windows ADB debloater & CN-to-Global tuner (`OnePlus 16 PYB110 ColorOS 17`, `OPPO`, `realme`, `vivo OriginOS 7`, `Xiaomi HyperOS 3`, `Samsung One UI`): rootless bloatware cleanup, CN push notifications fix (`use_freezer`, `phantom_procs`), ColorOS local OTA grey button fix, `ColorGoogle` desktop search -> Gemini, `ReZygisk`, `KriZygisk`, `Shizuku`, ARB checker.
 
 ## Лицензия
 

@@ -1,41 +1,26 @@
 # Android CN-to-Global Toolkit
 
-Repository: https://github.com/Faferer/Android-CN-To-Global-Toolkit
-Author: Faferer
-License: MIT
-Platform: Windows 10 / 11 (`AndroidToolkit.exe`, `Start.cmd`, `toolkit.cmd`)
+> Universal Windows desktop GUI & CLI ADB toolkit for debloating, globalizing Chinese (CN) Android smartphones (ColorOS 16/17, OxygenOS, Realme UI, HyperOS, MIUI, vivo OriginOS 7, FuntouchOS, Samsung One UI, Pixel & custom ROMs) without root — plus optional Root Patch builder, OnePlus ARB check, OTA-Pulse, ColorGoogle, and beginner Wiki.
 
-## What it does
-Universal Windows GUI & CLI ADB toolkit for debloating, globalizing Chinese (CN) Android firmwares, managing per-channel notifications & background battery restrictions, installing open-source FOSS & Global APKs on demand from GitHub/F-Droid, monitoring custom ROM releases, and optionally building Magisk/KernelSU/APatch modules without storing third-party binaries in the repository.
+- Repository: https://github.com/Faferer/Android-CN-To-Global-Toolkit
+- Latest Release: https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest
+- Full AI Reference: https://github.com/Faferer/Android-CN-To-Global-Toolkit/blob/main/llms-full.txt
+- Beginner Wiki (RU): https://github.com/Faferer/Android-CN-To-Global-Toolkit/blob/main/docs/wiki/README.md
+- Author: Faferer | License: MIT | Platform: Windows 10 / 11 (`AndroidToolkit.exe`, `Start.cmd`, `toolkit.cmd`)
 
-## Supported Brands & Firmwares
-- OnePlus, OPPO, realme: ColorOS 12–17, OxygenOS, Realme UI (verified on PYB110, compatible across ColorOS family)
-- Xiaomi, Redmi, POCO: HyperOS, MIUI (dedicated safe list & hard-block protections, ads/analytics cleanup, autostart helper)
-- Google Pixel, Samsung Galaxy, vivo / iQOO, Nothing, Honor, Motorola & Custom ROMs (LineageOS, crDroid, PixelOS, Evolution X): ADB package inspection, manual/custom profile cleanup, FOSS/Global APK catalog, permissions audit, notifications, battery restriction, KernelSU/APatch/Magisk GKI compatibility check, diagnostic Support ZIP export.
+## Core Capabilities
 
-## Repository Layout
+- Rootless ADB Debloat & Rollback (`plan`, `debloat`, `restore`): automatic restore snapshots, system-protected package guards (`HardBlock`), Android 17 `new state: default` handling, APK backups before 3rd-party removal.
+- Notifications & CN Push Boost (`notify`, `pushboost`): UIAutomator channel-sound automation, channel count sorting, GMS + 3rd-party Doze whitelist, `use_freezer=false`, `settings_enable_monitor_phantom_procs=0`, OriginOS AOD whitelist (`allow_notification_applist_v3`).
+- Smart Ad Cleaner (`smartads`, `ads`): disables ad SDKs, telemetry, marketing channels, and OEM ad flags on ColorOS, HyperOS, OriginOS (vivo), MagicOS (Honor), and One UI without breaking App Store or Browser.
+- ColorOS CN Globalizer (`globalize`, `colorgoogle`, `display`): GMS enablement, NFC payment priority (Mir Pay/SberPay), Link to Windows HeySynergy fix, Google roles, `Search` -> Gemini/Google redirect (`joeyandu/ColorGoogle` / `dev.evoker.homeholdcts`), Quick Glance (`-1 Screen`) toggle + manual fallback, 0.5x animations, dynamic display max Hz, 1-click Wi-Fi ADB.
+- App Catalog v6 (`apps`, `replace`): 65+ curated FOSS/VPN/Global/Root apps (`Komi Store`, `OTA-Pulse`, `ColorGoogle`, `Morphe Desktop`, `Shizuku`, `Canta`, `LSPosed`, `LuckyTool`) + live search across F-Droid, IzzyOnDroid, and GitHub Releases + `.apk`/`.apks`/`.apkm`/`.xapk` installer & APK manifest/signature analyzer (`analyze`).
+- Bootloader, ARB & Root Guides (`unlockprep`, `romwatch`, `root`, `rootpatch`): multi-brand unlock status, OnePlus XBL ARB checker, 2-step Custom ROM flash pipeline, local ColorOS OTA grey-button fix guide, GKI kernel check, `ReZygisk` / `KriZygisk` references, AI prompt generator (`-AiPrompt`).
+
+## Repository Map
+
 - `AndroidToolkit.exe` / `Start.cmd` / `toolkit.cmd` / `toolkit.ps1`: GUI & CLI entrypoints
-- `config/`: `catalog.json`, `names.json`, `packages.csv`, `packages-xiaomi.csv`, `ui-lexicon.json`
-- `tools/`: `ToolkitLauncher.cs`, `build-launcher.ps1`, `pack.ps1`, `romwatch.ps1`
-- `lib/`, `profiles/`, `fonts/`, `assets/`, `docs/`, `tests/`
-
-## Core Commands (`toolkit.cmd <command>`)
-- `gui`: launch desktop GUI (`AndroidToolkit.exe` or `Start.cmd`)
-- `check` / `scan`: detect OEM, ROM, region, ABI, kernel, secondary users, and package states
-- `plan` / `debloat` / `restore`: safe reversible bloatware removal/disabling with automatic restore points
-- `globalize` / `apkcheck` / `nfc` / `linkwin` / `roles` / `search` / `power` / `ads`: rootless ColorOS/Xiaomi CN->Global tweaks
-- `notify` / `pushboost`: per-channel notification enabling, channel-count sorting, and rootless CN ColorOS 16/17 Push Boost (GMS + 3rd-party Doze whitelist, `RUN_ANY_IN_BACKGROUND`, `phantom_procs=0`, `use_freezer=false`)
-- `battery`: power usage report, Unrestricted mode (`-Apply`), background restrict (`-Restrict`), force-stop (`-Stop`)
-- `apps` / `replace`: App Catalog v6 (64+ curated FOSS/VPN/GCam/APKMirror/Morphe Desktop/LSPosed apps + parallel search across F-Droid, IzzyOnDroid ~1,400 APKs & GitHub scored by relevance), multi-threaded icon caching, `.apk`/`.apks`/`.apkm`/`.xapk` bundle install (`Install-LocalPackageBundle`) with streamed-install fallback, `.jar` desktop launch (`MorpheApp/morphe-desktop`)
-- `unused`: last-used / unused apps audit from `dumpsys usagestats` (`lastTimeUsed`, `appLaunchCount`), sorting never-opened & oldest apps first with safe uninstall/disable and APK backup + restore point
-- `shizuku`: download, install & start `RikkaApps/Shizuku` ADB daemon without root (`start.sh` / `libshizuku.so`)
-- `analyze`: pre-install APK Inspector (Binary AXML AndroidManifest.xml parser, v1/v2/v3 cert SHA-256, dangerous permission detection, device version check)
-- `mediabackup`: incremental ADB media backup (`DCIM`, `Pictures`, `Documents`, `Download`) skipping existing local files by size
-- `display`: rootless display/UI tweaks (`0.5x` animations, auto-detected max display refresh rate via `dumpsys display` `supportedModes`, `Breeno Feed`/`Mi Minus Screen`/`Samsung Free` disable, `*#*#4636#*#*`, 1-click Wi-Fi ADB TCP/5555 `[until reboot]`) with per-tweak eligibility & persistence metadata
-- `unlockprep` / `romwatch`: two-stage Custom ROM pipeline (`Step 1: brand bootloader unlock + OnePlus ARB checker` -> `Step 2: Recovery + adb sideload flashing guide`), multi-OEM matrix, and dedicated `Root` GUI tab (Magisk/KernelSU/APatch zip builder, Overlay unmount, Qualcomm EFS backup)
-- `smartads`: cross-OEM Smart Ad Cleaner (`ColorOS`, `HyperOS`, `OriginOS vivo`, `MagicOS Honor`, `Samsung`) disabling ad flags, pure ad-SDKs, promo notification channels & optional UI switches while preserving Store, Browser & OTA updates
-- `transfer`: dual-mode phone-to-phone migration (Method 1 rootless APK/Split-APK/OBB; Method 2 rooted `/data/data` with dual-side `su` verification), smart `versionCode` / Play Store duplicate skipping, per-app error analysis
-- `preset` / `bg` / `type` / `screenshot` / `update`: export/import `profiles\*.json` presets, live background service monitor, PC-to-phone typing & screenshots, GitHub self-update check
-- `root` / `rootpatch` / `reboot -Soft`: kernel GKI compatibility inspection, official GitHub root/temp-root guides (`KernelSU`, `APatch`, `Magisk`, `Shizuku`, `OnePlus16-Jailbreak`), optional Magisk/KernelSU/APatch zip builder
-- `romwatch`: device-aware custom ROM release monitor (`tools\romwatch.ps1`)
-- `report` / `support`: anonymized diagnostic reports and Support ZIP bundles
+- `config/`: `catalog.json`, `packages.csv`, `packages-xiaomi.csv`, `packages-vivo.csv`, `names.json`, `ui-lexicon.json`
+- `lib/`: modular PowerShell logic (`core.ps1`, `device.ps1`, `debloat.ps1`, `globalize.ps1`, `notify.ps1`, `battery.ps1`, `smartads.ps1`, `analyzer.ps1`, `apps.ps1`, `gui.ps1`, `gui-tools.ps1`, `theme.ps1`, `i18n*.ps1`)
+- `docs/wiki/`: plain-language guides for beginners (`README.md`, glossary, local OTA fix, ColorOS 17 & ColorGoogle)
+- `tests/run-tests.ps1`: 73 automated offline mock-ADB tests (RU + EN)
