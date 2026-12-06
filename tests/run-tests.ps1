@@ -1036,6 +1036,69 @@ Test-Case 'vivo OriginOS 7: профиль, HardBlock, packages-vivo.csv, UI-р�
     return [bool]$res
 }
 
+Test-Case '2.6.0: OTA-Pulse в каталоге, обработка new state: default и подсказка Экран -1 на ColorOS 17 (RU + EN)' {
+    Reset-Fake
+    $cat = Get-Content -LiteralPath (Join-Path $Root 'config\catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $ota = @($cat.items | Where-Object { $_.id -eq 'ota_pulse' }) | Select-Object -First 1
+    $catOk = ($null -ne $ota) -and ($ota.package -eq 'com.abhinav.otapulse') -and ($ota.repo -eq 'RemuruSama/OTA-Pulse')
+
+    $errChk = & {
+        $script:Root = $Root
+        . (Join-Path $Root 'lib\i18n.ps1'); . (Join-Path $Root 'lib\i18n-dict.ps1'); . (Join-Path $Root 'lib\i18n-extra.ps1')
+        . (Join-Path $Root 'lib\core.ps1'); Initialize-Paths
+
+        $script:Lang = 'ru'; $script:MsgCache = @{}
+        $ruDef = Format-AdbError 'Package com.coloros.assistantscreen new state: default'
+        $ruTo  = Format-AdbError 'adb не ответил за 65 с: shell pm list packages'
+        $ruOk  = ($ruDef -match 'ColorOS' -and $ruDef -match 'default') -and ($ruTo -match 'Отладку по USB' -and $ruTo -match 'Опционально')
+
+        $script:Lang = 'en'; $script:MsgCache = @{}
+        $enDef = Format-AdbError 'Package com.coloros.assistantscreen new state: default'
+        $enTo  = Format-AdbError 'adb did not respond within 65 s: shell pm list packages'
+        $enOk  = ($enDef -match 'ColorOS' -and $enDef -notmatch '\p{IsCyrillic}') -and ($enTo -match 'USB debugging' -and $enTo -match 'Optional' -and $enTo -notmatch '\p{IsCyrillic}')
+        return [pscustomobject]@{ RuOk = $ruOk; EnOk = $enOk }
+    }
+
+    Reset-Fake
+    $ruOut = With-Device 'blocked' { Run @('display', '-Action', 'feed_off') }
+    $hintRuOk = ($ruOut -match 'Экран -1') -and ($ruOut -match 'Shizuku \+ Canta')
+
+    Reset-Fake
+    $enOut = With-Lang 'en' { With-Device 'blocked' { Run @('display', '-Action', 'feed_off') } }
+    $hintEnOk = ($enOut -match 'Quick Glance') -and ($enOut -match 'Shizuku \+ Canta') -and ($enOut -notmatch '\p{IsCyrillic}')
+
+    if (-not ($catOk -and $errChk.RuOk -and $errChk.EnOk -and $hintRuOk -and $hintEnOk)) {
+        Write-Host ("DBG260 catOk=$catOk ruOk=$($errChk.RuOk) enOk=$($errChk.EnOk) hintRuOk=$hintRuOk hintEnOk=$hintEnOk")
+    }
+    return ($catOk -and $errChk.RuOk -and $errChk.EnOk -and $hintRuOk -and $hintEnOk)
+}
+
+Test-Case '2.6.0b: ColorGoogle (только ColorOS CN), docs/wiki и ReZygisk/KriZygisk' {
+    Reset-Fake
+    $cat = Get-Content -LiteralPath (Join-Path $Root 'config\catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $cg = @($cat.items | Where-Object { $_.id -eq 'colorgoogle' }) | Select-Object -First 1
+    $catOk = ($null -ne $cg) -and ($cg.package -eq 'dev.evoker.homeholdcts') -and ($cg.repo -eq 'joeyandu/ColorGoogle')
+
+    $ruGuard = With-Device 'hyperos' { Run @('colorgoogle', '-Action', 'status') }
+    $enGuard = With-Lang 'en' { With-Device 'lineage' { Run @('colorgoogle', '-Action', 'status') } }
+    $guardOk = ($ruGuard -match 'CN-прошивках ColorOS') -and ($enGuard -match 'CN ColorOS') -and ($enGuard -notmatch '\p{IsCyrillic}')
+
+    $wikiDir = Join-Path $Root 'docs\wiki'
+    $w1 = Get-Content -LiteralPath (Join-Path $wikiDir '01-glossary-root-and-adb.md') -Raw -Encoding UTF8
+    $w2 = Get-Content -LiteralPath (Join-Path $wikiDir '02-local-ota-and-updates.md') -Raw -Encoding UTF8
+    $wikiOk = (Test-Path -LiteralPath (Join-Path $wikiDir 'README.md')) -and
+              ($w1 -match 'PerformanC/ReZygisk') -and ($w1 -match 'krilikd-factory/KriZygisk') -and
+              ($w2 -match 'Установить на устройство') -and ($w2 -match 'Wi-Fi')
+
+    $guiTxt = Get-Content -LiteralPath (Join-Path $Root 'lib\gui.ps1') -Raw -Encoding UTF8
+    $guiOk = ($guiTxt -match 'coloros_cn_search') -and ($guiTxt -match 'Gui-WikiDialog') -and ($guiTxt -match 'Gui-LocalOtaGuideDialog') -and ($guiTxt -match 'Gui-ColorGoogleDialog')
+
+    if (-not ($catOk -and $guardOk -and $wikiOk -and $guiOk)) {
+        Write-Host ("DBG260B catOk=$catOk guardOk=$guardOk wikiOk=$wikiOk guiOk=$guiOk")
+    }
+    return ($catOk -and $guardOk -and $wikiOk -and $guiOk)
+}
+
 Write-Host ''
 Write-Host ('Пройдено: ' + $script:Pass + ', провалено: ' + $script:Fail)
 if ($script:Fail -gt 0) { exit 1 }

@@ -1085,9 +1085,9 @@ function Set-UiTooltip {
         if (-not $script:UiTooltipEntries) { $script:UiTooltipEntries = New-Object System.Collections.Generic.List[object] }
         if (-not $script:UiToolTip) {
             $tt = New-Object System.Windows.Forms.ToolTip
-            $tt.InitialDelay = 450
-            $tt.ReshowDelay = 180
-            $tt.AutoPopDelay = 11000
+            $tt.InitialDelay = 260
+            $tt.ReshowDelay = 120
+            $tt.AutoPopDelay = 25000
             $tt.ShowAlways = $true
             $tt.OwnerDraw = $true
             $tt.Add_Popup({
@@ -1095,22 +1095,24 @@ function Set-UiTooltip {
                 try {
                     $txt = [string]$s.GetToolTip($e.AssociatedControl)
                     $f = New-UiFont -Size 8
-                    $sz = [System.Windows.Forms.TextRenderer]::MeasureText($txt, $f, (New-Object Drawing.Size((S 340), 0)), [System.Windows.Forms.TextFormatFlags]::WordBreak)
-                    $e.ToolTipSize = New-Object Drawing.Size(($sz.Width + (S 16)), ($sz.Height + (S 12)))
+                    $sz = [System.Windows.Forms.TextRenderer]::MeasureText($txt, $f, (New-Object Drawing.Size((S 420), 0)), [System.Windows.Forms.TextFormatFlags]::WordBreak)
+                    $e.ToolTipSize = New-Object Drawing.Size(($sz.Width + (S 24)), ($sz.Height + (S 16)))
                 } catch { }
             })
             $tt.Add_Draw({
                 param($s, $e)
                 $th = if ($script:Gui -and $script:Gui.Theme) { $script:Gui.Theme } else { Get-Theme 'light' }
                 $bg = New-Object Drawing.SolidBrush($th.Panel)
+                $ac = New-Object Drawing.SolidBrush($th.Accent)
                 $bd = New-Object Drawing.Pen($th.Border)
                 try {
                     $e.Graphics.FillRectangle($bg, $e.Bounds)
+                    $e.Graphics.FillRectangle($ac, 0, 0, (S 3), $e.Bounds.Height)
                     $e.Graphics.DrawRectangle($bd, 0, 0, $e.Bounds.Width - 1, $e.Bounds.Height - 1)
-                    $r = New-Object Drawing.Rectangle((S 8), (S 6), ($e.Bounds.Width - (S 16)), ($e.Bounds.Height - (S 12)))
+                    $r = New-Object Drawing.Rectangle((S 12), (S 8), ($e.Bounds.Width - (S 20)), ($e.Bounds.Height - (S 16)))
                     [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $e.ToolTipText, (New-UiFont -Size 8), $r, $th.Text, [System.Windows.Forms.TextFormatFlags]::WordBreak)
                 } finally {
-                    $bg.Dispose(); $bd.Dispose()
+                    $bg.Dispose(); $ac.Dispose(); $bd.Dispose()
                 }
             })
             $script:UiToolTip = $tt
@@ -1520,5 +1522,241 @@ function Gui-CnPushBoostDialog {
             if ($doApply) { Gui-FillRestore; Gui-UpdateJournal }
         }
     }
+    $dlg.Dispose()
+}
+
+function Gui-ColorGoogleDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'ColorGoogle — кнопка Search на Gemini / Google (ColorOS CN)' -Width 720 -Height 510 -MinW 600 -MinH 420
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
+    $lay.ColumnCount = 1; $lay.RowCount = 3
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 46))))
+    $dlg.Controls.Add($lay)
+
+    $lblStat = New-Object System.Windows.Forms.Label
+    $lblStat.Dock = 'Fill'; $lblStat.UseMnemonic = $false; $lblStat.Font = (New-UiFont -Size 9 -Style Bold); $lblStat.ForeColor = $th.Accent
+    $lblStat.Text = (T 'Проверяю статус ColorGoogle на подключённом устройстве...')
+    $lay.Controls.Add($lblStat, 0, 0)
+
+    $txt = New-Object System.Windows.Forms.TextBox
+    $txt.Multiline = $true; $txt.ReadOnly = $true; $txt.ScrollBars = 'Vertical'; $txt.Dock = 'Fill'
+    $txt.BackColor = $th.Panel; $txt.ForeColor = $th.Text; $txt.BorderStyle = 'FixedSingle'
+    $txt.Text = (
+        (T 'Что делает ColorGoogle (для китайских прошивок ColorOS 16/17 — OnePlus / OPPO / realme CN):') + "`r`n" +
+        (T '• Перехватывает кнопку «Search» над нижним рядом иконок рабочего стола и открывает Google Gemini или Google Search вместо китайского поиска HeyTap.') + "`r`n" +
+        (T '• Оригинал с открытым кодом: https://github.com/joeyandu/ColorGoogle (плюс совместимо с 4PDA-сборкой ColorGoogle-16.3.0-Gemini-Search.apk).') + "`r`n`r`n" +
+        (T 'Пошаговая настройка:') + "`r`n" +
+        (T '1. Установите Google Gemini (или Google) и убедитесь, что он открывается.') + "`r`n" +
+        (T '2. Не удаляйте/не отключайте штатный HeyTap Global Search (кнопка Search должна оставаться на рабочем столе).') + "`r`n" +
+        (T '3. Нажмите «Установить ColorGoogle» (из Каталога GitHub или выберите локальный APK с 4PDA). При конфликте подписи удалите старый MindTrigger Assist.') + "`r`n" +
+        (T '4. Нажмите «Запустить агента (ADB)» [действует до перезагрузки].') + "`r`n" +
+        (T '5. Откройте ColorGoogle -> Desktop search -> включите «Redirect desktop search» / «Open Gemini». (Запрос Shizuku можно отклонить — тулкит запускает агент по ADB.)') + "`r`n" +
+        (T '6. После перезагрузки телефона просто нажмите «Запустить агента (ADB)» здесь ещё раз.') + "`r`n`r`n" +
+        (T 'Если агент получает отказ: проверьте «Отключить системную оптимизацию» (Disable system optimization) в Настройках разработчика.')
+    )
+    $lay.Controls.Add($txt, 0, 1)
+
+    $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 90; $bClose.DialogResult = 'Cancel'
+    $bStart = New-Object System.Windows.Forms.Button; Style-ModalButton $bStart 'Запустить агента (ADB)' -Width 185 -Accent
+    $bStop  = New-Object System.Windows.Forms.Button; Style-ModalButton $bStop 'Остановить' -Width 105
+    $bInst  = New-Object System.Windows.Forms.Button; Style-ModalButton $bInst 'Установить APK' -Width 130
+    $bStat  = New-Object System.Windows.Forms.Button; Style-ModalButton $bStat 'Статус' -Width 85
+    $bot.Controls.AddRange(@($bClose, $bStart, $bStop, $bInst, $bStat))
+    $lay.Controls.Add($bot, 0, 2)
+
+    $refreshCg = {
+        try {
+            if (-not $script:Serial) {
+                $lblStat.Text = (T 'Подключите телефон и нажмите «Найти» сверху.')
+                return
+            }
+            $st = Get-ColorGoogleStatus -Force
+            if (-not $st.Supported) {
+                $lblStat.Text = (T 'Внимание: это устройство не CN ColorOS (функция рассчитана на ColorOS CN с кнопкой Search).')
+            } else {
+                $apkTxt = if ($st.Installed) { T 'APK установлен' } else { T 'APK не установлен' }
+                $agTxt = if ($st.AgentRunning) { T 'Агент активен' } else { T 'Агент остановлен' }
+                $lblStat.Text = ($apkTxt + ' · ' + $agTxt + $(if ($st.StatusRaw) { ' | ' + $st.StatusRaw } else { '' }))
+            }
+        } catch {
+            $lblStat.Text = $_.Exception.Message
+        }
+    }
+    $dlg.Add_Shown($refreshCg)
+    $bStat.Add_Click($refreshCg)
+    $bStart.Add_Click({
+        $dlg.Cursor = [Windows.Forms.Cursors]::WaitCursor
+        try {
+            Gui-Run 'ColorGoogle' { [void](Start-ColorGoogleAgent -Force) }
+            & $refreshCg
+        } finally { $dlg.Cursor = [Windows.Forms.Cursors]::Default }
+    })
+    $bStop.Add_Click({
+        Gui-Run 'ColorGoogle' { Stop-ColorGoogleAgent }
+        & $refreshCg
+    })
+    $bInst.Add_Click({
+        $ans = Show-Msg (T "Установить официальный ColorGoogle с GitHub (joeyandu/ColorGoogle)?`r`nНажмите «Нет», чтобы выбрать свой APK-файл с ПК (например, ColorGoogle-16.3.0-Gemini-Search.apk с 4PDA)."), (T 'Установка ColorGoogle'), 'YesNoCancel', 'Question'
+        if ($ans -eq 'Yes') {
+            Gui-Run 'ColorGoogle APK' { Invoke-AppsCli -Ids @('colorgoogle') }
+            & $refreshCg
+        } elseif ($ans -eq 'No') {
+            $ofd = New-Object System.Windows.Forms.OpenFileDialog
+            $ofd.Filter = 'Android APK (*.apk)|*.apk|All files (*.*)|*.*'
+            if ($ofd.ShowDialog($dlg) -eq 'OK' -and $ofd.FileName) {
+                Gui-Run 'ColorGoogle APK' { Install-SinglePackageFile -FilePath $ofd.FileName }
+                & $refreshCg
+            }
+        }
+    })
+    $null = $dlg.ShowDialog($script:Gui.Form)
+    $dlg.Dispose()
+}
+
+function Gui-LocalOtaGuideDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'Локальная установка OTA (.zip) и фикс серой кнопки (ColorOS / OxygenOS)' -Width 720 -Height 500 -MinW 580 -MinH 400
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
+    $lay.ColumnCount = 1; $lay.RowCount = 2
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 46))))
+    $dlg.Controls.Add($lay)
+
+    $guideBody = (
+        (T '1. Включите режим «Возможности разработчика» (без него пункт локального обновления скрыт):') + "`r`n" +
+        (T '   Настройки -> Об устройстве -> Версия -> нажмите 7+ раз на «Номер версии», пока не появится «Теперь вы — разработчик».') + "`r`n`r`n" +
+        (T '2. Установка скачанного архива прошивки (.zip):') + "`r`n" +
+        (T '   Настройки -> Система и обновление -> Обновление ПО -> три точки справа вверху -> «Установить на устройство» -> выберите файл -> «Установить» -> «Перезагрузить».') + "`r`n`r`n" +
+        (T '3. Если кнопка «Установить на устройство» НЕАКТИВНА (серая):') + "`r`n" +
+        (T '   • Полностью отключите Wi-Fi и мобильные данные (или включите «Режим полёта»).') + "`r`n" +
+        (T '   • Настройки -> Приложения -> Управление приложениями -> три точки вверху справа -> «Показать системные процессы».') + "`r`n" +
+        (T '   • Найдите «Обновление программного обеспечения» -> «Использование памяти» -> «Очистить кэш» и «Удалить данные».') + "`r`n" +
+        (T '   • Держите все сети выключенными и снова откройте меню обновления — кнопка станет активной.') + "`r`n`r`n" +
+        (T 'Совет: перед обновлением/откатом OnePlus проверьте Anti-Rollback (ARB) кнопкой «Разблокировка + ARB» или через OTA Pulse.')
+    )
+
+    $txt = New-Object System.Windows.Forms.TextBox
+    $txt.Multiline = $true; $txt.ReadOnly = $true; $txt.ScrollBars = 'Vertical'; $txt.Dock = 'Fill'
+    $txt.BackColor = $th.Panel; $txt.ForeColor = $th.Text; $txt.BorderStyle = 'FixedSingle'
+    $txt.Text = $guideBody
+    $lay.Controls.Add($txt, 0, 0)
+
+    $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 90; $bClose.DialogResult = 'Cancel'
+    $bCopy  = New-Object System.Windows.Forms.Button; Style-ModalButton $bCopy 'Скопировать инструкцию' -Width 185 -Accent
+    $bOtaP  = New-Object System.Windows.Forms.Button; Style-ModalButton $bOtaP 'Скачать OTA Pulse' -Width 155
+    $bot.Controls.AddRange(@($bClose, $bCopy, $bOtaP))
+    $lay.Controls.Add($bot, 0, 1)
+
+    $bCopy.Add_Click({
+        try { [System.Windows.Forms.Clipboard]::SetText($txt.Text); $null = Show-Msg (T 'Инструкция скопирована в буфер обмена.'), (T 'Локальное OTA'), 'OK', 'Information' } catch { }
+    })
+    $bOtaP.Add_Click({
+        Gui-Run 'OTA Pulse' { Invoke-AppsCli -Ids @('ota_pulse') }
+    })
+    $null = $dlg.ShowDialog($script:Gui.Form)
+    $dlg.Dispose()
+}
+
+function Gui-WikiDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'Вики для новичков — простым языком (не страшно и обратимо)' -Width 820 -Height 560 -MinW 660 -MinH 440
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
+    $lay.ColumnCount = 1; $lay.RowCount = 3
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 42))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
+    $dlg.Controls.Add($lay)
+
+    $tabs = New-Object System.Windows.Forms.FlowLayoutPanel; $tabs.Dock = 'Fill'; $tabs.WrapContents = $false
+    $lay.Controls.Add($tabs, 0, 0)
+
+    $txt = New-Object System.Windows.Forms.TextBox
+    $txt.Multiline = $true; $txt.ReadOnly = $true; $txt.ScrollBars = 'Vertical'; $txt.Dock = 'Fill'
+    $txt.BackColor = $th.Panel; $txt.ForeColor = $th.Text; $txt.BorderStyle = 'FixedSingle'
+    $lay.Controls.Add($txt, 0, 1)
+
+    $wikiDir = Join-Path $script:Root 'docs\wiki'
+    $sections = @(
+        @{
+            Title = '1. С чего начать (Без риска)'
+            File  = 'README.md'
+            Body  = (
+                (T 'Главное, что нужно знать: 90% тулкита работает БЕЗ root и БЕЗ разблокировки загрузчика!') + "`r`n`r`n" +
+                (T '• Очистка, уведомления, батарея, CN Пуш-буст, рекламорезка — ничего не стирают и перед каждым шагом делают точку восстановления (вкладка «Откат»).') + "`r`n" +
+                (T '• Shizuku и ColorGoogle работают до перезагрузки и не трогают банки/гарантию.') + "`r`n" +
+                (T '• Вкладка Root нужна только тем, кто осознанно хочет разблокировку загрузчика, кастомную прошивку или root-модули.') + "`r`n`r`n" +
+                (T 'Быстрый порядок для нового телефона из коробки:') + "`r`n" +
+                (T '1) Включите Отладку по USB и выберите режим USB «Передача файлов».') + "`r`n" +
+                (T '2) Нажмите «Найти» -> «Анализировать».') + "`r`n" +
+                (T '3) Очистка: Отключать -> Отметить рекомендованные -> Применить.') + "`r`n" +
+                (T '4) Уведомления + Сервис -> «CN Пуш-буст» и «Умная рекламорезка».')
+            )
+        },
+        @{
+            Title = '2. Root, Shizuku, Zygisk, ARB'
+            File  = '01-glossary-root-and-adb.md'
+            Body  = (
+                (T 'Словарь без сложных терминов:') + "`r`n`r`n" +
+                (T '• ADB — штатный кабель-интерфейс разработчика Android. Полностью безопасен.') + "`r`n" +
+                (T '• Shizuku — «временный ADB внутри телефона до ребута» (нужен для Canta / OwnDroid, НЕ является root).') + "`r`n" +
+                (T '• Temp-Root — редкие уязвимости ядра до первой перезагрузки (без разблокировки загрузчика).') + "`r`n" +
+                (T '• Постоянный Root (KernelSU / APatch / Magisk) — требует разблокировки загрузчика (стирает данные) и влияет на банковские приложения / Play Integrity.') + "`r`n`r`n" +
+                (T '• Zygisk (для KernelSU / APatch): обязательный мост, без него не работает LSPosed.') + "`r`n" +
+                (T '  - ReZygisk (PerformanC/ReZygisk) — рекомендуемый открытый стандарт.') + "`r`n" +
+                (T '  - KriZygisk (krilikd-factory/KriZygisk) — свежий форк для OnePlus, Android 16/17, SUSFS и с русским WebUI.') + "`r`n" +
+                (T '  ! ВАЖНО: в менеджере root можно включать ТОЛЬКО ОДИН Zygisk!') + "`r`n`r`n" +
+                (T '• ARB (Anti-Rollback) — счётчик OnePlus против отката прошивки. Проверяется кнопкой «Разблокировка + ARB» до прошивки.')
+            )
+        },
+        @{
+            Title = '3. Локальное OTA (серая кнопка)'
+            File  = '02-local-ota-and-updates.md'
+            Body  = (
+                (T 'Установка локальной прошивки .zip на ColorOS / OxygenOS:') + "`r`n`r`n" +
+                (T '1) Включите «Для разработчиков»: Настройки -> Об устройстве -> Версия -> 7+ нажатий на «Номер версии».') + "`r`n" +
+                (T '2) Настройки -> Система и обновление -> Обновление ПО -> три точки (⋮) -> «Установить на устройство» -> выбрать .zip -> Установить -> Перезагрузить.') + "`r`n`r`n" +
+                (T 'Если кнопка «Установить на устройство» НЕАКТИВНА (серая):') + "`r`n" +
+                (T '• Отключите Wi-Fi и мобильные данные.') + "`r`n" +
+                (T '• Настройки -> Приложения -> Управление приложениями -> (⋮) -> Показать системные процессы -> «Обновление программного обеспечения» -> Использование памяти -> Очистить кэш и Удалить данные.') + "`r`n" +
+                (T '• Не включайте интернет и повторите установку.')
+            )
+        },
+        @{
+            Title = '4. ColorOS 17 и ColorGoogle'
+            File  = '03-coloros-17-and-colorgogle.md'
+            Body  = (
+                (T '• Отладка по USB + Передача файлов (MTP) — обязательны. Пункты «Мониторинг разрешений» и «Тайм-аут ADB» — опциональны (если их нет на ColorOS 17, пропустите).') + "`r`n" +
+                (T '• Ответ «new state: default» — не поломка кабеля, а защита Android 17 для системных пакетов без root (используйте Shizuku + Canta или Умную рекламорезку).') + "`r`n" +
+                (T '• Убрать «Экран -1» (Quick Glance) за 5 сек: зажмите пустое место рабочего стола -> Ещё -> выключите «Экран -1».') + "`r`n" +
+                (T '• ColorGoogle (только ColorOS CN): кнопка Search на рабочем столе открывает Gemini или Google Search (диалог доступен на вкладке Сервис).')
+            )
+        }
+    )
+
+    foreach ($sec in $sections) {
+        $tb = New-Object System.Windows.Forms.Button
+        Style-ModalButton $tb $sec.Title -Width 190 -Height 32
+        $tb.Margin = New-Object Windows.Forms.Padding(0, 0, (S 6), 0)
+        $bodyCopy = $sec.Body
+        $tb.Add_Click({ $txt.Text = $bodyCopy }.GetNewClosure())
+        $tabs.Controls.Add($tb)
+    }
+    $txt.Text = $sections[0].Body
+
+    $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 95; $bClose.DialogResult = 'Cancel'
+    $bFolder = New-Object System.Windows.Forms.Button; Style-ModalButton $bFolder 'Открыть папку docs\wiki' -Width 185 -Accent
+    $bFolder.Add_Click({ if (Test-Path -LiteralPath $wikiDir) { try { Start-Process -FilePath $wikiDir } catch { } } })
+    $bot.Controls.AddRange(@($bClose, $bFolder))
+    $lay.Controls.Add($bot, 0, 2)
+
+    $null = $dlg.ShowDialog($script:Gui.Form)
     $dlg.Dispose()
 }

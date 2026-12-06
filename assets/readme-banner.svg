@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-label="Android CN-to-Global Toolkit">
+  <defs>
+    <linearGradient id="heroBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#041512"/>
+      <stop offset="48%" stop-color="#0b352c"/>
+      <stop offset="100%" stop-color="#165a4b"/>
+    </linearGradient>
+    <radialGradient id="orbA" cx="0.82" cy="0.25" r="0.55">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbB" cx="0.16" cy="0.85" r="0.5">
+      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#14b8a6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0.18"/>
+    </linearGradient>
+    <style>
+      .t-title { font: 800 48px "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif; fill: #f8fafc; letter-spacing: -0.5px; }
+      .t-sub { font: 500 21px "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif; fill: #a7f3d0; }
+      .t-chip { font: 700 15px "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif; fill: #e2e8f0; }
+      .t-badge { font: 700 14px "Consolas", "Cascadia Code", monospace; fill: #6ee7b7; }
+    </style>
+  </defs>
+
+  <rect width="1280" height="360" rx="24" fill="url(#heroBg)"/>
+  <rect width="1280" height="360" rx="24" fill="url(#orbA)"/>
+  <rect width="1280" height="360" rx="24" fill="url(#orbB)"/>
+
+  <!-- Subtle background grid -->
+  <g stroke="#34d399" stroke-opacity="0.06" stroke-width="1">
+    <line x1="0" y1="90" x2="1280" y2="90"/>
+    <line x1="0" y1="180" x2="1280" y2="180"/>
+    <line x1="0" y1="270" x2="1280" y2="270"/>
+    <line x1="320" y1="0" x2="320" y2="360"/>
+    <line x1="640" y1="0" x2="640" y2="360"/>
+    <line x1="960" y1="0" x2="960" y2="360"/>
+  </g>
+
+  <!-- Right-side emblem card -->
+  <g transform="translate(970, 58)">
+    <rect x="0" y="0" width="244" height="244" rx="44" fill="#051a15" fill-opacity="0.82" stroke="#34d399" stroke-opacity="0.38" stroke-width="2"/>
+    <path d="M122 44 L182 68 V118 C182 158 156 188 122 202 C88 188 62 158 62 118 V68 Z" fill="#0b2e26" stroke="#34d399" stroke-width="4"/>
+    <circle cx="122" cy="122" r="34" fill="none" stroke="#6ee7b7" stroke-opacity="0.4" stroke-width="2.5"/>
+    <ellipse cx="122" cy="122" rx="16" ry="34" fill="none" stroke="#6ee7b7" stroke-opacity="0.4" stroke-width="2"/>
+    <path d="M96 122 H146 M132 108 L148 122 L132 136" fill="none" stroke="#6ee7b7" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Top eyebrow badge -->
+  <rect x="64" y="48" width="338" height="32" rx="16" fill="url(#pill)" stroke="#34d399" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="82" y="69" class="t-badge">WINDOWS 10/11  •  ADB ROOTLESS + ROOT</text>
+
+  <!-- Main Title & Subtitle -->
+  <text x="64" y="146" class="t-title">Android CN-to-Global Toolkit</text>
+  <text x="64" y="186" class="t-sub">Debloat · Push Boost · Smart Ad Cleaner · Catalog · Safe Rollback</text>
+
+  <!-- Supported Shells Row -->
+  <g transform="translate(64, 232)">
+    <rect x="0" y="0" width="168" height="38" rx="10" fill="#06221c" stroke="#34d399" stroke-opacity="0.35"/>
+    <text x="84" y="24" text-anchor="middle" class="t-chip">ColorOS 16 / 17</text>
+
+    <rect x="180" y="0" width="150" height="38" rx="10" fill="#06221c" stroke="#34d399" stroke-opacity="0.35"/>
+    <text x="255" y="24" text-anchor="middle" class="t-chip">OriginOS 7</text>
+
+    <rect x="342" y="0" width="160" height="38" rx="10" fill="#06221c" stroke="#34d399" stroke-opacity="0.35"/>
+    <text x="422" y="24" text-anchor="middle" class="t-chip">HyperOS / MIUI</text>
+
+    <rect x="514" y="0" width="160" height="38" rx="10" fill="#06221c" stroke="#34d399" stroke-opacity="0.35"/>
+    <text x="594" y="24" text-anchor="middle" class="t-chip">One UI / Oxygen</text>
+
+    <rect x="686" y="0" width="152" height="38" rx="10" fill="#06221c" stroke="#34d399" stroke-opacity="0.35"/>
+    <text x="762" y="24" text-anchor="middle" class="t-chip">Custom ROMs</text>
+  </g>
+
+  <!-- Bottom note -->
+  <text x="64" y="308" class="t-badge">Open Source (MIT)  ·  Restore Points  ·  One-Click EXE + CLI  ·  RU / EN UI</text>
+
+  <!-- Outer subtle frame -->
+  <rect x="1" y="1" width="1278" height="358" rx="23" fill="none" stroke="#34d399" stroke-opacity="0.32" stroke-width="2"/>
+</svg>

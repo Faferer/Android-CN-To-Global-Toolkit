@@ -661,9 +661,15 @@ function Format-AdbError {
     }
     if ($t -match 'adb не ответил|did not respond within') {
         if ($isEn) {
-            return ($t + "`r`nWhat to do: 1) Unlock phone screen; 2) Switch USB mode to File Transfer; 3) In Developer Options enable 'Disable permission monitoring' and 'Disable ADB authorization timeout'; 4) Plug cable directly into a PC port and click Find.")
+            return ($t + "`r`nWhat to do: 1) Unlock phone screen; 2) In Developer Options keep 'USB debugging' ON and switch USB mode to File Transfer; 3) Optional (if present on your ROM): enable 'Disable permission monitoring' and 'Disable ADB authorization timeout'; 4) Plug cable directly into a PC port and click Find.")
         }
-        return ($t + "`r`nЧто сделать: 1) Разблокируйте экран телефона; 2) Переключите USB на «Передача файлов»; 3) В «Для разработчиков» включите «Отключить мониторинг разрешений» и «Отключить тайм-аут авторизации ADB»; 4) Воткните кабель в прямой порт ПК и нажмите «Найти».")
+        return ($t + "`r`nЧто сделать: 1) Разблокируйте экран телефона; 2) В «Для разработчиков» обязательно включите «Отладку по USB» и переключите USB на «Передача файлов»; 3) Опционально (если пункты есть в вашей прошивке): «Отключить мониторинг разрешений» и «Отключить тайм-аут авторизации ADB»; 4) Воткните кабель в прямой порт ПК и нажмите «Найти».")
+    }
+    if ($t -match 'new state:\s*default') {
+        if ($isEn) {
+            return 'Firmware (ColorOS / Android 17) blocks disabling this protected system app via ADB without root (returned state: default).'
+        }
+        return 'Прошивка (ColorOS / Android 17) блокирует отключение этого системного пакета по ADB без root (вернула state: default).'
     }
     if ($t -match '\bunauthorized\b') {
         if ($isEn) { return 'USB debugging authorization pending (unauthorized): unlock the phone screen and tap Allow USB Debugging (check Always allow).' }
