@@ -1,6 +1,8 @@
 ﻿# История версий
 
-## В разработке (после 2.6.0)
+## 2.6.1 — 07.12.2026
+
+**Единые шаблоны приложений (РФ + мир), фильтры «Разрешено / Запрещено» (PR #3 от `@SteelFr0st`) и настройка GitHub Security**
 
 * **Единые шаблоны приложений (РФ + мир) и фильтры «Разрешено / Запрещено» (вклад `@SteelFr0st`, PR #3):**
   * Единый справочник `config\app-presets.json` (`14` групп: `ru_all`, `ru_banks`, `messengers`, `social_video`, `ru_telecom`, `ru_marketplaces`, `ru_gov`, `ru_retail_delivery`, `yandex_eco`, `ai_apps`, `travel_transport`, `fuel_auto`, `google_apps`, `vpn_proxy`) + `lib\presets.ps1` и `+275` имён в `config\names.json`.

@@ -1,4 +1,4 @@
-# Android CN-to-Global Toolkit — Full Technical & AI Reference (`v2.6.0`)
+# Android CN-to-Global Toolkit — Full Technical & AI Reference (`v2.6.1`)
 
 Repository: `https://github.com/Faferer/Android-CN-To-Global-Toolkit`
 License: MIT
