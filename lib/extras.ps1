@@ -102,6 +102,7 @@ function Invoke-DebloatCli {
 function Invoke-NotifyCli {
     param(
         [string[]]$Packages,
+        [string]$Preset = '',
         [switch]$All3rd,
         [switch]$Mute,
         [switch]$GrantOnly
@@ -110,6 +111,9 @@ function Invoke-NotifyCli {
     $targets = New-Object System.Collections.Generic.List[string]
     if ($Packages -and $Packages.Count -gt 0) {
         foreach ($p in $Packages) { $targets.Add($p) }
+    } elseif ($Preset) {
+        $cands = @($rows.Values | Where-Object { $_.Installed -and -not $_.Disabled -and ($null -ne $_.Grant -or $_.Launchable) } | ForEach-Object { $_.Package })
+        foreach ($p in (Get-PresetMatchedPackages -GroupId $Preset -CandidatePackages $cands)) { $targets.Add($p) }
     } elseif ($All3rd) {
         foreach ($p in (Get-PackageSet @('-3')).Keys) { $targets.Add($p) }
     } else {
@@ -154,39 +158,53 @@ function Invoke-NotifyCli {
 function Invoke-BatteryCli {
     param(
         [string[]]$Packages,
+        [string]$Preset = '',
         [switch]$Apply,
         [switch]$Restrict,
         [switch]$Stop
     )
+    $resolvedPackages = @($Packages | Where-Object { $_ } | Sort-Object -Unique)
+    if ($Preset -and $resolvedPackages.Count -eq 0) {
+        $rows = if ($script:ScanRows) { $script:ScanRows } else { Invoke-Scan -Quiet }
+        $cands = @($rows.Values | Where-Object { $_.Installed -and -not $_.Disabled } | ForEach-Object { $_.Package })
+        $resolvedPackages = @(Get-PresetMatchedPackages -GroupId $Preset -CandidatePackages $cands)
+        if ($resolvedPackages.Count -eq 0) { Warn 'Нет подходящих приложений.'; return }
+    }
     if ($Restrict) {
-        if (-not $Packages -or $Packages.Count -eq 0) { throw 'Укажите пакеты: .\toolkit.ps1 battery -Restrict -Package com.example.app' }
-        Head ('Ограничение фона: ' + $Packages.Count + ' приложений')
-        foreach ($p in ($Packages | Sort-Object -Unique)) {
+        if ($resolvedPackages.Count -eq 0) { throw 'Укажите пакеты: .\toolkit.ps1 battery -Restrict -Package com.example.app' }
+        Head ('Ограничение фона: ' + $resolvedPackages.Count + ' приложений')
+        $snap = $null
+        try { $snap = New-RestorePoint -Reason 'battery-restrict' -Packages $resolvedPackages } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
+        foreach ($p in $resolvedPackages) {
             if ($Stop) { Stop-AppProcess -Package $p }
-            Set-AppRestricted -Package $p
+            Set-AppRestricted -Package $p -NoSnapshot
         }
+        if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
         return
     }
     if ($Stop) {
-        if (-not $Packages -or $Packages.Count -eq 0) { throw 'Укажите пакеты: .\toolkit.ps1 battery -Stop -Package com.example.app' }
-        Head ('Остановка процессов: ' + $Packages.Count + ' приложений')
-        foreach ($p in ($Packages | Sort-Object -Unique)) {
+        if ($resolvedPackages.Count -eq 0) { throw 'Укажите пакеты: .\toolkit.ps1 battery -Stop -Package com.example.app' }
+        Head ('Остановка процессов: ' + $resolvedPackages.Count + ' приложений')
+        foreach ($p in $resolvedPackages) {
             Stop-AppProcess -Package $p
         }
         return
     }
     if (-not $Apply) { Show-BatteryReport; return }
-    if (-not $Packages -or $Packages.Count -eq 0) {
+    if ($resolvedPackages.Count -eq 0) {
         Warn 'Укажите пакеты: .\toolkit.ps1 battery -Apply -Package com.example.app'
         Show-BatteryReport
         return
     }
-    Head ('Батарея: ' + $Packages.Count + ' приложений')
+    Head ('Батарея: ' + $resolvedPackages.Count + ' приложений')
+    $snap = $null
+    try { $snap = New-RestorePoint -Reason 'battery-unrestrict' -Packages $resolvedPackages } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
     $failed = 0
-    foreach ($p in ($Packages | Sort-Object -Unique)) {
-        try { Set-AppUnrestricted -Package $p } catch { $failed++; Bad ($p + ' — ' + $_.Exception.Message) }
+    foreach ($p in $resolvedPackages) {
+        try { Set-AppUnrestricted -Package $p -NoSnapshot } catch { $failed++; Bad ($p + ' — ' + $_.Exception.Message) }
     }
     if ($failed -eq 0) { Ok 'Готово.' } else { Warn ('Не удалось: ' + $failed) }
+    if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
 
 function Enable-Gms {
