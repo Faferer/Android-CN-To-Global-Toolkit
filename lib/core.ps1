@@ -455,27 +455,64 @@ function Get-NotificationPermissions {
     return $result
 }
 
-function Get-NotificationChannels {
+function Get-NotificationStateBundle {
     $text = Invoke-Sh 'dumpsys notification' -AllowFail
     if (-not $text) { return $null }
-    $result = @{}
+    $channels = @{}
+    $banned = @{}
     $pkg = $null
     foreach ($line in ($text -split "`r?`n")) {
         if ($line -match 'AppSettings:\s+(\S+)\s+\((\d+)\)') {
             $uid = 0
             [void][int]::TryParse($Matches[2], [ref]$uid)
             $pkg = if ($uid -lt 100000) { $Matches[1] } else { $null }
+            if ($pkg -and ($line -match '\bimportance=0\b' -or $line -match '\bbanned=true\b')) {
+                $banned[$pkg] = $true
+            }
+            continue
         }
-        if ($pkg -and $line -notmatch 'mDeleted=true' -and $line -match "NotificationChannel\{mId='(.*?)', mName=") {
-            $id = $Matches[1]
-            $importance = 0
-            if ($line -match 'mImportance=(\d+)') { $importance = [int]$Matches[1] }
-            $working = ($importance -ge 3)
-            if (-not $result.ContainsKey($pkg)) { $result[$pkg] = @{} }
-            $result[$pkg][$id] = $working
+        if ($pkg) {
+            if ($line -match '^\S' -or $line -match '^\s*(?:Zen\s*Mode|NotificationRecord|mListeners|mNotificationAssistants|ConditionProviders|NotificationHistory|Snoozed|RankingConfig|AggregateStats|UsageStats)\b') {
+                $pkg = $null
+                continue
+            }
+            if ($line -notmatch 'NotificationChannel\{' -and ($line -match '\bimportance=0\b' -or $line -match '\bbanned=true\b')) {
+                $banned[$pkg] = $true
+            }
+            if ($line -notmatch 'mDeleted=true' -and $line -match "NotificationChannel\{mId='(.*?)', mName=") {
+                $id = $Matches[1]
+                $importance = 0
+                if ($line -match 'mImportance=(\d+)') { $importance = [int]$Matches[1] }
+                $working = ($importance -ge 3)
+                if (-not $channels.ContainsKey($pkg)) { $channels[$pkg] = @{} }
+                $channels[$pkg][$id] = $working
+            }
         }
     }
-    return $result
+    return [pscustomobject]@{ Channels = $channels; Banned = $banned }
+}
+
+function Get-NotificationChannels {
+    $bundle = Get-NotificationStateBundle
+    if (-not $bundle) { return $null }
+    return $bundle.Channels
+}
+
+function Get-NotificationDeniedAppOps {
+    $cmd = "echo '@@IG@@'; cmd appops query-op --user 0 POST_NOTIFICATION ignore 2>/dev/null; echo '@@DN@@'; cmd appops query-op --user 0 POST_NOTIFICATION deny 2>/dev/null"
+    $out = Invoke-Sh $cmd -AllowFail
+    $denied = @{}
+    if (-not $out) { return $denied }
+    $mode = ''
+    foreach ($line in ($out -split "`r?`n")) {
+        $t = $line.Trim()
+        if (-not $t) { continue }
+        if ($t -eq '@@IG@@') { $mode = 'ignore'; continue }
+        if ($t -eq '@@DN@@') { $mode = 'deny'; continue }
+        if ($t -match 'Unknown command|Exception|Error:') { continue }
+        if ($mode -and (Test-PackageName $t)) { $denied[$t] = $mode }
+    }
+    return $denied
 }
 
 function Get-AppNames {

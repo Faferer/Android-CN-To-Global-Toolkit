@@ -49,8 +49,11 @@ function Invoke-Scan {
 
     if (-not $Quiet) { Write-Ui 'Читаю разрешения уведомлений…' 'info' }
     $perm = Get-NotificationPermissions
+    $notifDeniedOps = Get-NotificationDeniedAppOps
     if (-not $Quiet) { Write-Ui 'Читаю каналы уведомлений…' 'info' }
-    $channels = Get-NotificationChannels
+    $notifBundle = Get-NotificationStateBundle
+    $channels = if ($notifBundle) { $notifBundle.Channels } else { $null }
+    $notifBanned = if ($notifBundle) { $notifBundle.Banned } else { @{} }
 
     if (-not $Quiet) { Write-Ui 'Проверяю роли и клавиатуру…' 'info' }
     $keep = Get-KeepMap -Props $props -Launch $launch
@@ -121,29 +124,40 @@ function Invoke-Scan {
             $keepReason = 'Установлено пользователем — только вручную'
         }
 
+        $grantVal = $perm[$p]
+        $notifyState = 'unknown'
+        if ($grantVal -eq $false -or $notifDeniedOps.ContainsKey($p) -or $notifBanned.ContainsKey($p)) {
+            $notifyState = 'denied'
+        } elseif ($grantVal -eq $true) {
+            $notifyState = 'allowed'
+        } elseif ($launch.ContainsKey($p) -and (($channels -and $channels.ContainsKey($p)) -or $notifBundle)) {
+            $notifyState = 'allowed'
+        }
+
         $rows[$p] = [pscustomobject]@{
-            Package    = $p
-            Name       = $name
-            System     = $system.ContainsKey($p)
-            Installed  = $installed.ContainsKey($p)
-            Disabled   = $disabled.ContainsKey($p)
-            Factory    = $factoryPath
-            Preload    = [bool]$preload
-            UserApp    = $third.ContainsKey($p)
-            Launchable = $launch.ContainsKey($p)
-            Keep       = $keepReason
-            HardBlock  = $hardReason
-            Optional   = $optional
-            Tier       = $tier
-            Recommend  = $recommend
-            Note       = $note
-            Breaks     = $breaks
-            Alt        = $alt
-            Method     = $method
-            VerifiedOn = $verifiedOn
-            Grant      = $perm[$p]
-            Cats       = $(if ($channels -and $channels.ContainsKey($p)) { $channels[$p] } else { @{} })
-            Power      = $(if ($p -eq 'com.heytap.speechassist') { $power } else { $null })
+            Package     = $p
+            Name        = $name
+            System      = $system.ContainsKey($p)
+            Installed   = $installed.ContainsKey($p)
+            Disabled    = $disabled.ContainsKey($p)
+            Factory     = $factoryPath
+            Preload     = [bool]$preload
+            UserApp     = $third.ContainsKey($p)
+            Launchable  = $launch.ContainsKey($p)
+            Keep        = $keepReason
+            HardBlock   = $hardReason
+            Optional    = $optional
+            Tier        = $tier
+            Recommend   = $recommend
+            Note        = $note
+            Breaks      = $breaks
+            Alt         = $alt
+            Method      = $method
+            VerifiedOn  = $verifiedOn
+            Grant       = $grantVal
+            NotifyState = $notifyState
+            Cats        = $(if ($channels -and $channels.ContainsKey($p)) { $channels[$p] } else { @{} })
+            Power       = $(if ($p -eq 'com.heytap.speechassist') { $power } else { $null })
         }
     }
 
