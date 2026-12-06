@@ -20,7 +20,7 @@
 ## Repository Map
 
 - `AndroidToolkit.exe` / `Start.cmd` / `toolkit.cmd` / `toolkit.ps1`: GUI & CLI entrypoints
-- `config/`: `catalog.json`, `packages.csv`, `packages-xiaomi.csv`, `packages-vivo.csv`, `names.json`, `ui-lexicon.json`
-- `lib/`: modular PowerShell logic (`core.ps1`, `device.ps1`, `debloat.ps1`, `globalize.ps1`, `notify.ps1`, `battery.ps1`, `smartads.ps1`, `analyzer.ps1`, `apps.ps1`, `gui.ps1`, `gui-tools.ps1`, `theme.ps1`, `i18n*.ps1`)
+- `config/`: `app-presets.json`, `catalog.json`, `packages.csv`, `packages-xiaomi.csv`, `packages-vivo.csv`, `names.json`, `ui-lexicon.json`
+- `lib/`: modular PowerShell logic (`core.ps1`, `device.ps1`, `debloat.ps1`, `globalize.ps1`, `presets.ps1`, `notify.ps1`, `battery.ps1`, `smartads.ps1`, `analyzer.ps1`, `apps.ps1`, `gui.ps1`, `gui-tools.ps1`, `theme.ps1`, `i18n*.ps1`)
 - `docs/wiki/`: plain-language guides for beginners (`README.md`, glossary, local OTA fix, ColorOS 17 & ColorGoogle)
 - `tests/run-tests.ps1`: 73 automated offline mock-ADB tests (RU + EN)

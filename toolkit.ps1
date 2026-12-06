@@ -21,6 +21,7 @@ Initialize-Paths
 . (Join-Path $script:Root 'lib\journal.ps1')
 . (Join-Path $script:Root 'lib\debloat.ps1')
 . (Join-Path $script:Root 'lib\scan.ps1')
+. (Join-Path $script:Root 'lib\presets.ps1')
 . (Join-Path $script:Root 'lib\notify.ps1')
 . (Join-Path $script:Root 'lib\battery.ps1')
 . (Join-Path $script:Root 'lib\extras.ps1')
@@ -69,12 +70,12 @@ function Show-Help {
         '  toolkit.cmd restore -Point latest       откатить к точке восстановления'
         '  toolkit.cmd freeze com.example.app      отключить пакет'
         '  toolkit.cmd unfreeze com.example.app    включить пакет'
-        '  toolkit.cmd notify [-Package a,b]       включить уведомления и каналы'
+        '  toolkit.cmd notify [-Package a,b] [-Preset ru_all|ru_banks]  включить уведомления и каналы'
         '  toolkit.cmd notify -All3rd              все сторонние приложения'
         '  toolkit.cmd notify -Mute -Package a     выключить уведомления'
         '  toolkit.cmd battery                     расход с последней зарядки'
-        '  toolkit.cmd battery -Apply -Package a   режим «Без ограничений»'
-        '  toolkit.cmd battery -Restrict -Package a  ограничить фон (appops + restricted)'
+        '  toolkit.cmd battery -Apply [-Package a|-Preset id]     режим «Без ограничений»'
+        '  toolkit.cmd battery -Restrict [-Package a|-Preset id]  ограничить фон (appops + restricted)'
         '  toolkit.cmd battery -Stop -Package a      принудительно остановить (force-stop)'
         '  toolkit.cmd search                      поиск по точкам на рабочем столе'
         '  toolkit.cmd power                       отключить Breeno с кнопки питания'
@@ -131,7 +132,7 @@ if ($args.Count -gt 0) { $Command = ([string]$args[0]).ToLowerInvariant() }
 
 $Opt = @{}
 $Pos = @()
-$valueOptions = @('tier', 'package', 'serial', 'point', 'lang', 'dns', 'address', 'code', 'connect', 'install', 'id', 'apk', 'cnpkg', 'category', 'perm', 'path', 'import', 'mode', 'out', 'text', 'action', 'hz', 'days')
+$valueOptions = @('tier', 'package', 'preset', 'serial', 'point', 'lang', 'dns', 'address', 'code', 'connect', 'install', 'id', 'apk', 'cnpkg', 'category', 'perm', 'path', 'import', 'mode', 'out', 'text', 'action', 'hz', 'days')
 for ($i = 1; $i -lt $args.Count; $i++) {
     $a = [string]$args[$i]
     if ($a -match '^-([A-Za-z]+)(?::(.+))?$') {
@@ -199,10 +200,10 @@ try {
             Invoke-Freeze -Packages $Pos -Enable
         }
         'notify' {
-            Invoke-NotifyCli -Packages (Split-List $Opt['package']) -All3rd:(Has-Opt 'all3rd') -Mute:(Has-Opt 'mute') -GrantOnly:(Has-Opt 'grantonly')
+            Invoke-NotifyCli -Packages (Split-List $Opt['package']) -Preset ([string]$Opt['preset']) -All3rd:(Has-Opt 'all3rd') -Mute:(Has-Opt 'mute') -GrantOnly:(Has-Opt 'grantonly')
         }
         'battery' {
-            Invoke-BatteryCli -Packages (Split-List $Opt['package']) -Apply:(Has-Opt 'apply') -Restrict:(Has-Opt 'restrict') -Stop:(Has-Opt 'stop')
+            Invoke-BatteryCli -Packages (Split-List $Opt['package']) -Preset ([string]$Opt['preset']) -Apply:(Has-Opt 'apply') -Restrict:(Has-Opt 'restrict') -Stop:(Has-Opt 'stop')
         }
         'search' {
             Enable-Search

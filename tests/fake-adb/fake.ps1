@@ -126,7 +126,7 @@ if (-not $state) {
         user        = '0'
     }
 }
-foreach ($prop in @('notif', 'appops', 'unrestricted', 'settings', 'locales', 'roles')) {
+foreach ($prop in @('notif', 'appops', 'unrestricted', 'settings', 'locales', 'roles', 'buckets')) {
     if (-not $state.PSObject.Properties[$prop]) { $state | Add-Member -NotePropertyName $prop -NotePropertyValue ([pscustomobject]@{}) -Force }
 }
 foreach ($prop in @('lastPkg', 'lastIntent', 'user')) {
@@ -609,6 +609,9 @@ if ($cmd -match '^dumpsys notification') {
             Write-Output ("    NotificationChannel{mId='download_ok', mName=$chDlName, mImportance=3, mSound=content://x, mVibrationEnabled=true, mDeleted=false}")
         }
     }
+    if ($env:OP16_FAKE_LEGACY_BAN) {
+        Write-Output ('  AppSettings: ' + $env:OP16_FAKE_LEGACY_BAN + ' (10999) importance=0')
+    }
     return
 }
 if ($cmd -match '^cmd notification set_channel_importance (\d+) (\S+) (\S+) (\d+)') {
@@ -622,6 +625,50 @@ if ($cmd -match '^dumpsys batterystats') {
     return
 }
 
+if ($cmd -match 'cmd appops query-op') {
+    if ($cmd -match 'POST_NOTIFICATION') {
+        Write-Output '@@IG@@'
+        foreach ($prop in $state.appops.PSObject.Properties) {
+            if ($prop.Name -like '*|POST_NOTIFICATION' -and $prop.Value -eq 'ignore') { Write-Output ($prop.Name -split '\|')[0] }
+        }
+        Write-Output '@@DN@@'
+        foreach ($prop in $state.appops.PSObject.Properties) {
+            if ($prop.Name -like '*|POST_NOTIFICATION' -and $prop.Value -eq 'deny') { Write-Output ($prop.Name -split '\|')[0] }
+        }
+    } elseif ($cmd -match 'RUN_ANY_IN_BACKGROUND') {
+        Write-Output '@@RA_IG@@'
+        foreach ($prop in $state.appops.PSObject.Properties) {
+            if ($prop.Name -like '*|RUN_ANY_IN_BACKGROUND' -and $prop.Value -eq 'ignore') { Write-Output ($prop.Name -split '\|')[0] }
+        }
+        Write-Output '@@RA_DN@@'
+        foreach ($prop in $state.appops.PSObject.Properties) {
+            if ($prop.Name -like '*|RUN_ANY_IN_BACKGROUND' -and $prop.Value -eq 'deny') { Write-Output ($prop.Name -split '\|')[0] }
+        }
+        Write-Output '@@RB_IG@@'
+        foreach ($prop in $state.appops.PSObject.Properties) {
+            if ($prop.Name -like '*|RUN_IN_BACKGROUND' -and $prop.Value -eq 'ignore') { Write-Output ($prop.Name -split '\|')[0] }
+        }
+        Write-Output '@@RB_DN@@'
+        foreach ($prop in $state.appops.PSObject.Properties) {
+            if ($prop.Name -like '*|RUN_IN_BACKGROUND' -and $prop.Value -eq 'deny') { Write-Output ($prop.Name -split '\|')[0] }
+        }
+    }
+    return
+}
+if ($cmd -match '^am get-standby-bucket\s*$') {
+    Write-Output 'com.google.android.gms 5'
+    foreach ($prop in $state.buckets.PSObject.Properties) {
+        Write-Output ($prop.Name + ' ' + $prop.Value)
+    }
+    return
+}
+if ($cmd -match '^am set-standby-bucket\s+(\S+)\s+(\S+)$') {
+    $bMap = @{ 'exempted' = 5; 'active' = 10; 'working_set' = 20; 'frequent' = 30; 'rare' = 40; 'restricted' = 45 }
+    $bVal = if ($bMap.ContainsKey($Matches[2])) { $bMap[$Matches[2]] } else { 30 }
+    $state.buckets | Add-Member -NotePropertyName $Matches[1] -NotePropertyValue $bVal -Force
+    Save-State
+    return
+}
 if ($cmd -match '^cmd appops get\s+(\S+)\s+(\S+)$') {
     $key = $Matches[1] + '|' + $Matches[2]
     Write-Output ($Matches[2] + ': ' + (Get-AppOpsState $key))

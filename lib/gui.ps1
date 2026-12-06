@@ -683,6 +683,7 @@ function New-ComboWrap {
 
 function New-GridColumn {
     param($Grid, [string]$Name, [string]$Header, [int]$Weight, [switch]$Check)
+    $theme = $script:Gui.Theme
     if ($Check) {
         $col = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn
         $col.Name = $Name
@@ -789,33 +790,168 @@ function Gui-FillCleanup {
     Apply-Language
 }
 
+function New-PresetComboItem {
+    param([string]$Id, [string]$Text)
+    $item = [pscustomobject]@{ Id = $Id; Text = $Text }
+    $item | Add-Member -MemberType ScriptMethod -Name 'ToString' -Value { return $this.Text } -Force
+    return $item
+}
+
+function Gui-GetSelectedPresetId {
+    param($Combo)
+    if (-not $Combo -or $Combo.SelectedIndex -lt 0) { return 'all' }
+    $sel = $Combo.SelectedItem
+    if ($sel -and $sel.PSObject.Properties['Id']) { return [string]$sel.Id }
+    return 'all'
+}
+
+function Gui-UpdatePresetHints {
+    if (-not $script:Gui) { return }
+    $groups = if (Get-Command -Name 'Get-AppPresetGroups' -ErrorAction SilentlyContinue) { @(Get-AppPresetGroups) } else { @() }
+    $gMap = @{}
+    foreach ($g in $groups) { $gMap[$g.Id] = $g }
+
+    if ($script:Gui.NotifyPreset -and $script:Gui.NotifyPresetHint) {
+        $nid = Gui-GetSelectedPresetId -Combo $script:Gui.NotifyPreset
+        if ($nid -ne 'all' -and $gMap.ContainsKey($nid)) {
+            $script:Gui.NotifyPresetHint.Text = (T (Format-PresetRecommendation -Group $gMap[$nid] -Scope 'notify'))
+        } else {
+            $script:Gui.NotifyPresetHint.Text = (T 'Выберите группу приложений или статус')
+        }
+    }
+
+    if ($script:Gui.BatteryPreset -and $script:Gui.BatteryPresetHint) {
+        $bid = Gui-GetSelectedPresetId -Combo $script:Gui.BatteryPreset
+        $canProfile = $false
+        $profileMode = ''
+        if ($bid -ne 'all' -and $gMap.ContainsKey($bid)) {
+            $grp = $gMap[$bid]
+            $script:Gui.BatteryPresetHint.Text = (T (Format-PresetRecommendation -Group $grp -Scope 'battery'))
+            if ($grp.BatteryRecommended -in @('unrestricted', 'restricted')) {
+                $canProfile = ($script:Gui.BatteryGrid -and $script:Gui.BatteryGrid.Rows.Count -gt 0)
+                $profileMode = $grp.BatteryRecommended
+            }
+        } else {
+            $script:Gui.BatteryPresetHint.Text = (T 'Выберите группу или статус фона')
+        }
+        if ($script:Gui.BtnBatteryGroupProfile) {
+            $script:Gui.BtnBatteryGroupProfile.Enabled = $canProfile
+            if ($profileMode -eq 'unrestricted') {
+                Set-GuiText -Control $script:Gui.BtnBatteryGroupProfile -RuText 'Профиль: Без ограничений'
+            } elseif ($profileMode -eq 'restricted') {
+                Set-GuiText -Control $script:Gui.BtnBatteryGroupProfile -RuText 'Профиль: Ограничить фон'
+            } else {
+                Set-GuiText -Control $script:Gui.BtnBatteryGroupProfile -RuText 'По профилю группы'
+            }
+        }
+    }
+}
+
+function Gui-RefreshPresetCombos {
+    if (-not $script:Gui) { return }
+    if (-not (Get-Command -Name 'Get-AppPresetGroups' -ErrorAction SilentlyContinue)) { return }
+    $groups = @(Get-AppPresetGroups)
+    $notifyCands = @()
+    $batteryCands = @()
+    if ($script:ScanRows) {
+        $notifyCands = @($script:ScanRows.Values | Where-Object { $_.Installed -and -not $_.Disabled -and ($null -ne $_.Grant -or $_.Launchable) } | ForEach-Object { $_.Package })
+        $batteryCands = @($script:ScanRows.Values | Where-Object { $_.Installed -and -not $_.Disabled } | ForEach-Object { $_.Package })
+    }
+    $notifyCounts = Get-PresetGroupCounts -CandidatePackages $notifyCands
+    $batteryCounts = Get-PresetGroupCounts -CandidatePackages $batteryCands
+    $allLabel = (T 'Все приложения')
+
+    $script:Gui.UpdatingCombos = $true
+    try {
+        foreach ($pair in @(
+            @{ Combo = $script:Gui.NotifyPreset; Counts = $notifyCounts },
+            @{ Combo = $script:Gui.BatteryPreset; Counts = $batteryCounts }
+        )) {
+            $combo = $pair.Combo
+            if (-not $combo -or $combo.IsDisposed) { continue }
+            $prevId = Gui-GetSelectedPresetId -Combo $combo
+            $counts = $pair.Counts
+            $combo.BeginUpdate()
+            try {
+                $combo.Items.Clear()
+                $combo.DisplayMember = 'Text'
+                $allCnt = if ($counts.ContainsKey('all')) { [int]$counts['all'] } else { 0 }
+                [void]$combo.Items.Add((New-PresetComboItem -Id 'all' -Text ($allLabel + ' (' + $allCnt + ')')))
+                foreach ($g in $groups) {
+                    $cnt = if ($counts.ContainsKey($g.Id)) { [int]$counts[$g.Id] } else { 0 }
+                    [void]$combo.Items.Add((New-PresetComboItem -Id $g.Id -Text ($g.Title + ' (' + $cnt + ')')))
+                }
+                $targetIdx = 0
+                for ($i = 0; $i -lt $combo.Items.Count; $i++) {
+                    if ($combo.Items[$i].Id -eq $prevId) { $targetIdx = $i; break }
+                }
+                $combo.SelectedIndex = $targetIdx
+            } finally {
+                $combo.EndUpdate()
+            }
+        }
+    } finally {
+        $script:Gui.UpdatingCombos = $false
+    }
+    Gui-UpdatePresetHints
+}
+
 function Gui-FillNotify {
     if (-not $script:Gui -or -not $script:ScanRows) { return }
     if ($script:Gui.Form -and $script:Gui.Form.IsDisposed) { return }
     $grid = $script:Gui.NotifyGrid
     if (-not $grid -or $grid.IsDisposed -or $grid.Columns.Count -eq 0) { return }
-    $filter = $script:Gui.NotifyFilter.SelectedIndex
+
+    $presetId = Gui-GetSelectedPresetId -Combo $script:Gui.NotifyPreset
+    $resolvedGroup = if ($presetId -ne 'all' -and (Get-Command -Name 'Resolve-AppPresetGroup' -ErrorAction SilentlyContinue)) {
+        Resolve-AppPresetGroup -GroupId $presetId
+    } else { $null }
+    $statusFilter = if ($script:Gui.NotifyStatusFilter) { $script:Gui.NotifyStatusFilter.SelectedIndex } else { 0 }
+    $sortMode = if ($script:Gui.NotifySort) { $script:Gui.NotifySort.SelectedIndex } else { 0 }
+    $needle = if ($script:Gui.NotifySearch) { ([string]$script:Gui.NotifySearch.Text).Trim().ToLowerInvariant() } else { '' }
+
     $order = @{}
     for ($i = 0; $i -lt $script:ImportantPackages.Count; $i++) { $order[$script:ImportantPackages[$i]] = $i }
     $baseRows = @($script:ScanRows.Values | Where-Object { $_.Installed -and -not $_.Disabled -and ($null -ne $_.Grant -or $_.Launchable) })
-    if ($filter -eq 3) {
+    if ($sortMode -eq 1) {
         $rows = @($baseRows | Sort-Object @{ Expression = { if ($_.Cats) { $_.Cats.Count } else { -1 } }; Descending = $true }, Name)
+    } elseif ($sortMode -eq 2) {
+        $rows = @($baseRows | Sort-Object Name, Package)
     } else {
         $rows = @($baseRows | Sort-Object @{ Expression = { if ($order.ContainsKey($_.Package)) { $order[$_.Package] } else { 999 } } }, Name)
     }
+
+    $presetMatchedTotal = 0
     $grid.SuspendLayout()
     try {
         $grid.Rows.Clear()
         foreach ($r in $rows) {
-            if ($filter -eq 1 -and -not $order.ContainsKey($r.Package)) { continue }
-            if ($filter -eq 2 -and $r.Grant -ne $false) { continue }
-            $perm = if ($null -eq $r.Grant) { 'нет данных' } elseif ($r.Grant) { 'Разрешены' } else { 'Запрещены' }
+            if ($resolvedGroup) {
+                if (-not (Test-PackageMatchesPreset -Package $r.Package -Group $resolvedGroup)) { continue }
+                $presetMatchedTotal++
+            }
+            $st = Get-AppNotificationStatus -Row $r
+            if ($statusFilter -eq 1 -and $st -ne 'allowed') { continue }
+            if ($statusFilter -eq 2 -and $st -ne 'denied') { continue }
+            if ($needle) {
+                $hay = (([string]$r.Name) + ' ' + ([string]$r.Package)).ToLowerInvariant()
+                if (-not $hay.Contains($needle)) { continue }
+            }
+            $perm = switch ($st) {
+                'allowed' { 'Разрешено' }
+                'denied'  { 'Запрещено' }
+                default   { 'нет данных' }
+            }
             $ch = if ($r.Cats) { 'каналов: ' + $r.Cats.Count } else { 'каналов нет' }
             $idx = $grid.Rows.Add($false, $r.Name, $r.Package, $perm, $ch)
             $grid.Rows[$idx].Tag = $r.Package
             $grid.Rows[$idx].Cells['Channels'].Tag = $(if ($r.Cats) { [int]$r.Cats.Count } else { -1 })
         }
-        Set-GuiText -Control $script:Gui.NotifyCount -RuText ('Строк: ' + $grid.Rows.Count)
+        if ($presetId -ne 'all' -and $presetMatchedTotal -eq 0) {
+            Set-GuiText -Control $script:Gui.NotifyCount -RuText 'Строк: 0 (нет установленных из группы)'
+        } else {
+            Set-GuiText -Control $script:Gui.NotifyCount -RuText ('Строк: ' + $grid.Rows.Count)
+        }
     } finally {
         $grid.ResumeLayout()
     }
@@ -827,7 +963,22 @@ function Gui-FillBattery {
     if ($script:Gui.Form -and $script:Gui.Form.IsDisposed) { return }
     $grid = $script:Gui.BatteryGrid
     if (-not $grid -or $grid.IsDisposed -or $grid.Columns.Count -eq 0) { return }
-    $filter = $script:Gui.BatteryFilter.SelectedIndex
+
+    $presetId = Gui-GetSelectedPresetId -Combo $script:Gui.BatteryPreset
+    $resolvedGroup = if ($presetId -ne 'all' -and (Get-Command -Name 'Resolve-AppPresetGroup' -ErrorAction SilentlyContinue)) {
+        Resolve-AppPresetGroup -GroupId $presetId
+    } else { $null }
+    $filter = if ($script:Gui.BatteryFilter) { $script:Gui.BatteryFilter.SelectedIndex } else { 0 }
+    $statusFilter = if ($script:Gui.BatteryStatusFilter) { $script:Gui.BatteryStatusFilter.SelectedIndex } else { 0 }
+    $needle = if ($script:Gui.BatterySearch) { ([string]$script:Gui.BatterySearch.Text).Trim().ToLowerInvariant() } else { '' }
+    $batState = $script:Gui.BatteryState
+    if (-not $batState -and $script:Gui.IdleWhitelist) {
+        $idleMap = @{}
+        foreach ($ip in @($script:Gui.IdleWhitelist)) { if ($ip) { $idleMap[$ip] = $true } }
+        $batState = [pscustomobject]@{ IdleAll = $idleMap; IdleUser = $idleMap; IdleSystem = @{}; RestrictedOps = @{}; StandbyBuckets = @{} }
+    }
+
+    $presetMatchedTotal = 0
     if ($filter -eq 2) {
         if ($null -eq $script:Gui.BgServices) {
             try { $script:Gui.BgServices = @(Get-RunningBgServices) } catch { $script:Gui.BgServices = @() }
@@ -836,42 +987,75 @@ function Gui-FillBattery {
         try {
             $grid.Rows.Clear()
             foreach ($bg in @($script:Gui.BgServices)) {
+                if ($resolvedGroup) {
+                    if (-not (Test-PackageMatchesPreset -Package $bg.Package -Group $resolvedGroup)) { continue }
+                    $presetMatchedTotal++
+                }
+                $st = Get-AppBatteryStatus -Package $bg.Package -BatteryState $batState
+                if ($statusFilter -eq 1 -and $st.Status -ne 'allowed') { continue }
+                if ($statusFilter -eq 2 -and $st.Status -ne 'restricted') { continue }
+                if ($statusFilter -eq 3 -and $st.Status -ne 'optimized') { continue }
+                if ($needle) {
+                    $hay = (([string]$bg.Title) + ' ' + ([string]$bg.Package)).ToLowerInvariant()
+                    if (-not $hay.Contains($needle)) { continue }
+                }
                 $kindTag = if ($bg.Is3rdParty) { (T 'Сервисов: ') + $bg.ServiceCount } else { (T 'Сист.: ') + $bg.ServiceCount }
+                $modeText = (T $st.LabelRu) + ' · ' + $kindTag
                 $desc = if ($bg.Sample) { $bg.Sample } else { (T 'Активен в памяти') }
-                $idx = $grid.Rows.Add($false, $bg.Title, $bg.Package, ('{0:N1}' -f $bg.MemoryMb), $kindTag, $desc)
+                $idx = $grid.Rows.Add($false, $bg.Title, $bg.Package, ('{0:N1}' -f $bg.MemoryMb), $modeText, $desc)
                 $grid.Rows[$idx].Tag = $bg.Package
                 $grid.Rows[$idx].Cells['Mah'].Tag = [double]$bg.MemoryMb
             }
-            Set-GuiText -Control $script:Gui.BatteryCount -RuText ('Строк: ' + $grid.Rows.Count)
+            if ($presetId -ne 'all' -and $presetMatchedTotal -eq 0) {
+                Set-GuiText -Control $script:Gui.BatteryCount -RuText 'Строк: 0 (нет установленных из группы)'
+            } else {
+                Set-GuiText -Control $script:Gui.BatteryCount -RuText ('Строк: ' + $grid.Rows.Count)
+            }
         } finally {
             $grid.ResumeLayout()
         }
+        Gui-UpdatePresetHints
         Apply-Language
         return
     }
+
     $usage = $script:Gui.BatteryUsage
     if (-not $usage) { $usage = @() }
     $map = @{}
     foreach ($u in $usage) { $map[$u.Package] = $u.Mah }
-    $idleSet = @{}
-    foreach ($ip in @($script:Gui.IdleWhitelist)) { if ($ip) { $idleSet[$ip] = $true } }
     $rows = @($script:ScanRows.Values | Where-Object { $_.Installed -and -not $_.Disabled } | Sort-Object @{ Expression = { if ($map.ContainsKey($_.Package)) { $map[$_.Package] } else { 0 } }; Descending = $true }, Name)
     $grid.SuspendLayout()
     try {
         $grid.Rows.Clear()
         foreach ($r in $rows) {
+            if ($resolvedGroup) {
+                if (-not (Test-PackageMatchesPreset -Package $r.Package -Group $resolvedGroup)) { continue }
+                $presetMatchedTotal++
+            }
             $mah = 0.0
             if ($map.ContainsKey($r.Package)) { $mah = [double]$map[$r.Package] }
             if ($filter -eq 0 -and $mah -le 0) { continue }
-            $modeLabel = if ($idleSet.ContainsKey($r.Package)) { 'Без ограничений' } else { 'Обычный' }
-            $idx = $grid.Rows.Add($false, $r.Name, $r.Package, ('{0:N1}' -f $mah), $modeLabel, $r.Note)
+            $st = Get-AppBatteryStatus -Package $r.Package -BatteryState $batState
+            if ($statusFilter -eq 1 -and $st.Status -ne 'allowed') { continue }
+            if ($statusFilter -eq 2 -and $st.Status -ne 'restricted') { continue }
+            if ($statusFilter -eq 3 -and $st.Status -ne 'optimized') { continue }
+            if ($needle) {
+                $hay = (([string]$r.Name) + ' ' + ([string]$r.Package)).ToLowerInvariant()
+                if (-not $hay.Contains($needle)) { continue }
+            }
+            $idx = $grid.Rows.Add($false, $r.Name, $r.Package, ('{0:N1}' -f $mah), $st.LabelRu, $r.Note)
             $grid.Rows[$idx].Tag = $r.Package
             $grid.Rows[$idx].Cells['Mah'].Tag = $mah
         }
-        Set-GuiText -Control $script:Gui.BatteryCount -RuText ('Строк: ' + $grid.Rows.Count)
+        if ($presetId -ne 'all' -and $presetMatchedTotal -eq 0) {
+            Set-GuiText -Control $script:Gui.BatteryCount -RuText 'Строк: 0 (нет установленных из группы)'
+        } else {
+            Set-GuiText -Control $script:Gui.BatteryCount -RuText ('Строк: ' + $grid.Rows.Count)
+        }
     } finally {
         $grid.ResumeLayout()
     }
+    Gui-UpdatePresetHints
     Apply-Language
 }
 
@@ -1267,6 +1451,7 @@ function Gui-ToggleLanguage {
         $script:Gui.LangButton.Text = if ($next -eq 'en') { 'RU' } else { 'EN' }
     }
     Apply-Language
+    Gui-RefreshPresetCombos
     Gui-ShowProfile $script:DeviceProfile
     Gui-FillCleanup
     Gui-FillNotify
@@ -1313,10 +1498,12 @@ public class Op16Dpi {
         LogEntries     = New-Object System.Collections.Generic.List[object]
         TabButtons    = New-Object System.Collections.Generic.List[object]
         TabPages      = New-Object System.Collections.Generic.List[object]
-        ActiveTab     = 0
-        Devices       = @()
-        BatteryUsage  = @()
-        Theme         = $theme
+        ActiveTab      = 0
+        Devices        = @()
+        BatteryUsage   = @()
+        BatteryState   = $null
+        UpdatingCombos = $false
+        Theme          = $theme
     }
 
     $form = New-Object System.Windows.Forms.Form
@@ -1858,32 +2045,116 @@ public class Op16Dpi {
     $layNotify.Dock = 'Fill'
     $layNotify.ColumnCount = 1
     $layNotify.RowCount = 2
-    [void]$layNotify.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 42))))
+    [void]$layNotify.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::AutoSize)))
     [void]$layNotify.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
     $pageNotify.Controls.Add($layNotify)
 
-    $barNotify = New-Object System.Windows.Forms.FlowLayoutPanel
-    $barNotify.Dock = 'Fill'
-    $barNotify.WrapContents = $false
-    $layNotify.Controls.Add($barNotify, 0, 0)
+    $barNotifyWrap = New-Object System.Windows.Forms.TableLayoutPanel
+    $barNotifyWrap.Dock = 'Fill'
+    $barNotifyWrap.AutoSize = $true
+    $barNotifyWrap.ColumnCount = 1
+    $barNotifyWrap.RowCount = 2
+    [void]$barNotifyWrap.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::AutoSize)))
+    [void]$barNotifyWrap.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::AutoSize)))
+    $layNotify.Controls.Add($barNotifyWrap, 0, 0)
 
-    $notifyFilter = New-Object System.Windows.Forms.ComboBox
-    $notifyFilter.DropDownStyle = 'DropDownList'
-    $notifyFilter.Width = (S 175)
-    [void]$notifyFilter.Items.AddRange(@('Все с уведомлениями', 'Рабочие и связь', 'Запрещены', 'По числу каналов'))
-    $notifyFilter.SelectedIndex = 0
-    $notifyFilter.Add_SelectedIndexChanged({ Gui-FillNotify })
-    $barNotify.Controls.Add((New-ComboWrap -Combo $notifyFilter -Margin (New-Object Windows.Forms.Padding(0, (S 3), (S 6), 0))))
-    $script:Gui.NotifyFilter = $notifyFilter
+    $barNotifyTop = New-Object System.Windows.Forms.FlowLayoutPanel
+    $barNotifyTop.Dock = 'Fill'
+    $barNotifyTop.AutoSize = $true
+    $barNotifyTop.WrapContents = $true
+    $barNotifyWrap.Controls.Add($barNotifyTop, 0, 0)
+
+    $barNotifyBottom = New-Object System.Windows.Forms.FlowLayoutPanel
+    $barNotifyBottom.Dock = 'Fill'
+    $barNotifyBottom.AutoSize = $true
+    $barNotifyBottom.WrapContents = $true
+    $barNotifyWrap.Controls.Add($barNotifyBottom, 0, 1)
+
+    $notifyPreset = New-Object System.Windows.Forms.ComboBox
+    $notifyPreset.DropDownStyle = 'DropDownList'
+    $notifyPreset.Width = (S 230)
+    $notifyPreset.DropDownWidth = (S 300)
+    $notifyPreset.Add_SelectedIndexChanged({
+        if ($script:Gui.UpdatingCombos) { return }
+        Gui-UpdatePresetHints
+        Gui-FillNotify
+    })
+    $barNotifyTop.Controls.Add((New-ComboWrap -Combo $notifyPreset -Margin (New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4)))))
+    $script:Gui.NotifyPreset = $notifyPreset
+
+    $notifyStatusFilter = New-Object System.Windows.Forms.ComboBox
+    $notifyStatusFilter.DropDownStyle = 'DropDownList'
+    $notifyStatusFilter.Width = (S 130)
+    [void]$notifyStatusFilter.Items.AddRange(@('Все', 'Разрешено', 'Запрещено'))
+    $notifyStatusFilter.SelectedIndex = 0
+    $notifyStatusFilter.Add_SelectedIndexChanged({ Gui-FillNotify })
+    $barNotifyTop.Controls.Add((New-ComboWrap -Combo $notifyStatusFilter -Margin (New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4)))))
+    $script:Gui.NotifyStatusFilter = $notifyStatusFilter
+
+    $notifySort = New-Object System.Windows.Forms.ComboBox
+    $notifySort.DropDownStyle = 'DropDownList'
+    $notifySort.Width = (S 165)
+    [void]$notifySort.Items.AddRange(@('По важности', 'По числу каналов', 'По имени'))
+    $notifySort.SelectedIndex = 0
+    $notifySort.Add_SelectedIndexChanged({ Gui-FillNotify })
+    $barNotifyTop.Controls.Add((New-ComboWrap -Combo $notifySort -Margin (New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4)))))
+    $script:Gui.NotifySort = $notifySort
+
+    $lblNotifySearch = New-Object System.Windows.Forms.Label
+    $lblNotifySearch.Text = 'Поиск:'
+    $lblNotifySearch.AutoSize = $true
+    $lblNotifySearch.Margin = New-Object Windows.Forms.Padding((S 2), (S 9), (S 4), (S 4))
+    $barNotifyTop.Controls.Add($lblNotifySearch)
+    Register-Themed -Control $lblNotifySearch -Role 'label'
+
+    $notifySearch = New-Object System.Windows.Forms.TextBox
+    $notifySearch.Add_TextChanged({ Gui-FillNotify })
+    $notifySearchWrap = New-BorderWrap -Control $notifySearch -InnerPadding (S 3) -Width (S 145) -Height (S 26) -Margin (New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4)))
+    $barNotifyTop.Controls.Add($notifySearchWrap)
+    $script:Gui.NotifySearch = $notifySearch
+
+    $notifyCount = New-Object System.Windows.Forms.Label
+    $notifyCount.AutoSize = $true
+    $notifyCount.Text = 'Строк: 0'
+    $notifyCount.Margin = New-Object Windows.Forms.Padding((S 6), (S 9), 0, (S 4))
+    $barNotifyTop.Controls.Add($notifyCount)
+    $script:Gui.NotifyCount = $notifyCount
+    Register-Themed -Control $notifyCount -Role 'dim'
+
+    $btnNotifyAll = New-Object System.Windows.Forms.Button
+    $btnNotifyAll.Text = 'Выбрать все'
+    $btnNotifyAll.Width = (S 105)
+    $btnNotifyAll.Height = (S 26)
+    $btnNotifyAll.Margin = New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4))
+    $btnNotifyAll.FlatStyle = 'Flat'
+    $btnNotifyAll.Add_Click({
+        foreach ($row in $script:Gui.NotifyGrid.Rows) { $row.Cells['Pick'].Value = $true }
+    })
+    $barNotifyBottom.Controls.Add($btnNotifyAll)
+    $script:Gui.Buttons.Add($btnNotifyAll)
+    Register-Themed -Control $btnNotifyAll -Role 'button'
+
+    $btnNotifyNone = New-Object System.Windows.Forms.Button
+    $btnNotifyNone.Text = 'Снять все'
+    $btnNotifyNone.Width = (S 90)
+    $btnNotifyNone.Height = (S 26)
+    $btnNotifyNone.Margin = New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4))
+    $btnNotifyNone.FlatStyle = 'Flat'
+    $btnNotifyNone.Add_Click({
+        foreach ($row in $script:Gui.NotifyGrid.Rows) { $row.Cells['Pick'].Value = $false }
+    })
+    $barNotifyBottom.Controls.Add($btnNotifyNone)
+    $script:Gui.Buttons.Add($btnNotifyNone)
+    Register-Themed -Control $btnNotifyNone -Role 'button'
 
     $btnEnableNotify = New-Object System.Windows.Forms.Button
     $btnEnableNotify.Text = 'Включить выбранные'
     $btnEnableNotify.Width = (S 150)
     $btnEnableNotify.Height = (S 26)
-    $btnEnableNotify.Margin = New-Object Windows.Forms.Padding(0, (S 3), (S 6), 0)
+    $btnEnableNotify.Margin = New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4))
     $btnEnableNotify.FlatStyle = 'Flat'
     $btnEnableNotify.Add_Click({ Gui-ApplyNotify -Mute:$false })
-    $barNotify.Controls.Add($btnEnableNotify)
+    $barNotifyBottom.Controls.Add($btnEnableNotify)
     $script:Gui.Buttons.Add($btnEnableNotify)
     Register-Themed -Control $btnEnableNotify -Role 'accent'
 
@@ -1891,10 +2162,10 @@ public class Op16Dpi {
     $btnMuteNotify.Text = 'Выключить выбранные'
     $btnMuteNotify.Width = (S 160)
     $btnMuteNotify.Height = (S 26)
-    $btnMuteNotify.Margin = New-Object Windows.Forms.Padding(0, (S 3), (S 6), 0)
+    $btnMuteNotify.Margin = New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4))
     $btnMuteNotify.FlatStyle = 'Flat'
     $btnMuteNotify.Add_Click({ Gui-ApplyNotify -Mute:$true })
-    $barNotify.Controls.Add($btnMuteNotify)
+    $barNotifyBottom.Controls.Add($btnMuteNotify)
     $script:Gui.Buttons.Add($btnMuteNotify)
     Register-Themed -Control $btnMuteNotify -Role 'button'
 
@@ -1902,20 +2173,20 @@ public class Op16Dpi {
     $btnRefreshNotify.Text = 'Обновить'
     $btnRefreshNotify.Width = (S 90)
     $btnRefreshNotify.Height = (S 26)
-    $btnRefreshNotify.Margin = New-Object Windows.Forms.Padding(0, (S 3), (S 6), 0)
+    $btnRefreshNotify.Margin = New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4))
     $btnRefreshNotify.FlatStyle = 'Flat'
     $btnRefreshNotify.Add_Click({ Gui-RefreshNotifications })
-    $barNotify.Controls.Add($btnRefreshNotify)
+    $barNotifyBottom.Controls.Add($btnRefreshNotify)
     $script:Gui.Buttons.Add($btnRefreshNotify)
     Register-Themed -Control $btnRefreshNotify -Role 'button'
 
-    $notifyCount = New-Object System.Windows.Forms.Label
-    $notifyCount.AutoSize = $true
-    $notifyCount.Text = 'Строк: 0'
-    $notifyCount.Margin = New-Object Windows.Forms.Padding((S 8), (S 9), 0, 0)
-    $barNotify.Controls.Add($notifyCount)
-    $script:Gui.NotifyCount = $notifyCount
-    Register-Themed -Control $notifyCount -Role 'dim'
+    $notifyPresetHint = New-Object System.Windows.Forms.Label
+    $notifyPresetHint.AutoSize = $true
+    $notifyPresetHint.Text = 'Выберите группу приложений или статус'
+    $notifyPresetHint.Margin = New-Object Windows.Forms.Padding((S 6), (S 9), 0, (S 4))
+    $barNotifyBottom.Controls.Add($notifyPresetHint)
+    $script:Gui.NotifyPresetHint = $notifyPresetHint
+    Register-Themed -Control $notifyPresetHint -Role 'dim'
 
     $notifyGrid = New-Grid
     New-GridColumn -Grid $notifyGrid -Name 'Pick' -Header '' -Weight 5 -Check
@@ -1946,31 +2217,140 @@ public class Op16Dpi {
     [void]$layBattery.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
     $pageBattery.Controls.Add($layBattery)
 
+    $barBatteryWrap = New-Object System.Windows.Forms.TableLayoutPanel
+    $barBatteryWrap.Dock = 'Fill'
+    $barBatteryWrap.AutoSize = $true
+    $barBatteryWrap.ColumnCount = 1
+    $barBatteryWrap.RowCount = 2
+    [void]$barBatteryWrap.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::AutoSize)))
+    [void]$barBatteryWrap.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::AutoSize)))
+    $layBattery.Controls.Add($barBatteryWrap, 0, 0)
+
+    $barBatteryTop = New-Object System.Windows.Forms.FlowLayoutPanel
+    $barBatteryTop.Dock = 'Fill'
+    $barBatteryTop.AutoSize = $true
+    $barBatteryTop.WrapContents = $true
+    $barBatteryWrap.Controls.Add($barBatteryTop, 0, 0)
+
     $barBattery = New-Object System.Windows.Forms.FlowLayoutPanel
     $barBattery.Dock = 'Fill'
     $barBattery.AutoSize = $true
     $barBattery.WrapContents = $true
-    $layBattery.Controls.Add($barBattery, 0, 0)
+    $barBatteryWrap.Controls.Add($barBattery, 0, 1)
+
+    $batteryPreset = New-Object System.Windows.Forms.ComboBox
+    $batteryPreset.DropDownStyle = 'DropDownList'
+    $batteryPreset.Width = (S 230)
+    $batteryPreset.DropDownWidth = (S 300)
+    $batteryPreset.Add_SelectedIndexChanged({
+        if ($script:Gui.UpdatingCombos) { return }
+        $pidSel = Gui-GetSelectedPresetId -Combo $script:Gui.BatteryPreset
+        if ($pidSel -ne 'all' -and $script:Gui.BatteryFilter -and $script:Gui.BatteryFilter.SelectedIndex -eq 0) {
+            $script:Gui.UpdatingCombos = $true
+            try { $script:Gui.BatteryFilter.SelectedIndex = 1 } finally { $script:Gui.UpdatingCombos = $false }
+        }
+        Gui-UpdatePresetHints
+        Gui-FillBattery
+    })
+    $barBatteryTop.Controls.Add((New-ComboWrap -Combo $batteryPreset -Margin (New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4)))))
+    $script:Gui.BatteryPreset = $batteryPreset
 
     $batteryFilter = New-Object System.Windows.Forms.ComboBox
     $batteryFilter.DropDownStyle = 'DropDownList'
     $batteryFilter.Width = (S 185)
     [void]$batteryFilter.Items.AddRange(@('С расходом', 'Все', 'Активные в фоне (живой)'))
     $batteryFilter.SelectedIndex = 0
-    $batteryFilter.Add_SelectedIndexChanged({ Gui-FillBattery })
-    $barBattery.Controls.Add((New-ComboWrap -Combo $batteryFilter -Margin (New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4)))))
+    $batteryFilter.Add_SelectedIndexChanged({
+        if ($script:Gui.UpdatingCombos) { return }
+        Gui-FillBattery
+    })
+    $barBatteryTop.Controls.Add((New-ComboWrap -Combo $batteryFilter -Margin (New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4)))))
     $script:Gui.BatteryFilter = $batteryFilter
 
-    $btnUsage = New-Object System.Windows.Forms.Button
-    $btnUsage.Text = 'Обновить'
-    $btnUsage.Width = (S 90)
-    $btnUsage.Height = (S 26)
-    $btnUsage.Margin = New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4))
-    $btnUsage.FlatStyle = 'Flat'
-    $btnUsage.Add_Click({ Gui-RefreshBattery })
-    $barBattery.Controls.Add($btnUsage)
-    $script:Gui.Buttons.Add($btnUsage)
-    Register-Themed -Control $btnUsage -Role 'button'
+    $batteryStatusFilter = New-Object System.Windows.Forms.ComboBox
+    $batteryStatusFilter.DropDownStyle = 'DropDownList'
+    $batteryStatusFilter.Width = (S 155)
+    [void]$batteryStatusFilter.Items.AddRange(@('Все', 'Разрешено', 'Запрещено', 'Оптимизировано'))
+    $batteryStatusFilter.SelectedIndex = 0
+    $batteryStatusFilter.Add_SelectedIndexChanged({ Gui-FillBattery })
+    $barBatteryTop.Controls.Add((New-ComboWrap -Combo $batteryStatusFilter -Margin (New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4)))))
+    $script:Gui.BatteryStatusFilter = $batteryStatusFilter
+
+    $lblBatterySearch = New-Object System.Windows.Forms.Label
+    $lblBatterySearch.Text = 'Поиск:'
+    $lblBatterySearch.AutoSize = $true
+    $lblBatterySearch.Margin = New-Object Windows.Forms.Padding((S 2), (S 9), (S 4), (S 4))
+    $barBatteryTop.Controls.Add($lblBatterySearch)
+    Register-Themed -Control $lblBatterySearch -Role 'label'
+
+    $batterySearch = New-Object System.Windows.Forms.TextBox
+    $batterySearch.Add_TextChanged({ Gui-FillBattery })
+    $batterySearchWrap = New-BorderWrap -Control $batterySearch -InnerPadding (S 3) -Width (S 145) -Height (S 26) -Margin (New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4)))
+    $barBatteryTop.Controls.Add($batterySearchWrap)
+    $script:Gui.BatterySearch = $batterySearch
+
+    $batteryCount = New-Object System.Windows.Forms.Label
+    $batteryCount.AutoSize = $true
+    $batteryCount.Text = 'Строк: 0'
+    $batteryCount.Margin = New-Object Windows.Forms.Padding((S 6), (S 9), 0, (S 4))
+    $barBatteryTop.Controls.Add($batteryCount)
+    $script:Gui.BatteryCount = $batteryCount
+    Register-Themed -Control $batteryCount -Role 'dim'
+
+    $btnBatAll = New-Object System.Windows.Forms.Button
+    $btnBatAll.Text = 'Выбрать все'
+    $btnBatAll.Width = (S 105)
+    $btnBatAll.Height = (S 26)
+    $btnBatAll.Margin = New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4))
+    $btnBatAll.FlatStyle = 'Flat'
+    $btnBatAll.Add_Click({
+        foreach ($row in $script:Gui.BatteryGrid.Rows) { $row.Cells['Pick'].Value = $true }
+    })
+    $barBattery.Controls.Add($btnBatAll)
+    $script:Gui.Buttons.Add($btnBatAll)
+    Register-Themed -Control $btnBatAll -Role 'button'
+
+    $btnBatNone = New-Object System.Windows.Forms.Button
+    $btnBatNone.Text = 'Снять все'
+    $btnBatNone.Width = (S 90)
+    $btnBatNone.Height = (S 26)
+    $btnBatNone.Margin = New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4))
+    $btnBatNone.FlatStyle = 'Flat'
+    $btnBatNone.Add_Click({
+        foreach ($row in $script:Gui.BatteryGrid.Rows) { $row.Cells['Pick'].Value = $false }
+    })
+    $barBattery.Controls.Add($btnBatNone)
+    $script:Gui.Buttons.Add($btnBatNone)
+    Register-Themed -Control $btnBatNone -Role 'button'
+
+    $btnBatProfile = New-Object System.Windows.Forms.Button
+    $btnBatProfile.Text = 'По профилю группы'
+    $btnBatProfile.Width = (S 175)
+    $btnBatProfile.Height = (S 26)
+    $btnBatProfile.Margin = New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4))
+    $btnBatProfile.FlatStyle = 'Flat'
+    $btnBatProfile.Enabled = $false
+    $btnBatProfile.Add_Click({
+        $bid = Gui-GetSelectedPresetId -Combo $script:Gui.BatteryPreset
+        $grp = Get-AppPresetGroupById -GroupId $bid
+        if (-not $grp -or $grp.BatteryRecommended -notin @('unrestricted', 'restricted')) { return }
+        $mode = if ($grp.BatteryRecommended -eq 'unrestricted') { 'unrestrict' } else { 'restrict' }
+        $picked = 0
+        foreach ($row in $script:Gui.BatteryGrid.Rows) {
+            $pkg = [string]$row.Tag
+            if ($mode -eq 'restrict' -and (Test-IsBatteryProtectedPackage -Package $pkg -Row $(if ($script:ScanRows) { $script:ScanRows[$pkg] } else { $null }))) {
+                $row.Cells['Pick'].Value = $false
+                continue
+            }
+            $row.Cells['Pick'].Value = $true
+            $picked++
+        }
+        if ($picked -gt 0) { Gui-ApplyBattery -Mode $mode }
+    })
+    $barBattery.Controls.Add($btnBatProfile)
+    $script:Gui.Buttons.Add($btnBatProfile)
+    $script:Gui.BtnBatteryGroupProfile = $btnBatProfile
+    Register-Themed -Control $btnBatProfile -Role 'button'
 
     $btnRestrictBat = New-Object System.Windows.Forms.Button
     $btnRestrictBat.Text = 'Ограничить фон'
@@ -2016,13 +2396,24 @@ public class Op16Dpi {
     $script:Gui.Buttons.Add($btnDisableBat)
     Register-Themed -Control $btnDisableBat -Role 'button'
 
-    $batteryCount = New-Object System.Windows.Forms.Label
-    $batteryCount.AutoSize = $true
-    $batteryCount.Text = 'Строк: 0'
-    $batteryCount.Margin = New-Object Windows.Forms.Padding((S 6), (S 8), 0, (S 4))
-    $barBattery.Controls.Add($batteryCount)
-    $script:Gui.BatteryCount = $batteryCount
-    Register-Themed -Control $batteryCount -Role 'dim'
+    $btnUsage = New-Object System.Windows.Forms.Button
+    $btnUsage.Text = 'Обновить'
+    $btnUsage.Width = (S 90)
+    $btnUsage.Height = (S 26)
+    $btnUsage.Margin = New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4))
+    $btnUsage.FlatStyle = 'Flat'
+    $btnUsage.Add_Click({ Gui-RefreshBattery })
+    $barBattery.Controls.Add($btnUsage)
+    $script:Gui.Buttons.Add($btnUsage)
+    Register-Themed -Control $btnUsage -Role 'button'
+
+    $batteryPresetHint = New-Object System.Windows.Forms.Label
+    $batteryPresetHint.AutoSize = $true
+    $batteryPresetHint.Text = 'Выберите группу или статус фона'
+    $batteryPresetHint.Margin = New-Object Windows.Forms.Padding((S 6), (S 9), 0, (S 4))
+    $barBattery.Controls.Add($batteryPresetHint)
+    $script:Gui.BatteryPresetHint = $batteryPresetHint
+    Register-Themed -Control $batteryPresetHint -Role 'dim'
 
     $batteryGrid = New-Grid
     New-GridColumn -Grid $batteryGrid -Name 'Pick' -Header '' -Weight 5 -Check
@@ -2630,6 +3021,7 @@ public class Op16Dpi {
     Register-ThemedTree $form
     Apply-Theme $theme
     Apply-Language
+    Gui-RefreshPresetCombos
 
     [void][Windows.Forms.Application]::Run($form)
     $script:GuiActive = $false
@@ -3553,9 +3945,18 @@ function Gui-Scan {
         Gui-ShowProfile $script:DeviceProfile
         $script:Gui.BatteryUsage = @()
         $script:Gui.IdleWhitelist = @()
+        $script:Gui.BatteryState = $null
         $script:Gui.BgServices = $null
         try { $script:Gui.BatteryUsage = @(Get-BatteryUsage) } catch { }
-        try { $script:Gui.IdleWhitelist = @(Get-DeviceIdleWhitelist) } catch { }
+        try {
+            $script:Gui.BatteryState = Get-BatteryStateMap
+            if ($script:Gui.BatteryState -and $script:Gui.BatteryState.IdleAll) {
+                $script:Gui.IdleWhitelist = @($script:Gui.BatteryState.IdleAll.Keys)
+            }
+        } catch {
+            try { $script:Gui.IdleWhitelist = @(Get-DeviceIdleWhitelist) } catch { }
+        }
+        Gui-RefreshPresetCombos
         Gui-FillCleanup
         Gui-FillNotify
         Gui-FillBattery
@@ -3570,12 +3971,22 @@ function Gui-RefreshNotifications {
     if (-not $script:ScanRows) { throw 'Сначала нажмите «Анализировать».' }
     Gui-Run 'Обновляю уведомления…' {
         $perm = Get-NotificationPermissions
-        $ch = Get-NotificationChannels
+        $deniedOps = Get-NotificationDeniedAppOps
+        $bundle = Get-NotificationStateBundle
+        $ch = if ($bundle) { $bundle.Channels } else { $null }
+        $banned = if ($bundle) { $bundle.Banned } else { @{} }
         foreach ($p in @($script:ScanRows.Keys)) {
             $row = $script:ScanRows[$p]
             $row.Grant = $perm[$p]
             $row.Cats = $(if ($ch -and $ch.ContainsKey($p)) { $ch[$p] } else { @{} })
+            $st = 'unknown'
+            if ($row.Grant -eq $false -or $deniedOps.ContainsKey($p) -or $banned.ContainsKey($p)) { $st = 'denied' }
+            elseif ($row.Grant -eq $true) { $st = 'allowed' }
+            elseif ($row.Launchable -and (($ch -and $ch.ContainsKey($p)) -or $bundle)) { $st = 'allowed' }
+            if ($row.PSObject.Properties['NotifyState']) { $row.NotifyState = $st }
+            else { $row | Add-Member -NotePropertyName NotifyState -NotePropertyValue $st -Force }
         }
+        Gui-RefreshPresetCombos
         Gui-FillNotify
     }
 }
@@ -3584,8 +3995,16 @@ function Gui-RefreshBattery {
     if (-not $script:ScanRows) { throw 'Сначала нажмите «Анализировать».' }
     Gui-Run 'Читаю расход батареи и фон…' {
         $script:Gui.BatteryUsage = @(Get-BatteryUsage)
-        $script:Gui.IdleWhitelist = @(Get-DeviceIdleWhitelist)
+        try {
+            $script:Gui.BatteryState = Get-BatteryStateMap
+            if ($script:Gui.BatteryState -and $script:Gui.BatteryState.IdleAll) {
+                $script:Gui.IdleWhitelist = @($script:Gui.BatteryState.IdleAll.Keys)
+            }
+        } catch {
+            $script:Gui.IdleWhitelist = @(Get-DeviceIdleWhitelist)
+        }
         $script:Gui.BgServices = @(Get-RunningBgServices)
+        Gui-RefreshPresetCombos
         Gui-FillBattery
     }
 }
@@ -3621,6 +4040,7 @@ function Gui-ApplyCleanup {
     Gui-Run 'Применяю план…' {
         Invoke-DebloatPlan -Steps $steps.ToArray() -Apply -Yes -Fallback:$script:Gui.ChkFallback.Checked -Reason 'debloat'
         $script:ScanRows = Invoke-Scan -Quiet
+        Gui-RefreshPresetCombos
         Gui-FillCleanup
         Gui-FillNotify
         Gui-FillBattery
@@ -3638,6 +4058,8 @@ function Gui-RestoreAll {
     Gui-Run 'Возвращаю приложения…' {
         Invoke-Restore -All
         $script:ScanRows = Invoke-Scan -Quiet
+        try { $script:Gui.BatteryState = Get-BatteryStateMap; if ($script:Gui.BatteryState.IdleAll) { $script:Gui.IdleWhitelist = @($script:Gui.BatteryState.IdleAll.Keys) } } catch { }
+        Gui-RefreshPresetCombos
         Gui-FillCleanup
         Gui-FillNotify
         Gui-FillBattery
@@ -3655,6 +4077,7 @@ function Gui-RestoreFactory {
     Gui-Run 'Возвращаю заводские приложения…' {
         Invoke-Restore -Factory
         $script:ScanRows = Invoke-Scan -Quiet
+        Gui-RefreshPresetCombos
         Gui-FillCleanup
         Gui-FillNotify
         Gui-FillBattery
@@ -3678,6 +4101,8 @@ function Gui-RestorePoint {
     Gui-Run 'Откатываю к точке…' {
         Restore-ToPoint -Id $id
         $script:ScanRows = Invoke-Scan -Quiet
+        try { $script:Gui.BatteryState = Get-BatteryStateMap; if ($script:Gui.BatteryState.IdleAll) { $script:Gui.IdleWhitelist = @($script:Gui.BatteryState.IdleAll.Keys) } } catch { }
+        Gui-RefreshPresetCombos
         Gui-FillCleanup
         Gui-FillNotify
         Gui-FillBattery
@@ -3766,12 +4191,16 @@ function Gui-ApplyBattery {
                 $script:ScanRows = Invoke-Scan -Quiet
             }
         } else {
+            $snap = $null
+            if ($Mode -in @('unrestrict', 'restrict')) {
+                try { $snap = New-RestorePoint -Reason ('battery-' + $Mode) -Packages $packages } catch { Write-Ui ('Точка восстановления не создана: ' + $_.Exception.Message) 'warn' }
+            }
             $failed = 0
             foreach ($p in $packages) {
                 try {
                     switch ($Mode) {
-                        'unrestrict' { Set-AppUnrestricted -Package $p }
-                        'restrict'   { Set-AppRestricted -Package $p }
+                        'unrestrict' { Set-AppUnrestricted -Package $p -NoSnapshot }
+                        'restrict'   { Set-AppRestricted -Package $p -NoSnapshot }
                         'stop'       { Stop-AppProcess -Package $p }
                     }
                 } catch {
@@ -3779,10 +4208,19 @@ function Gui-ApplyBattery {
                     Write-Ui ($p + ' — ' + (Format-AdbError $_.Exception.Message)) 'bad'
                 }
             }
+            if ($snap) { Write-Ui ('Откатить: restore -Point ' + $snap.Id) 'info' }
             if ($failed -gt 0) { Write-Ui ('Не удалось: ' + $failed) 'warn' } else { Write-Ui 'Готово.' 'ok' }
         }
-        try { $script:Gui.IdleWhitelist = @(Get-DeviceIdleWhitelist) } catch { }
+        try {
+            $script:Gui.BatteryState = Get-BatteryStateMap
+            if ($script:Gui.BatteryState -and $script:Gui.BatteryState.IdleAll) {
+                $script:Gui.IdleWhitelist = @($script:Gui.BatteryState.IdleAll.Keys)
+            }
+        } catch {
+            try { $script:Gui.IdleWhitelist = @(Get-DeviceIdleWhitelist) } catch { }
+        }
         try { $script:Gui.BatteryUsage = @(Get-BatteryUsage) } catch { }
+        Gui-RefreshPresetCombos
         Gui-FillCleanup
         Gui-FillNotify
         Gui-FillBattery
