@@ -720,6 +720,7 @@ function Get-OnePlusArbStatus {
             }
         }
     }
+    $isEn = (Get-Command -Name 'Get-Lang' -ErrorAction SilentlyContinue) -and ((Get-Lang) -eq 'en')
     if (-not $rawJson) {
         return [pscustomobject]@{
             Found         = $false
@@ -728,7 +729,7 @@ function Get-OnePlusArbStatus {
             ArbIndex      = -1
             MaxArb        = -1
             SafeDowngrade = $null
-            StatusText    = 'База ARB (oparb.pages.dev) недоступна офлайн'
+            StatusText    = $(if ($isEn) { 'ARB database (oparb.pages.dev) unavailable offline' } else { 'База ARB (oparb.pages.dev) недоступна офлайн' })
         }
     }
 
@@ -748,7 +749,7 @@ function Get-OnePlusArbStatus {
                 ArbIndex      = -1
                 MaxArb        = -1
                 SafeDowngrade = $null
-                StatusText    = ((T 'Модель ') + $Profile.Model + (T ' пока отсутствует в базе ARB'))
+                StatusText    = $(if ($isEn) { "Model $($Profile.Model) is not listed in the ARB database yet" } else { "Модель $($Profile.Model) пока отсутствует в базе ARB" })
             }
         }
         $vers = $entry.Value.versions
@@ -767,9 +768,17 @@ function Get-OnePlusArbStatus {
         }
         $isRisk = ($curArb -gt 0) -or ($maxArb -gt 0 -and ($curArb -lt $maxArb))
         $txt = if ($curArb -ge 0) {
-            'ARB = ' + $curArb + ' (' + (T 'макс. в базе = ') + $maxArb + $(if ($latestVer) { ', ' + (T 'актуальная: ') + $latestVer } else { '' }) + $(if ($curArb -gt 0) { ' — ' + (T 'откат на более ранний ARB вызовет кирпич!') } else { ' — ' + (T 'откат между версиями ARB 0 безопасен') }) + ')'
+            if ($isEn) {
+                'ARB = ' + $curArb + ' (max in DB = ' + $maxArb + $(if ($latestVer) { ', latest: ' + $latestVer } else { '' }) + $(if ($curArb -gt 0) { ' — rolling back to lower ARB will hard-brick!' } else { ' — downgrade across ARB 0 builds is safe' }) + ')'
+            } else {
+                'ARB = ' + $curArb + ' (макс. в базе = ' + $maxArb + $(if ($latestVer) { ', актуальная: ' + $latestVer } else { '' }) + $(if ($curArb -gt 0) { ' — откат на более ранний ARB вызовет кирпич!' } else { ' — откат между версиями ARB 0 безопасен' }) + ')'
+            }
         } else {
-            (T 'Сборка в базе не сопоставлена') + ' (' + (T 'макс. ARB для ') + $key + ' = ' + $maxArb + '; ' + (T 'не откатывайтесь не глядя!') + ')'
+            if ($isEn) {
+                'Build not matched in DB (max ARB for ' + $key + ' = ' + $maxArb + '; do not downgrade blindly!)'
+            } else {
+                'Сборка в базе не сопоставлена (макс. ARB для ' + $key + ' = ' + $maxArb + '; не откатывайтесь не глядя!)'
+            }
         }
         return [pscustomobject]@{
             Found         = $true
@@ -783,21 +792,27 @@ function Get-OnePlusArbStatus {
             StatusText    = $txt
         }
     } catch {
-        return [pscustomobject]@{ Found = $false; ModelKey = $Profile.Model; ArbIndex = -1; MaxArb = -1; SafeDowngrade = $null; StatusText = 'Ошибка разбора базы ARB' }
+        return [pscustomobject]@{ Found = $false; ModelKey = $Profile.Model; ArbIndex = -1; MaxArb = -1; SafeDowngrade = $null; StatusText = $(if ($isEn) { 'Error parsing ARB database' } else { 'Ошибка разбора базы ARB' }) }
     }
 }
 
 function Get-MultiVendorUnlockStatus {
+    param(
+        [hashtable]$Props = $null,
+        [switch]$FastPrompt
+    )
     Ensure-Device
-    $prof = Get-DeviceProfile
-    $pkgs = Get-PackageSet
-    $disabled = Get-PackageSet @('-d')
+    $isEn = (Get-Command -Name 'Get-Lang' -ErrorAction SilentlyContinue) -and ((Get-Lang) -eq 'en')
+    if (-not $Props) { $Props = Get-PropMap }
+    $prof = Get-DeviceProfile -Props $Props
+    $pkgs = if ($FastPrompt) { @{} } else { Get-PackageSet }
+    $disabled = if ($FastPrompt) { @{} } else { Get-PackageSet @('-d') }
 
-    $oemSup = (Invoke-Sh 'getprop ro.oem_unlock_supported' -AllowFail).Trim()
-    $oemAlw = (Invoke-Sh 'getprop sys.oem_unlock_allowed' -AllowFail).Trim()
-    $vbState = (Invoke-Sh 'getprop ro.boot.verifiedbootstate' -AllowFail).Trim()
-    $locked = (Invoke-Sh 'getprop ro.boot.flash.locked' -AllowFail).Trim()
-    $knoxBit = (Invoke-Sh 'getprop ro.boot.warranty_bit' -AllowFail).Trim()
+    $oemSup = ([string]$Props['ro.oem_unlock_supported']).Trim()
+    $oemAlw = ([string]$Props['sys.oem_unlock_allowed']).Trim()
+    $vbState = ([string]$Props['ro.boot.verifiedbootstate']).Trim()
+    $locked = ([string]$Props['ro.boot.flash.locked']).Trim()
+    $knoxBit = ([string]$Props['ro.boot.warranty_bit']).Trim()
     $cscCode = ([string]$prof.Region).ToUpperInvariant()
     $arbInfo = if ($prof.Family -eq 'OnePlus') { Get-OnePlusArbStatus -Profile $prof } else { $null }
 
@@ -810,80 +825,85 @@ function Get-MultiVendorUnlockStatus {
 
     if ($prof.Family -eq 'OnePlus' -or $prof.IsColorOs -or $prof.Family -in @('OPPO', 'realme')) {
         if ($prof.Family -eq 'OnePlus' -and -not $prof.IsCn) {
-            $brandRule = 'OnePlus (Global/IN/EU): Deep Testing не нужен — включите OEM Unlock и используйте fastboot flashing unlock. Перед откатом проверяйте индекс ARB!'
+            $brandRule = if ($isEn) { 'OnePlus (Global/IN/EU): Deep Testing is not required — enable OEM Unlock and run fastboot flashing unlock. Always verify ARB before downgrading!' } else { 'OnePlus (Global/IN/EU): Deep Testing не нужен — включите OEM Unlock и используйте fastboot flashing unlock. Перед откатом проверяйте индекс ARB!' }
             $guideUrl = 'https://oparb.pages.dev/'
-            $verdict = if ($oemAlw -eq '1') { 'Готов к разблокировке: OEM Unlock уже разрешён -> fastboot flashing unlock' } else { 'Официально разблокируем через fastboot (включите «Заводская разблокировка» в настройках разработчика)' }
+            $verdict = if ($oemAlw -eq '1') {
+                if ($isEn) { 'Ready to unlock: OEM Unlock already allowed -> fastboot flashing unlock' } else { 'Готов к разблокировке: OEM Unlock уже разрешён -> fastboot flashing unlock' }
+            } else {
+                if ($isEn) { 'Officially unlockable via fastboot (enable OEM Unlocking in Developer Options)' } else { 'Официально разблокируем через fastboot (включите «Заводская разблокировка» в настройках разработчика)' }
+            }
             $verdictLevel = 'Ok'
         } elseif ($prof.Family -eq 'realme') {
-            $brandRule = 'realme (CN/Global): заявка подаётся через Deep Testing (проверьте наличие квот для вашей модели), + 12 служб аккаунта/OTA.'
+            $brandRule = if ($isEn) { 'realme (CN/Global): requires Deep Testing application (check quota availability for your exact model) + 12 account/OTA services.' } else { 'realme (CN/Global): заявка подаётся через Deep Testing (проверьте наличие квот для вашей модели), + 12 служб аккаунта/OTA.' }
             $guideUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
             $svcs = $script:DeepTestingServices
-            $verdict = 'Зависит от серверных квот Deep Testing realme (по ADB одобрение сервера проверить нельзя)'
+            $verdict = if ($isEn) { 'Depends on realme Deep Testing server quotas (server approval cannot be queried via ADB)' } else { 'Зависит от серверных квот Deep Testing realme (по ADB одобрение сервера проверить нельзя)' }
         } else {
-            $brandRule = 'OnePlus / OPPO (CN): для разблокировки нужны китайский HeyTap/OPPO аккаунт и приложение Deep Testing (+ 12 системных служб). НЕ обновляйте OTA, если ждёте Temp-Root или смену ARB!'
-            $guideUrl = 'https://github.com/Sulisong/OnePlus16-Jailbreak'
+            $brandRule = if ($isEn) { 'OnePlus / OPPO (CN): unlocking requires a CN HeyTap/OPPO account and Deep Testing app (+ 12 system services). Avoid OTA updates while checking ARB or Temp-Root.' } else { 'OnePlus / OPPO (CN): для разблокировки нужны китайский HeyTap/OPPO аккаунт и приложение Deep Testing (+ 12 системных служб). НЕ обновляйте OTA перед проверкой ARB!' }
+            $guideUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
             $svcs = $script:DeepTestingServices
-            $verdict = 'Зависит от одобрения CN Deep Testing / аккаунта HeyTap (60+ дней; серверный статус по ADB не виден)'
+            $verdict = if ($isEn) { 'Depends on CN Deep Testing approval / HeyTap account status (server status not visible over ADB)' } else { 'Зависит от одобрения CN Deep Testing / аккаунта HeyTap (серверный статус по ADB не виден)' }
         }
         if ($arbInfo) { $brandRule += "`r`nARB (" + $arbInfo.ModelKey + '): ' + $arbInfo.StatusText }
     } elseif ($prof.IsXiaomi -or $prof.Family -eq 'Xiaomi') {
-        $regTag = if ($prof.IsCn) { T 'CN (требует уровень Mi Community / квоты)' } else { T 'Global (Mi Community / 72ч–168ч)' }
-        $brandRule = 'Xiaomi / Redmi / POCO (' + $regTag + '): ' + (T 'привяжите Mi-аккаунт в «Статус Mi Unlock» (через мобильный интернет!) + используйте MiUnlockTool или HyperOS Bypass.')
+        $regTag = if ($prof.IsCn) { if ($isEn) { 'CN (requires Mi Community level / quota)' } else { 'CN (требует уровень Mi Community / квоты)' } } else { if ($isEn) { 'Global (Mi Community / 72h-168h)' } else { 'Global (Mi Community / 72ч–168ч)' } }
+        $brandRule = if ($isEn) { "Xiaomi / Redmi / POCO ($regTag): bind Mi Account in Mi Unlock Status (via mobile data) + use MiUnlockTool or HyperOS Bypass." } else { "Xiaomi / Redmi / POCO ($regTag): привяжите Mi-аккаунт в «Статус Mi Unlock» (через мобильный интернет!) + используйте MiUnlockTool или HyperOS Bypass." }
         $guideUrl = 'https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass'
         $svcs = @(
             @{ Package = 'com.xiaomi.account';       Note = 'Mi Account' }
-            @{ Package = 'com.miui.cloudservice';    Note = 'Xiaomi Cloud (привязка устройства)' }
-            @{ Package = 'com.xiaomi.finddevice';    Note = 'Поиск устройства (обязателен для Mi Unlock)' }
-            @{ Package = 'com.android.updater';      Note = 'Системные обновления' }
+            @{ Package = 'com.miui.cloudservice';    Note = $(if ($isEn) { 'Xiaomi Cloud (device binding)' } else { 'Xiaomi Cloud (привязка устройства)' }) }
+            @{ Package = 'com.xiaomi.finddevice';    Note = $(if ($isEn) { 'Find Device (required for Mi Unlock)' } else { 'Поиск устройства (обязателен для Mi Unlock)' }) }
+            @{ Package = 'com.android.updater';      Note = $(if ($isEn) { 'System Updater' } else { 'Системные обновления' }) }
         )
-        $verdict = 'Зависит от сервера Xiaomi / квот Mi Community и таймера ожидания (72–168 ч; по ADB не определить)'
+        $verdict = if ($isEn) { 'Depends on Xiaomi server / Mi Community quota and wait timer (72-168h; cannot be checked via ADB)' } else { 'Зависит от сервера Xiaomi / квот Mi Community и таймера ожидания (72–168 ч; по ADB не определить)' }
     } elseif ($prof.Family -eq 'vivo / iQOO') {
-        $brandRule = 'vivo / iQOO (OriginOS / FuntouchOS): официальная разблокировка загрузчика ЗАКРЫТА производителем. Используйте настройку без root (Shizuku + наш тулкит) и не обновляйте OTA без нужды.'
+        $brandRule = if ($isEn) { 'vivo / iQOO (OriginOS / FuntouchOS): official bootloader unlock is CLOSED by OEM. Use rootless setup (Shizuku + this toolkit) instead.' } else { 'vivo / iQOO (OriginOS / FuntouchOS): официальная разблокировка загрузчика ЗАКРЫТА производителем. Используйте настройку без root (Shizuku + наш тулкит).' }
         $guideUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
-        $verdict = 'ЗАКРЫТО производителем: официальная разблокировка bootloader отсутствует'
+        $verdict = if ($isEn) { 'CLOSED by OEM: no official bootloader unlock available' } else { 'ЗАКРЫТО производителем: официальная разблокировка bootloader отсутствует' }
         $verdictLevel = 'Bad'
     } elseif ($prof.Family -eq 'Honor') {
-        $brandRule = 'Honor (MagicOS): официальная разблокировка загрузчика ЗАКРЫТА производителем. Ориентируйтесь на ADB / Shizuku + точечную очистку рекламы без root.'
+        $brandRule = if ($isEn) { 'Honor (MagicOS): official bootloader unlock is CLOSED by OEM. Rely on ADB / Shizuku + selective ad cleanup without root.' } else { 'Honor (MagicOS): официальная разблокировка загрузчика ЗАКРЫТА производителем. Ориентируйтесь на ADB / Shizuku + точечную очистку рекламы без root.' }
         $guideUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
-        $verdict = 'ЗАКРЫТО производителем: Honor не выдаёт коды разблокировки'
+        $verdict = if ($isEn) { 'CLOSED by OEM: Honor does not provide unlock codes' } else { 'ЗАКРЫТО производителем: Honor не выдаёт коды разблокировки' }
         $verdictLevel = 'Bad'
     } elseif ($prof.Family -eq 'Samsung') {
-        $knoxNote = if ($knoxBit -eq '1') { ' | Knox e-fuse УЖЕ 0x1!' } elseif ($knoxBit -eq '0') { ' | Knox сейчас 0x0 (чистый)' } else { '' }
-        $brandRule = 'Samsung Galaxy: разблокировка необратимо прожигает Knox e-fuse (0x1 — Samsung Pass/Protected Folder отключатся навсегда), а на CN/HK/US моделях OEM Unlock часто заблокирован.' + $knoxNote
+        $knoxNote = if ($knoxBit -eq '1') { if ($isEn) { ' | Knox e-fuse ALREADY 0x1!' } else { ' | Knox e-fuse УЖЕ 0x1!' } } elseif ($knoxBit -eq '0') { if ($isEn) { ' | Knox currently 0x0 (intact)' } else { ' | Knox сейчас 0x0 (чистый)' } } else { '' }
+        $samText = if ($isEn) { 'Samsung Galaxy: unlocking permanently trips Knox e-fuse (0x1 — Samsung Pass/Secure Folder stop forever), and CN/HK/US models block OEM Unlock.' } else { 'Samsung Galaxy: разблокировка необратимо прожигает Knox e-fuse (0x1 — Samsung Pass/Защищённая папка отключатся навсегда), а на CN/HK/US моделях OEM Unlock часто заблокирован.' }
+        $brandRule = $samText + $knoxNote
         $guideUrl = 'https://www.xdaforums.com/'
         if ($oemSup -eq '0' -or $cscCode -in @('CHC', 'CHN', 'TGY', 'ATT', 'VZW', 'TMO', 'SPR', 'XAA', 'U1')) {
-            $verdict = "Заблокировано на регионе ($cscCode) или ro.oem_unlock_supported=0 — тумблер OEM Unlock недоступен"
+            $verdict = if ($isEn) { "Blocked on region ($cscCode) or ro.oem_unlock_supported=0 — OEM Unlock toggle unavailable" } else { "Заблокировано на регионе ($cscCode) или ro.oem_unlock_supported=0 — тумблер OEM Unlock недоступен" }
             $verdictLevel = 'Bad'
         } else {
-            $verdict = "Возможен unlock через Download Mode (CSC: $cscCode$knoxNote), НО необратимо сожжёт Knox 0x1!"
+            $verdict = if ($isEn) { "Unlockable via Download Mode (CSC: $cscCode$knoxNote), BUT permanently blows Knox 0x1!" } else { "Возможен unlock через Download Mode (CSC: $cscCode$knoxNote), НО необратимо сожжёт Knox 0x1!" }
         }
     } elseif ($prof.Family -eq 'Nothing' -or $prof.Family -eq 'Google Pixel' -or $prof.Family -eq 'Motorola') {
-        $hint = if ($prof.Family -eq 'Motorola') { ' + код разблокировки на портале Motorola (fastboot oem unlock CODE)' } else { '' }
-        $brandRule = ($prof.Family + ': официальная поддержка OEM Unlock в настройках разработчика -> fastboot flashing unlock' + $hint + '.')
+        $hint = if ($prof.Family -eq 'Motorola') { if ($isEn) { ' + unlock code from Motorola portal (fastboot oem unlock CODE)' } else { ' + код разблокировки на портале Motorola (fastboot oem unlock CODE)' } } else { '' }
+        $brandRule = ($prof.Family + $(if ($isEn) { ': official OEM Unlock in Developer Options -> fastboot flashing unlock' } else { ': официальная поддержка OEM Unlock в настройках разработчика -> fastboot flashing unlock' }) + $hint + '.')
         $guideUrl = 'https://developer.android.com/tools/releases/platform-tools'
-        $verdict = if ($oemSup -eq '0') { 'Заблокировано операторским загрузчиком (ro.oem_unlock_supported=0)' } else { 'Официально поддерживается (OEM Unlock -> fastboot)' }
+        $verdict = if ($oemSup -eq '0') { if ($isEn) { 'Carrier-locked bootloader (ro.oem_unlock_supported=0)' } else { 'Заблокировано операторским загрузчиком (ro.oem_unlock_supported=0)' } } else { if ($isEn) { 'Officially supported (OEM Unlock -> fastboot)' } else { 'Официально поддерживается (OEM Unlock -> fastboot)' } }
         $verdictLevel = if ($oemSup -eq '0') { 'Bad' } else { 'Ok' }
     } elseif ($prof.Model -match '^(NX\d+|M\d+|TB|ZUI)' -or $prof.Fingerprint -match '(?i)nubia|redmagic|meizu|lenovo') {
-        $brandRule = 'RedMagic / Nubia / Meizu / Lenovo: большинство современных CN-версий ограничено по BL Unlock — проверяйте актуальный статус перед обновлением системы.'
+        $brandRule = if ($isEn) { 'RedMagic / Nubia / Meizu / Lenovo: most recent CN builds restrict bootloader unlocking — verify your exact variant before updating.' } else { 'RedMagic / Nubia / Meizu / Lenovo: большинство современных CN-версий ограничено по BL Unlock — проверяйте актуальный статус перед обновлением системы.' }
         $guideUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
-        $verdict = 'Ограничено для большинства CN-версий — требуется проверка конкретной модели на XDA/4PDA'
+        $verdict = if ($isEn) { 'Restricted on most CN variants — verify exact model on XDA/4PDA' } else { 'Ограничено для большинства CN-версий — требуется проверка конкретной модели на XDA/4PDA' }
     } else {
-        $brandRule = ($prof.Family + ': ' + (T 'проверьте переключатель «Заводская разблокировка (OEM Unlock)» в параметрах разработчика и статус вашей модели в матрице 2026.'))
+        $brandRule = ($prof.Family + ': ' + $(if ($isEn) { 'check the OEM Unlocking toggle in Developer Options and verify your exact model in the 2026 matrix.' } else { 'проверьте переключатель «Заводская разблокировка (OEM Unlock)» в параметрах разработчика и статус вашей модели в матрице 2026.' }))
         $guideUrl = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'
-        $verdict = if ($oemSup -eq '0') { 'Вероятно заблокировано (ro.oem_unlock_supported=0)' } else { 'Проверьте наличие тумблера OEM Unlock вручную (точные квоты/политика OEM по ADB недоступны)' }
+        $verdict = if ($oemSup -eq '0') { if ($isEn) { 'Likely locked (ro.oem_unlock_supported=0)' } else { 'Вероятно заблокировано (ro.oem_unlock_supported=0)' } } else { if ($isEn) { 'Check OEM Unlocking toggle manually (OEM quotas/policy cannot be read over ADB)' } else { 'Проверьте наличие тумблера OEM Unlock вручную (точные квоты/политика OEM по ADB недоступны)' } }
     }
 
     if ($isUnlockedNow) {
-        $verdict = 'ЗАГРУЗЧИК УЖЕ РАЗБЛОКИРОВАН (flash.locked=0 / verifiedbootstate=orange)'
+        $verdict = if ($isEn) { 'BOOTLOADER ALREADY UNLOCKED (flash.locked=0 / verifiedbootstate=orange)' } else { 'ЗАГРУЗЧИК УЖЕ РАЗБЛОКИРОВАН (flash.locked=0 / verifiedbootstate=orange)' }
         $verdictLevel = 'Ok'
     } elseif ($oemSup -eq '0' -and $verdictLevel -ne 'Bad') {
-        $verdict = 'Аппаратно/операторски заблокирован (ro.oem_unlock_supported=0)'
+        $verdict = if ($isEn) { 'Hardware/carrier locked (ro.oem_unlock_supported=0)' } else { 'Аппаратно/операторски заблокирован (ro.oem_unlock_supported=0)' }
         $verdictLevel = 'Bad'
     }
 
     $svcRows = foreach ($s in $svcs) {
         $p = [string]$s.Package
-        $st = if ($disabled.ContainsKey($p)) { 'Отключена (нужно вернуть)' } elseif ($pkgs.ContainsKey($p)) { 'Активна' } else { 'Не найдена' }
+        $st = if ($disabled.ContainsKey($p)) { if ($isEn) { 'Disabled (needs restore)' } else { 'Отключена (нужно вернуть)' } } elseif ($pkgs.ContainsKey($p)) { if ($isEn) { 'Active' } else { 'Активна' } } else { if ($isEn) { 'Not found' } else { 'Не найдена' } }
         [pscustomobject]@{ Package = $p; Note = $s.Note; Status = $st; NeedsRestore = ($disabled.ContainsKey($p)) }
     }
 
@@ -891,7 +911,8 @@ function Get-MultiVendorUnlockStatus {
         Profile          = $prof
         OemSupported     = $oemSup
         OemAllowed       = $oemAlw
-        BootState        = $(if ($isUnlockedNow) { 'Разблокирован' } else { 'Заблокирован' })
+        BootState        = $(if ($isUnlockedNow) { if ($isEn) { 'Unlocked' } else { 'Разблокирован' } } else { if ($isEn) { 'Locked' } else { 'Заблокирован' } })
+        IsUnlocked       = $isUnlockedNow
         Verdict          = $verdict
         VerdictLevel     = $verdictLevel
         BrandRule        = $brandRule
@@ -902,25 +923,134 @@ function Get-MultiVendorUnlockStatus {
     }
 }
 
-function Get-AiUnlockPrompt {
-    $u = Get-MultiVendorUnlockStatus
-    $p = $u.Profile
-    $props = Get-PropMap
-    $kern = (Invoke-Sh 'uname -r' -AllowFail).Trim()
-    $abi = [string]$props['ro.product.cpu.abi']
-    $vb = [string]$props['ro.boot.verifiedbootstate']
-    $fl = [string]$props['ro.boot.flash.locked']
-    $knox = [string]$props['ro.boot.warranty_bit']
-    $su = (Invoke-Sh 'command -v su || echo none' -AllowFail).Trim()
-    $gki = if ($kern -match 'android(\d+)-(\d+\.\d+)') { "GKI Android $($Matches[1]) ($($Matches[2]))" } else { 'non-GKI / unknown' }
-    $arbTxt = if ($u.Arb) { $u.Arb.StatusText } else { 'N/A' }
+function Find-CustomRomCandidates {
+    param(
+        $Profile = $null,
+        [switch]$SkipNetwork
+    )
+    if (-not $Profile) { $Profile = Get-DeviceProfile }
+    $codename = ([string]$Profile.Device).Trim()
+    $model = ([string]$Profile.Model).Trim()
+    $family = ([string]$Profile.Family).Trim()
+    $items = New-Object System.Collections.Generic.List[object]
+    $seen = @{}
+    $sourcesOk = 0
+    $isEn = (Get-Command -Name 'Get-Lang' -ErrorAction SilentlyContinue) -and ((Get-Lang) -eq 'en')
 
-    if ((Get-Lang) -eq 'en') {
+    function Add-RomCandidate {
+        param([string]$Source, [string]$Title, [string]$Note, [string]$Url)
+        if (-not $Url -or $seen.ContainsKey($Url)) { return }
+        $seen[$Url] = $true
+        $items.Add([pscustomobject]@{ Source = $Source; Title = $Title; Note = $Note; Url = $Url })
+    }
+
+    if (-not $SkipNetwork -and -not $env:OP16_OFFLINE -and ($codename -or $model)) {
+        try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+        # 1. Official LineageOS build targets list (fast single text file)
+        if ($codename) {
+            try {
+                $lin = Invoke-RestMethod -Uri 'https://raw.githubusercontent.com/LineageOS/hudson/main/lineage-build-targets' -TimeoutSec 5 -UseBasicParsing -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit' }
+                $sourcesOk++
+                $rxLin = '(?im)^' + [regex]::Escape($codename) + '\s+\S+\s+(\S+)\s+(\S+)'
+                $mLin = [regex]::Match([string]$lin, $rxLin)
+                if ($mLin.Success) {
+                    $branch = $mLin.Groups[1].Value
+                    $nLin = if ($isEn) { 'Official LineageOS builds & install guide' } else { 'Официальные сборки LineageOS и инструкция' }
+                    Add-RomCandidate -Source 'LineageOS (Official)' -Title "LineageOS ($branch) — $codename" -Note $nLin -Url "https://wiki.lineageos.org/devices/$codename/"
+                }
+            } catch { }
+
+            # 2. Official crDroid OTA JSON (Android 16 / 15)
+            foreach ($crBr in @('16.0', '15.0')) {
+                try {
+                    $crUrl = "https://raw.githubusercontent.com/crdroidandroid/android_vendor_crDroidOTA/$crBr/$codename.json"
+                    $crObj = Invoke-RestMethod -Uri $crUrl -TimeoutSec 4 -UseBasicParsing -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit' }
+                    $sourcesOk++
+                    $crRes = if ($crObj -and $crObj.response) { @($crObj.response)[0] } else { $null }
+                    $ver = if ($crRes -and $crRes.version) { [string]$crRes.version } else { $crBr }
+                    $mnt = if ($crRes -and $crRes.maintainer) { [string]$crRes.maintainer } else { '' }
+                    $nCr = if ($mnt) { "Maintainer: $mnt" } else { 'Official crDroid OTA' }
+                    Add-RomCandidate -Source 'crDroid (Official)' -Title "crDroid $ver ($codename)" -Note $nCr -Url "https://crdroid.net/downloads#$codename"
+                    break
+                } catch { }
+            }
+        }
+
+        # 3. GitHub search (custom ROMs, PixelOS, Evolution X, TWRP, device trees)
+        $term = if ($codename -and $codename.Length -ge 3) { $codename } else { $model }
+        if ($term) {
+            try {
+                $q = [uri]::EscapeDataString($term) + '+lineage+OR+crdroid+OR+pixelos+OR+twrp+OR+rom'
+                $gh = Invoke-RestMethod -Uri ("https://api.github.com/search/repositories?q=$q&sort=stars&order=desc&per_page=8") -TimeoutSec 5 -UseBasicParsing -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit'; 'Accept' = 'application/vnd.github+json' }
+                $sourcesOk++
+                $noise = '(?i)jailbreak|exploit|cve-|case|wallpaper|charger|kernelsu|magisk'
+                $romRx = '(?i)\brom\b|lineage|crdroid|evolution|pixelos|rising|derp|nameless|aosp|gsi|twrp|orangefox|recovery|device.?tree|xiaomi\.eu'
+                $termRx = '(?i)' + ((@($codename, $model) | Where-Object { $_ -and $_.Length -ge 3 } | ForEach-Object { [regex]::Escape($_) }) -join '|')
+                foreach ($it in @($gh.items)) {
+                    $txt = "$($it.full_name) $($it.description)"
+                    if ($termRx -and $txt -notmatch $termRx) { continue }
+                    if ($txt -match $noise) { continue }
+                    if ($txt -notmatch $romRx) { continue }
+                    Add-RomCandidate -Source "GitHub ($($it.stargazers_count)★)" -Title ([string]$it.full_name) -Note ([string]$it.description) -Url ([string]$it.html_url)
+                    if ($items.Count -ge 10) { break }
+                }
+            } catch { }
+        }
+    }
+
+    # Always include curated direct lookup portals for this exact phone
+    $qSearch = (@($family, $model, $codename, 'custom rom') | Where-Object { $_ -and $_ -ne 'Другое' }) -join ' '
+    if ($codename) {
+        $nWiki = if ($isEn) { 'Official wiki & install page (if supported)' } else { 'Официальная вики и инструкция (если поддерживается)' }
+        Add-RomCandidate -Source 'LineageOS Wiki' -Title "LineageOS Devices — $codename" -Note $nWiki -Url "https://wiki.lineageos.org/devices/$codename/"
+    }
+    if ($qSearch) {
+        $nXda = if ($isEn) { 'Threads, Global ROMs, Recovery & custom builds' } else { 'Темы XDA: Global ROM, Recovery и кастомные сборки' }
+        Add-RomCandidate -Source 'XDA Forums' -Title "XDA: $qSearch" -Note $nXda -Url ('https://xdaforums.com/search/?q=' + [uri]::EscapeDataString($qSearch))
+        $n4pda = if ($isEn) { 'Discussions, Global cross-flash guides & firmwares' } else { 'Обсуждения 4PDA, переход на Global и прошивки' }
+        Add-RomCandidate -Source '4PDA / Search' -Title "4PDA: $model ($codename)" -Note $n4pda -Url ('https://www.google.com/search?q=' + [uri]::EscapeDataString((@($family, $model, $codename, '4pda', 'прошивка') | Where-Object { $_ }) -join ' '))
+    }
+
+    return [pscustomobject]@{
+        Items     = $items.ToArray()
+        SourcesOk = $sourcesOk
+        Codename  = $codename
+        Model     = $model
+    }
+}
+
+function Get-AiUnlockPrompt {
+    param(
+        [hashtable]$Props = $null,
+        $CustomRoms = $null
+    )
+    Ensure-Device
+    $isEn = (Get-Command -Name 'Get-Lang' -ErrorAction SilentlyContinue) -and ((Get-Lang) -eq 'en')
+    if (-not $Props) { $Props = Get-PropMap }
+    $u = Get-MultiVendorUnlockStatus -Props $Props -FastPrompt
+    $p = $u.Profile
+    $kern = (Invoke-Sh 'uname -r' -AllowFail).Trim()
+    $su = (Invoke-Sh 'command -v su || echo none' -AllowFail).Trim()
+    if (-not $su) { $su = 'none' }
+    $abi = [string]$Props['ro.product.cpu.abi']
+    $vb = [string]$Props['ro.boot.verifiedbootstate']
+    $fl = [string]$Props['ro.boot.flash.locked']
+    $knox = [string]$Props['ro.boot.warranty_bit']
+    $gki = if ($kern -match 'android(\d+)-(\d+(?:\.\d+)?)') { "GKI Android $($Matches[1]) ($($Matches[2]))" } else { if ($isEn) { 'non-GKI / unknown' } else { 'не GKI / неизвестно' } }
+    $arbTxt = if ($u.Arb) { $u.Arb.StatusText } else { 'N/A' }
+    $famTxt = if ($isEn -and $p.Family -eq 'Другое') { 'Generic' } else { $p.Family }
+    $romFoundTxt = if ($CustomRoms -and @($CustomRoms.Items).Count -gt 0) {
+        ((@($CustomRoms.Items | Select-Object -First 6 | ForEach-Object { "$($_.Source): $($_.Title)" })) -join '; ')
+    } else {
+        if ($isEn) { 'not scanned yet (check LineageOS / crDroid / XDA)' } else { 'ещё не проверялись (проверь LineageOS / crDroid / XDA / 4PDA)' }
+    }
+
+    if ($isEn) {
         return @"
-Analyze bootloader unlocking and obtaining Root specifically for my Android device. Do NOT guess blindly — rely strictly on the hardware/firmware telemetry below and tell me honestly if anything is impossible or risky.
+Analyze bootloader unlocking, obtaining Root, AND switching to a Global or Custom ROM specifically for my Android device. Do NOT guess blindly — rely strictly on the hardware/firmware telemetry below and tell me honestly if anything is impossible or risky.
 
 === DEVICE TELEMETRY (from Android CN-to-Global Toolkit) ===
-- Brand / Family: $($p.Family)
+- Brand / Family: $famTxt
 - Model / Codename: $($p.Model) ($($p.Device))
 - Firmware / Build: $($p.RomName) $($p.RomVersion) | $($p.Build)
 - Region / CSC: $(if ($p.Region) { $p.Region.ToUpperInvariant() } else { 'unknown' }) (CN=$($p.IsCn))
@@ -930,21 +1060,23 @@ Analyze bootloader unlocking and obtaining Root specifically for my Android devi
 - Knox warranty_bit: $(if ($knox) { $knox } else { 'n/a' })
 - OnePlus ARB index: $arbTxt
 - Current su root: $su
+- ROM candidates detected: $romFoundTxt
 - Local verdict: $($u.Verdict)
 
 === WHAT I NEED FROM YOU ===
 1. Bootloader unlock feasibility: Can this exact model + region actually be unlocked right now, or does it require OEM server queues (Deep Testing / Mi Community) or is it permanently locked?
-2. Exact Bootloader Unlock steps (including OEM-specific requirements, wait times, data wipe warnings, Knox e-fuse, or ARB anti-rollback warnings).
-3. Rooting guide tailored to this kernel ($kern): Should I patch `init_boot.img` (Magisk/KernelSU Next) or `boot.img` (APatch/LKM), which root manager fits best, and where do I safely extract the exact stock image from my firmware/payload.bin?
-4. Integrity & Banking trade-offs: What breaks (banking apps, Play Integrity, OTA updates) and when should I stick to Shizuku/ADB without root instead?
+2. Exact Bootloader Unlock steps (including OEM-specific requirements, wait times, data wipe warnings, Knox e-fuse, or ARB anti-rollback checks).
+3. Rooting guide tailored to this kernel ($kern): Should I patch 'init_boot.img' (Magisk/KernelSU Next) or 'boot.img' (APatch/LKM), which root manager fits best, and how do I safely extract the exact stock image from my firmware/'payload.bin' on PC?
+4. Custom ROMs & Global cross-flash guide: Which verified Custom ROMs (LineageOS, crDroid, PixelOS, Evolution X, xiaomi.eu) or official Global/EU/IN stock ROM cross-flash exist for $($p.Model) ($($p.Device)), can the bootloader be relocked safely without bricking/ARB, and what is the exact flash order (Recovery -> Format Data -> 'adb sideload' / Fastboot)?
+5. Integrity & Banking trade-offs: What breaks (banking apps, Play Integrity Strong, NFC, OTA) and when should I stick to Shizuku/ADB without root instead?
 "@
     }
 
     return @"
-Проанализируй возможность разблокировки загрузчика (Bootloader Unlock) и получения Root-прав именно для моего телефона. Не выдумывай наугад — опирайся строго на реальные данные устройства ниже и честно скажи, если на этой модели/регионе разблокировка закрыта или есть критические риски.
+Проанализируй возможность разблокировки загрузчика (Bootloader Unlock), получения Root-прав И перехода на Global или кастомную прошивку (Custom ROM) именно для моего телефона. Не выдумывай наугад — опирайся строго на реальные данные устройства ниже и честно скажи, если на этой модели/регионе что-то закрыто или опасно.
 
 === ДАННЫЕ УСТРОЙСТВА (из Android CN-to-Global Toolkit) ===
-- Бренд / семейство: $($p.Family)
+- Бренд / семейство: $famTxt
 - Модель / кодовое имя: $($p.Model) ($($p.Device))
 - Прошивка / сборка: $($p.RomName) $($p.RomVersion) | $($p.Build)
 - Регион / CSC: $(if ($p.Region) { $p.Region.ToUpperInvariant() } else { 'не определён' }) (CN=$($p.IsCn))
@@ -954,13 +1086,15 @@ Analyze bootloader unlocking and obtaining Root specifically for my Android devi
 - Knox warranty_bit: $(if ($knox) { $knox } else { 'нет' })
 - Индекс ARB (OnePlus): $arbTxt
 - Текущий su root: $su
+- Найденные ROM-кандидаты: $romFoundTxt
 - Предварительный вердикт тулкита: $($u.Verdict)
 
 === ЧТО МНЕ НУЖНО ОБЪЯСНИТЬ ПОДРОБНО ===
 1. Реалистичность разблокировки: реально ли разблокировать загрузчик именно на этой модели и регионе сейчас, или требуются серверные квоты/заявки (Deep Testing / Mi Community) либо всё жёстко закрыто производителем?
 2. Пошаговая инструкция разблокировки Bootloader (точные действия на телефоне и ПК, предупреждения про полное стирание данных, Knox 0x1, проверку ARB перед откатом/OTA).
-3. Как получить Root под моё ядро ($kern): какой именно файл доставать и патчить (`init_boot.img` или `boot.img`), что лучше выбрать (KernelSU / KernelSU Next / APatch / Magisk), где взять точный образ (`payload.bin` моей сборки / GKI boot) и можно ли всё подготовить с ПК?
-4. Последствия для банков, NFC и OTA-обновлений (Play Integrity / Strong), и в каких случаях разумнее остаться на Shizuku + ADB без root.
+3. Получение Root под моё ядро ($kern): какой именно файл доставать и патчить ('init_boot.img' или 'boot.img'), что лучше выбрать (KernelSU / KernelSU Next / APatch / Magisk), где безопасно взять точный образ ('payload.bin' моей сборки / GKI boot) на ПК?
+4. Кастомные прошивки и переход на Global ROM: какие живые кастомные прошивки (LineageOS, crDroid, PixelOS, Evolution X, xiaomi.eu) или официальный переход CN -> Global/EU/IN существуют для $($p.Model) ($($p.Device)), можно ли безопасно закрывать загрузчик после прошивки (и не поймать кирпич / ARB), и каков точный порядок установки (Recovery -> Format Data -> 'adb sideload' / Fastboot)?
+5. Последствия для банков, NFC и OTA-обновлений (Play Integrity / Strong), и в каких случаях разумнее остаться на Shizuku + ADB без root.
 "@
 }
 
@@ -1165,11 +1299,11 @@ function Get-AppUsageStats {
 
 function Get-RomFlashFlow {
     param([string]$RomTitle = '', [string]$RomUrl = '')
-    $u = Get-MultiVendorUnlockStatus
+    $u = Get-MultiVendorUnlockStatus -FastPrompt
     $p = $u.Profile
     $codename = ([string]$p.Device).Trim()
     $unlockBlocked = ($p.Family -in @('vivo / iQOO', 'Honor'))
-    $isUnlocked = ($u.BootState -eq 'Разблокирован')
+    $isUnlocked = [bool]$u.IsUnlocked
 
     $wikiUrl = if ($codename) { 'https://wiki.lineageos.org/devices/' + $codename + '/install' } else { 'https://wiki.lineageos.org/devices/' }
     $flashUrl = if ($RomUrl -and $RomUrl -match '^https?://') { $RomUrl } else { $wikiUrl }

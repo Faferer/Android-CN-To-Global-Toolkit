@@ -71,8 +71,8 @@ function Add-Log ($line) {
 $Noise  = '(?i)case|glass|skin|wallpaper|theme|charger|cable|battery|holder|film|protector|magsafe|jailbreak|exploit|cve-|kernelsu|sukisu|finasu|bakasu|magisk|droidspaces'
 $Romish = '(?i)\brom\b|lineage|crdroid|evolution|rising|derp|nameless|aosp|gsi|recovery|twrp|orangefox|ofox|device.?tree|vendor|kernel|hyperos|xiaomi\.eu'
 
-$targetLabel = 'OnePlus 16 (PYB110)'
-$terms = @('PYB110', 'oneplus 16')
+$targetLabel = 'Android'
+$terms = @()
 if ($Model -or $Device) {
     $targetLabel = (@($Family, $Model, $Device) | Where-Object { $_ -and $_ -ne 'Другое' }) -join ' '
     $rawTerms = New-Object System.Collections.Generic.List[string]
@@ -83,7 +83,14 @@ if ($Model -or $Device) {
     if ($rawTerms.Count -gt 0) { $terms = $rawTerms.ToArray() }
 }
 
-$termRx = '(?i)' + (($terms | ForEach-Object { [regex]::Escape($_) -replace '\\ ', '[ _-]?' }) -join '|')
+if (-not $Register -and -not $Unregister -and -not $Test -and -not $List -and $terms.Count -eq 0) {
+    Say 'Модель/код устройства не переданы (подключите телефон и нажмите «Анализировать» или укажите -Model / -Device).'
+    return
+}
+
+$termRx = if ($terms.Count -gt 0) {
+    '(?i)' + (($terms | ForEach-Object { [regex]::Escape($_) -replace '\\ ', '[ _-]?' }) -join '|')
+} else { '^$' }
 
 $script:SourcesOk = 0
 $script:SourcesFailed = 0

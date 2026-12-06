@@ -2,9 +2,9 @@
 
 [Русский](README.md) · [English](README.en.md) · [AI / LLM Overview](llms.txt)
 
-[![Версия](https://img.shields.io/badge/версия-2.5.0-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
+[![Версия](https://img.shields.io/badge/версия-2.5.1-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
 [![Платформа](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)](docs/REQUIREMENTS.md)
-[![Тесты](https://img.shields.io/badge/тесты-65%20проверок-1f6f5c)](tests/run-tests.ps1)
+[![Тесты](https://img.shields.io/badge/тесты-66%20проверок-1f6f5c)](tests/run-tests.ps1)
 [![Лицензия](https://img.shields.io/badge/лицензия-MIT-blue)](LICENSE)
 
 > **Универсальный деблоатер и глобализатор CN-прошивок Android под Windows** (`ColorOS`, `OxygenOS`, `Realme UI`, `HyperOS`, `MIUI`, `Pixel`, `Samsung`, `vivo`, кастомные ROM). Ранее проект назывался `OnePlus16-Toolkit` — все старые ссылки продолжают автоматически перенаправляться сюда.

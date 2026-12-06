@@ -2,9 +2,9 @@
 
 [English](README.en.md) · [Русский](README.md) · [AI / LLM Overview](llms.txt)
 
-[![Version](https://img.shields.io/badge/version-2.5.0-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
+[![Version](https://img.shields.io/badge/version-2.5.1-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)](docs/REQUIREMENTS.md)
-[![Tests](https://img.shields.io/badge/tests-65%20checks-1f6f5c)](tests/run-tests.ps1)
+[![Tests](https://img.shields.io/badge/tests-66%20checks-1f6f5c)](tests/run-tests.ps1)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 > **Universal Windows Android debloater & CN->Global tuner** for **ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, Pixel, Samsung, vivo, and custom ROMs**. Formerly `OnePlus16-Toolkit` — all legacy URLs redirect here automatically.

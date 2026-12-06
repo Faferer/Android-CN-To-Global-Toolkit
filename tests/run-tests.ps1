@@ -811,12 +811,43 @@ Test-Case 'v2.5.0: вердикт разблокировки загрузчик�
     $enUl = With-Device 'vivo' { Run @('unlockprep') }
     $aiEn = Run @('unlockprep', '-AiPrompt')
     $env:OP16_LANG = 'ru'
-    $enOk = ($enUl -match 'Verdict:\s+LOCKED') -and ($aiEn -match 'init_boot\.img') -and (($enUl + $aiEn) -notmatch '\p{IsCyrillic}')
+    $enOk = ($enUl -match 'Verdict:\s+(?:CLOSED|LOCKED)') -and ($aiEn -match 'init_boot\.img') -and (($enUl + $aiEn) -notmatch '\p{IsCyrillic}')
 
     if (-not ($vOk -and $aiOk -and $enOk)) {
         Write-Host ("DBG25 vOk=$vOk aiOk=$aiOk enOk=$enOk`nUVIVO=$uVivo`nULIN=$uLin`nUCN=$uCn`nAIRU=$aiRu`nENUL=$enUl")
     }
     return ($vOk -and $aiOk -and $enOk)
+}
+
+Test-Case 'v2.5.1: un-hardcoded Show-RootInfo/romwatch, EN/RU AI Prompt с Custom/Global ROM и Find-CustomRomCandidates' {
+    Reset-Fake
+    $rGlobal = With-Device 'oppo' { Run @('root') }
+    $noPybLeak = ($rGlobal -notmatch 'PYB110|ColorOS-Globalizer|CVE-2026-98260')
+    $aiRu = With-Device 'hyperos' { Run @('unlockprep', '-AiPrompt') }
+    $aiEn = With-Lang 'en' { With-Device 'hyperos' { Run @('unlockprep', '-AiPrompt') } }
+    $romSectionOk = ($aiRu -match 'nuwa') -and ($aiRu -match 'Global ROM|кастомн') -and ($aiEn -match 'nuwa') -and ($aiEn -match 'Custom ROMs & Global') -and ($aiEn -notmatch '\p{IsCyrillic}')
+
+    $romFlowEn = With-Lang 'en' {
+        With-Device 'lineage' {
+            & {
+                $script:Root = $Root
+                . (Join-Path $Root 'lib\i18n.ps1'); . (Join-Path $Root 'lib\i18n-dict.ps1'); . (Join-Path $Root 'lib\i18n-extra.ps1')
+                . (Join-Path $Root 'lib\core.ps1'); Initialize-Paths
+                . (Join-Path $Root 'lib\device.ps1'); . (Join-Path $Root 'lib\globalize.ps1'); . (Join-Path $Root 'lib\analyzer.ps1')
+                $roms = Find-CustomRomCandidates -SkipNetwork
+                $fl = Get-RomFlashFlow
+                return ("ROMS=" + @($roms.Items).Count + ";LOCK=" + $fl.Unlock.BootState + ";ISUN=" + $fl.IsUnlocked)
+            }
+        }
+    }
+    $rwOut = powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Root 'tools\romwatch.ps1') 2>&1 | Out-String
+    $noDefaultPyb = ($rwOut -notmatch 'PYB110')
+    $candOk = ($romFlowEn -match 'ROMS=[2-9]') -and ($romFlowEn -match 'LOCK=(Locked|Unlocked)')
+
+    if (-not ($noPybLeak -and $romSectionOk -and $noDefaultPyb -and $candOk)) {
+        Write-Host ("DBG251 noPybLeak=$noPybLeak romSectionOk=$romSectionOk noDefaultPyb=$noDefaultPyb candOk=$candOk`nRGLOBAL=$rGlobal`nAIRU=$aiRu`nAIEN=$aiEn`nROMFLOW=$romFlowEn`nRW=$rwOut")
+    }
+    return ($noPybLeak -and $romSectionOk -and $noDefaultPyb -and $candOk)
 }
 
 Write-Host ''

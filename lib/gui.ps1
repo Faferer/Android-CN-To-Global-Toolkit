@@ -6,6 +6,59 @@ function Register-Themed {
     $script:Gui.Themed.Add([pscustomobject]@{ Control = $Control; Role = $Role })
 }
 
+function Copy-TextToClipboard {
+    param([string]$Text)
+    if ([string]::IsNullOrEmpty($Text)) { return $false }
+    try {
+        [Windows.Forms.Clipboard]::SetDataObject($Text, $true, 8, 50)
+        return $true
+    } catch {
+        try {
+            $Text | Set-Clipboard -ErrorAction Stop
+            return $true
+        } catch {
+            return $false
+        }
+    }
+}
+
+function Sync-SelectedDeviceFromBox {
+    if (-not $script:Gui -or -not $script:Gui.DeviceBox -or -not $script:Gui.Devices) { return }
+    $idx = $script:Gui.DeviceBox.SelectedIndex
+    if ($idx -ge 0 -and $idx -lt $script:Gui.Devices.Count) {
+        $d = $script:Gui.Devices[$idx]
+        if ($script:Serial -ne $d.Serial) {
+            $script:Serial = $d.Serial
+            $script:DeviceModel = $d.Model
+            $script:DeviceHash = Get-ShortHash $d.Serial
+            $script:DeviceProfile = $null
+        }
+    }
+}
+
+function Invoke-GuiAiPromptCopy {
+    param($CustomRoms = $null)
+    Gui-Run 'Промпт для ИИ' {
+        Sync-SelectedDeviceFromBox
+        $pr = Get-AiUnlockPrompt -CustomRoms $CustomRoms
+        if (-not (Copy-TextToClipboard -Text $pr)) {
+            throw (T 'Не удалось записать промпт в буфер обмена Windows. Закройте менеджер буфера обмена или повторите ещё раз.')
+        }
+        Ok 'Промпт с параметрами вашего телефона скопирован в буфер обмена! Вставьте его (Ctrl+V) в ChatGPT / Gemini / Claude / DeepSeek.'
+        $null = Show-Msg (T 'Промпт с параметрами вашего телефона скопирован в буфер обмена! Вставьте его (Ctrl+V) в ChatGPT / Gemini / Claude / DeepSeek.'), (T 'Промпт для ИИ'), 'OK', 'Information'
+        if ($script:GuiActive -and $script:Gui -and $script:Gui.LogBox) {
+            try {
+                $box = $script:Gui.LogBox
+                $box.SelectionStart = $box.TextLength
+                $box.SelectionLength = 0
+                $box.SelectionColor = $script:Gui.Theme.Text
+                $box.AppendText("`r`n" + $pr + "`r`n")
+                $box.ScrollToCaret()
+            } catch { }
+        }
+    }
+}
+
 function New-BorderWrap {
     param($Control, [int]$InnerPadding = 0, [int]$Width = 0, [int]$Height = 0, $Margin = $null)
     $theme = $script:Gui.Theme
@@ -1409,6 +1462,7 @@ public class Op16Dpi {
     $deviceBox = New-Object System.Windows.Forms.ComboBox
     $deviceBox.DropDownStyle = 'DropDownList'
     $deviceBox.Width = (S 300)
+    $deviceBox.Add_SelectedIndexChanged({ Sync-SelectedDeviceFromBox })
     $flow.Controls.Add((New-ComboWrap -Combo $deviceBox -Margin (New-Object Windows.Forms.Padding(0, (S 2), (S 8), 0))))
     $script:Gui.DeviceBox = $deviceBox
 
@@ -2075,23 +2129,29 @@ public class Op16Dpi {
         } -CapKey 'coloros_global' -Hint 'Запускает пакет безопасной глобализации ColorOS/OxygenOS: проверка APK, NFC, LinkWin, реклама, поиск по точкам, кнопка питания. Недоступные на прошивке ключи пропускает без ошибок. [Постоянно]'),
         (New-ServiceButton 'Отключить рекламные пакеты (ads -Apply)' { Gui-Run 'Реклама' { Invoke-Ads -Apply; Gui-FillRestore } } -CapKey 'ads_sys' -Hint 'Жёстко отключает системные рекламные пакеты ColorOS и HyperOS / MIUI с точкой восстановления. Для Samsung и других оболочек используйте Умную рекламорезку или AdGuard DNS. [Постоянно]'),
         (New-ServiceButton 'Твики экрана, герцовки, анимаций и сети' { Gui-DisplayTweaksDialog } -Hint 'Автоматически определяет частоты матрицы (60/90/120/144 Гц), ускоряет анимации до 0.5x [Постоянно], убирает боковой экран и включает Wi-Fi ADB TCP/5555 [До перезагрузки].'),
-        (New-ServiceButton 'Включить GMS и проверить Play Маркет' { Gui-Run 'GMS' { Enable-Gms } } -Hint 'Включает Google Mobile Services (oplus_gms_enable=1), добавляет GMS/Play Store/Android Auto в белый список Doze и проверяет наличие Play Маркета. [Постоянно]'),
-        (New-ServiceButton 'Morphe Desktop (патчер APK на ПК, Java 21+)' { Gui-Run 'Morphe Desktop' { Invoke-AppsCli -Ids @('morphe_desktop') } } -Hint 'Скачивает morphe-desktop-all.jar с GitHub. Если Java 21+ отсутствует, предлагает автоустановку Eclipse Temurin JRE 21 (.msi) или открывает сайт загрузки.')
+        (New-ServiceButton 'Включить GMS и проверить Play Маркет' { Gui-Run 'GMS' { Enable-Gms } } -Hint 'Включает Google Mobile Services (oplus_gms_enable=1), добавляет GMS/Play Store/Android Auto в белый список Doze и проверяет наличие Play Маркета. [Постоянно]')
     )
 
-    $gApk = Gui-ServiceGroup -Title 'Программы, Shizuku и бэкапы (без root)' -Buttons @(
+    $gApk = Gui-ServiceGroup -Title 'Программы, APK и Shizuku (без root)' -Buttons @(
         (New-ServiceButton 'Каталог приложений (FOSS / Izzy / GCam / Global)' { Gui-CatalogDialog } -Accent -Hint 'Магазин v6: 64+ проверенных программ + живой поиск по F-Droid, IzzyOnDroid (~1 400 APK), GitHub Releases, GCam Hub, APKMirror и Global Pack (288 APK).'),
         (New-ServiceButton 'Shizuku: скачать и запустить по ADB  [До ребута]' { Gui-ShizukuDialog } -Accent -Hint 'Скачивает актуальный Shizuku с GitHub, ставит на телефон и запускает ADB-демон без root для Canta и системных утилит. ДЕЙСТВУЕТ ДО ПЕРЕЗАГРУЗКИ телефона — после ребута нажмите запуск снова.'),
+        (New-ServiceButton 'Morphe Desktop (патчер APK на ПК, Java 21+)' { Gui-Run 'Morphe Desktop' { Invoke-AppsCli -Ids @('morphe_desktop') } } -Hint 'Скачивает morphe-desktop-all.jar с GitHub. Если Java 21+ отсутствует, предлагает автоустановку Eclipse Temurin JRE 21 (.msi) или открывает сайт загрузки.'),
         (New-ServiceButton 'Установить .apk / .apks / .apkm / .xapk (Анализ -> Установка)' { Gui-ApkAnalyzerDialog } -Hint 'Выбирает .apk / .apks / .apkm / .xapk, проверяет права/подпись/версию и устанавливает с автообходом Streamed Install. Даже при предупреждениях установку не блокирует.'),
         (New-ServiceButton 'Установить APK/бандлы из папки apks\' { Gui-Run 'Установка APK' { Install-Apks } } -Hint 'Пакетно устанавливает все .apk / .apks / .apkm / .xapk файлы из папки apks\ внутри тулкита.'),
-        (New-ServiceButton 'Неиспользуемые приложения (Last Used)' { Gui-UnusedAppsDialog } -Hint 'Читает статистику запусков (dumpsys usagestats) и сортирует «Никогда не открывалось» и самые старые программы сверху для безопасного удаления/отключения с бэкапом APK.'),
-        (New-ServiceButton 'Перенос с телефона на телефон (APK / данные)' { Gui-TransferDialog } -Hint 'Метод 1 (без root): перенос сторонних APK, Split-APK и OBB с защитой от дублей. Метод 2 (с root su на обоих телефонах): перенос данных /data/data (также вынесен на вкладку Root).'),
-        (New-ServiceButton 'Мастер первого запуска (из коробки)' { Gui-SetupWizardDialog } -Hint 'Пошаговый сценарий для нового телефона из коробки: точка восстановления -> деблоат -> безопасная глобализация -> базовые программы -> мессенджеры.'),
-        (New-ServiceButton 'Быстрый бэкап DCIM / Фото на ПК (ADB)' { Gui-MediaBackupDialog } -Hint 'Копирует фото, видео и документы (DCIM, Pictures, Documents, Download) с телефона на ПК по кабелю, пропуская уже сохранённые совпадения («дозаливка»).'),
-        (New-ServiceButton 'Аудит разрешений / Проверка после OTA' { Gui-Run 'Аудит и OTA' { Invoke-PermsCli; Invoke-PostOtaCli } } -Hint 'Показывает выданные опасные разрешения (камера, микрофон, геолокация, SMS) и проверяет, не восстановило ли обновление системы (OTA) ранее убранные пакеты.')
+        (New-ServiceButton 'Неиспользуемые приложения (Last Used)' { Gui-UnusedAppsDialog } -Hint 'Читает статистику запусков (dumpsys usagestats) и сортирует «Никогда не открывалось» и самые старые программы сверху для безопасного удаления/отключения с бэкапом APK.')
     )
 
-    $gOemFeatures = Gui-ServiceGroup -Title 'Прошивки и системные роли Android' -Buttons @(
+    $gFirmwares = Gui-ServiceGroup -Title 'Прошивки, разблокировка и Root' -Buttons @(
+        (New-ServiceButton 'Проверить прошивки и кастомные ROM (Unlock -> ROM)' { Gui-RomGuideDialog } -Accent -Hint 'Показывает найденные кастомные прошивки (LineageOS, crDroid, GitHub ROMs), статус загрузчика/ARB и пошаговый маршрут: Этап 1 Unlock -> Этап 2 Прошивка.'),
+        (New-ServiceButton 'Разблокировка загрузчика, ARB и гайды Root' { Gui-UnlockPrepDialog } -Hint 'Проверяет реальные флаги загрузчика (flash.locked, oem_unlock, Knox 0x0/0x1), индекс ARB OnePlus (oparb.pages.dev), службы Deep Testing и поиск на XDA по модели.'),
+        (New-ServiceButton 'Получить Root / Temp-Root (гайды)' { Gui-RootGuideDialog } -Hint 'Открывает официальные гайды KernelSU, KernelSU Next, APatch, Magisk, Shizuku и поиск по вашей модели на XDA / 4PDA.'),
+        (New-ServiceButton 'Промпт для ИИ (Unlock / Root / ROM)' { Invoke-GuiAiPromptCopy } -Hint 'В один клик собирает телеметрию подключённого телефона (модель, регион, ядро, флаги загрузчика, Knox, ARB) и копирует готовый промпт для ИИ.'),
+        (New-ServiceButton 'История телефона и ROM watch (Показать / Скрыть)' { Gui-ToggleHistoryPane } -Hint 'Открывает или закрывает панель истории действий телефона и кастомных прошивок (ROM watch) под живым логом команд.')
+    )
+
+    $gOemFeatures = Gui-ServiceGroup -Title 'Оболочки, перенос и роли Android' -Buttons @(
+        (New-ServiceButton 'Мастер первого запуска (из коробки)' { Gui-SetupWizardDialog } -Hint 'Пошаговый сценарий для нового телефона из коробки: точка восстановления -> деблоат -> безопасная глобализация -> базовые программы -> мессенджеры.'),
+        (New-ServiceButton 'Перенос с телефона на телефон (APK / данные)' { Gui-TransferDialog } -Hint 'Метод 1 (без root): перенос сторонних APK, Split-APK и OBB с защитой от дублей. Метод 2 (с root su на обоих телефонах): перенос данных /data/data (также вынесен на вкладку Root).'),
         (New-ServiceButton 'HyperOS / MIUI: открыть экран автозапуска' { Gui-Run 'Автозапуск' { Invoke-Autostart } } -CapKey 'xiaomi' -Hint 'Только для Xiaomi / Redmi / POCO: открывает скрытый экран «Автозапуск», чтобы мессенджеры и будильники не убивались в фоне. [Постоянно после включения на экране]'),
         (New-ServiceButton 'ColorOS: поиск по точкам и Breeno с кнопки' {
             Gui-Run 'Твики ColorOS' { Enable-Search; Disable-PowerAssistant; Gui-FillRestore }
@@ -2099,11 +2159,11 @@ public class Op16Dpi {
         (New-ServiceButton 'Роли Google (Звонилка / SMS / Chrome) и Circle' {
             Gui-Run 'Google' { Invoke-GoogleRoles; Show-CircleInfo }
         } -Hint 'Назначает приложения Google по умолчанию (cmd role), добавляет Google Поиск (googlequicksearchbox) в Doze whitelist для быстрого Circle to Search и даёт гайд Key Mapper + MiCTS для CN ColorOS 16/17. [Постоянно]'),
-        (New-ServiceButton 'CN ColorOS Пуш-буст (фон GMS + анти-заморозка)' { Gui-CnPushBoostDialog } -Hint 'Без установки сторонних APK: снимает Doze/фон для GMS и сторонних программ, отключает use_freezer и phantom_procs, а также показывает чеклист Clone Phone / замочка / Gmail. [Постоянно, проверить после OTA]'),
-        (New-ServiceButton 'Часы (Huawei / Wear OS / OHealth)' { Gui-Run 'Часы' { Show-WearInfo } } -Hint 'Проверяет установленные приложения умных часов и даёт рекомендации по снятию ограничений фона и уведомлений, чтобы часы не отваливались. [Инфо]')
+        (New-ServiceButton 'CN ColorOS Пуш-буст (фон GMS + анти-заморозка)' { Gui-CnPushBoostDialog } -Hint 'Без установки сторонних APK: снимает Doze/фон для GMS и сторонних программ, отключает use_freezer и phantom_procs, а также показывает чеклист Clone Phone / замочка / Gmail. [Постоянно, проверить после OTA]')
     )
 
-    $gNetLocale = Gui-ServiceGroup -Title 'Сеть, Wi-Fi ADB и ввод с ПК' -Buttons @(
+    $gNetLocale = Gui-ServiceGroup -Title 'Сеть, часы и ввод с ПК' -Buttons @(
+        (New-ServiceButton 'Часы (Huawei / Wear OS / OHealth)' { Gui-Run 'Часы' { Show-WearInfo } } -Hint 'Проверяет установленные приложения умных часов и даёт рекомендации по снятию ограничений фона и уведомлений, чтобы часы не отваливались. [Инфо]'),
         (New-ServiceButton 'Проверить локали приложений (Android 13+)' { Gui-Run 'Язык приложений' { Invoke-LocaleCli } } -Hint 'Показывает и позволяет задавать индивидуальный язык интерфейса для отдельных приложений (cmd locale, Android 13+ / SDK 33+). [Постоянно]'),
         (New-ServiceButton 'Показать сеть и AdGuard Private DNS' {
             $ans = Show-Msg 'Включить AdGuard Private DNS (dns.adguard-dns.com) для блокировки рекламы без root?', 'Private DNS', 'YesNo', 'Question'
@@ -2114,9 +2174,11 @@ public class Op16Dpi {
         (New-ServiceButton 'Ввод текста с ПК и скриншот экрана' { Gui-RemoteInputDialog } -Hint 'Позволяет быстро печатать пароли, ссылки и команды с клавиатуры ПК прямо в активное поле на телефоне и делать PNG-скриншот экрана в папку отчётов. [Однократно]')
     )
 
-    $gReport = Gui-ServiceGroup -Title 'Поддержка, диагностика и прошивки' -Buttons @(
+    $gReport = Gui-ServiceGroup -Title 'Поддержка и диагностика' -Buttons @(
         (New-ServiceButton 'Собрать Support ZIP (для GitHub issue)' { Gui-Run 'Диагностика' { [void](New-SupportBundle) } } -Accent -Hint 'Собирает обезличенный ZIP-бандл (пропы прошивки, списки пакетов, журналы без личных данных) для добавления поддержки новой модели на GitHub.'),
         (New-ServiceButton 'Создать текстовый отчёт (report)' { Gui-Run 'Отчёт' { [void](New-Report) } } -Hint 'Формирует читаемый текстовый отчёт об устройстве и пакетах для вставки на 4PDA / XDA.'),
+        (New-ServiceButton 'Быстрый бэкап DCIM / Фото на ПК (ADB)' { Gui-MediaBackupDialog } -Hint 'Копирует фото, видео и документы (DCIM, Pictures, Documents, Download) с телефона на ПК по кабелю, пропуская уже сохранённые совпадения («дозаливка»).'),
+        (New-ServiceButton 'Аудит разрешений / Проверка после OTA' { Gui-Run 'Аудит и OTA' { Invoke-PermsCli; Invoke-PostOtaCli } } -Hint 'Показывает выданные опасные разрешения (камера, микрофон, геолокация, SMS) и проверяет, не восстановило ли обновление системы (OTA) ранее убранные пакеты.'),
         (New-ServiceButton 'Пресеты очистки и батареи (profiles)' { Gui-PresetDialog } -Hint 'Экспорт и импорт ваших списков удаления и настроек в JSON-файлы (profiles\*.json) для быстрого переноса или отката.'),
         (New-ServiceButton 'Проверить обновления тулкита (GitHub)' {
             Gui-Run 'Обновление' {
@@ -2129,14 +2191,10 @@ public class Op16Dpi {
                 }
             }
         } -Hint 'Проверяет последний релиз Android-CN-To-Global-Toolkit на GitHub и сравнивает с текущей версией.'),
-        (New-ServiceButton 'История телефона и ROM watch (Показать / Скрыть)' { Gui-ToggleHistoryPane } -Hint 'Открывает или закрывает панель истории действий телефона и кастомных прошивок (ROM watch) под живым логом команд.'),
-        (New-ServiceButton 'Проверить прошивки + Гайд (Unlock -> ROM)' { Gui-RomGuideDialog } -Hint 'Ищет кастомные прошивки под вашу модель и ведёт по маршруту: Этап 1 (разблокировка загрузчика и правила OEM / ARB) -> Этап 2 (пошаговая установка прошивки).'),
-        (New-ServiceButton 'Разблокировка загрузчика, ARB и гайды Root' { Gui-UnlockPrepDialog } -Hint 'Дублирующая кнопка: проверяет состояние загрузчика, ARB OnePlus (oparb.pages.dev), Knox Samsung, гайд для вашего бренда и поиск на XDA по модели.'),
-        (New-ServiceButton 'Получить Root / Temp-Root (гайды)' { Gui-RootGuideDialog } -Hint 'Дублирующая кнопка: открывает список гайдов KernelSU, APatch, Magisk, Temp-Root, Shizuku и поиск по вашей модели на XDA / 4PDA.'),
         (New-ServiceButton 'Открыть папку журнала / отчётов' { Start-Process -FilePath $script:ReportsDir } -Hint 'Открывает папку reports\ с текстовыми отчётами, скриншотами и Support ZIP.')
     )
 
-    foreach ($sg in @($gGlobalize, $gApk, $gOemFeatures, $gNetLocale, $gReport)) {
+    foreach ($sg in @($gGlobalize, $gApk, $gFirmwares, $gOemFeatures, $gNetLocale, $gReport)) {
         $serviceGrid.Controls.Add($sg)
     }
 
@@ -2185,16 +2243,7 @@ public class Op16Dpi {
         @{ Text = 'Разблокировка + ARB'; W = 160; Acc = $true;  Click = { Gui-UnlockPrepDialog } },
         @{ Text = 'Гайды Root / Temp-Root'; W = 180; Acc = $true; Click = { Gui-RootGuideDialog } },
         @{ Text = 'Прошивки: Unlock -> ROM'; W = 180; Acc = $false; Click = { Gui-RomGuideDialog } },
-        @{ Text = 'Промпт для ИИ (Root/Unlock)'; W = 215; Acc = $false; Click = {
-            Gui-Run 'Промпт для ИИ' {
-                $pr = Get-AiUnlockPrompt
-                try { [Windows.Forms.Clipboard]::SetText($pr) } catch { try { $pr | Set-Clipboard } catch { } }
-                Say ''
-                Say $pr
-                Ok 'Промпт с параметрами вашего телефона скопирован в буфер обмена! Вставьте его в ChatGPT / Gemini / Claude / DeepSeek.'
-                $null = Show-Msg (T 'Промпт с параметрами вашего телефона скопирован в буфер обмена! Вставьте его (Ctrl+V) в ChatGPT / Gemini / Claude / DeepSeek.'), (T 'Промпт для ИИ'), 'OK', 'Information'
-            }
-        } },
+        @{ Text = 'Промпт для ИИ (Root/Unlock)'; W = 215; Acc = $false; Click = { Invoke-GuiAiPromptCopy } },
         @{ Text = 'Поиск гайда модели (XDA)'; W = 185; Acc = $false; Click = {
             $qParts = @('bootloader unlock')
             if ($script:DeviceProfile) {
@@ -3128,13 +3177,23 @@ function Gui-RootGuideDialog {
         @{ Label = 'APatch — root в ядре/Android для любых boot.img (bmax121/APatch)'; Url = 'https://github.com/bmax121/APatch' },
         @{ Label = 'Magisk — классический root для всех Android (topjohnwu/Magisk)'; Url = 'https://github.com/topjohnwu/Magisk' },
         @{ Label = 'Shizuku — расширенные права по ADB без root (RikkaApps/Shizuku)'; Url = 'https://github.com/RikkaApps/Shizuku' },
-        @{ Label = 'LSPosed / Vector — модули для root и фикс Global-часов (JingMatrix/LSPosed)'; Url = 'https://github.com/JingMatrix/LSPosed' },
-        @{ Label = 'OnePlus 16 / PYB110 Temp-Root / Jailbreak (Sulisong/OnePlus16-Jailbreak)'; Url = 'https://github.com/Sulisong/OnePlus16-Jailbreak' },
-        @{ Label = 'CVE-2026-98260 Temp-Root для PYB110 (AzirX1337)'; Url = 'https://github.com/AzirX1337/CVE-2026-98260-OnePlus16-PYB110-Jailbreak' },
-        @{ Label = 'OnePlus 16 Jailbreak — альтернативный гайд (xingranya)'; Url = 'https://github.com/xingranya/OnePlus16-Jailbreak' },
-        @{ Label = 'ColorOS-Globalizer — твики и модули OnePlus / ColorOS (Tsifrokayf)'; Url = 'https://github.com/Tsifrokayf/ColorOS-Globalizer' },
-        @{ Label = 'HyperOS / MIUI Bootloader Bypass & Unlock (MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass)'; Url = 'https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass' }
+        @{ Label = 'LSPosed / Vector — модули для root (JingMatrix/LSPosed)'; Url = 'https://github.com/JingMatrix/LSPosed' }
     )) { $guides.Add($gBase) }
+    if ($script:DeviceProfile) {
+        if ($script:DeviceProfile.Model -eq 'PYB110') {
+            $guides.Add(@{ Label = 'OnePlus 16 / PYB110 Temp-Root / Jailbreak (Sulisong/OnePlus16-Jailbreak)'; Url = 'https://github.com/Sulisong/OnePlus16-Jailbreak' })
+            $guides.Add(@{ Label = 'CVE-2026-98260 Temp-Root (AzirX1337)'; Url = 'https://github.com/AzirX1337/CVE-2026-98260-OnePlus16-PYB110-Jailbreak' })
+            $guides.Add(@{ Label = 'OnePlus 16 Jailbreak — альтернативный гайд (xingranya)'; Url = 'https://github.com/xingranya/OnePlus16-Jailbreak' })
+        }
+        if ($script:DeviceProfile.IsXiaomi -or $script:DeviceProfile.Family -eq 'Xiaomi') {
+            $guides.Add(@{ Label = 'HyperOS / MIUI Bootloader Bypass & Unlock (MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass)'; Url = 'https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass' })
+        }
+        if ($script:DeviceProfile.Device) {
+            $guides.Add(@{ Label = ("LineageOS Wiki — прошивки и Recovery для $($script:DeviceProfile.Device)"); Url = ('https://wiki.lineageos.org/devices/' + [uri]::EscapeDataString($script:DeviceProfile.Device) + '/') })
+        }
+    } else {
+        $guides.Add(@{ Label = 'HyperOS / MIUI Bootloader Bypass & Unlock (MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass)'; Url = 'https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass' })
+    }
     foreach ($g in $guides) {
         $btnG = New-Object System.Windows.Forms.Button
         $btnG.Text = ('↗  ' + (T $g.Label))

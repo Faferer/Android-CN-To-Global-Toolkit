@@ -533,27 +533,29 @@ function Show-RootInfo {
     if ($su -and $su -notmatch 'none') { Ok ('su уже доступен: ' + $su) } else { Say '  su:         не обнаружен (сток)' }
     Say ''
 
-    if ($kernel -match 'android(\d+)-(\d+\.\d+)') {
+    if ($kernel -match 'android(\d+)-(\d+(?:\.\d+)?)') {
         $gkiVer = 'Android ' + $Matches[1] + ' / GKI ' + $Matches[2]
-        Ok ('GKI-совместимое ядро (' + $gkiVer + '): подходит KernelSU / KernelSU-Next / APatch / Magisk.')
+        Ok ('GKI-совместимое ядро (' + $gkiVer + '): после разблокировки загрузчика подходит KernelSU / KernelSU-Next / APatch / Magisk.')
     } else {
-        Warn 'GKI-тег в uname -r не обнаружен: для постоянных root-прав используйте APatch или Magisk (патч init_boot/boot).'
+        Warn 'GKI-тег в uname -r не обнаружен: для постоянных root-прав используйте APatch или Magisk (патч init_boot/boot после unlock).'
     }
 
-    if ($profile.IsTested) {
+    if ($profile.Model -eq 'PYB110') {
         $expected = '6.18.21-android17-5-gf957accaf563-ab15926176-4k'
         if ($kernel -eq $expected) { Ok 'Ядро PYB110 совпадает с проверенным Temp-Root CVE-2026-98260.' }
-        else { Warn ('Ядро PYB110 отличается от проверенного CVE-2026-98260: ' + $expected) }
+        else { Warn ('Ядро PYB110 отличается от указанного в репозитории эксплойта: ' + $expected) }
         Say '  OnePlus 16 Temp-Root (без ПК): https://github.com/xingranya/OnePlus16-Jailbreak'
         Say '  OnePlus 16 Temp-Root (ПК):     https://github.com/AzirX1337/CVE-2026-98260-OnePlus16-PYB110-Jailbreak'
         Say '  OnePlus 16 Jailbreak (обзор):  https://github.com/Sulisong/OnePlus16-Jailbreak'
+    } elseif ($profile.Family -eq 'OnePlus' -and -not $profile.IsCn) {
+        Say '  OnePlus (Global / EU / IN): Deep Testing не нужен — включите OEM Unlock -> fastboot flashing unlock -> патч init_boot/boot (Magisk / KernelSU / APatch).'
     } elseif ($profile.IsColorOs -or $profile.Family -in @('OnePlus', 'OPPO', 'realme')) {
-        Say '  OnePlus / OPPO / realme: для постоянного root нужен Deep Testing + разблокировка загрузчика, либо GKI KernelSU / APatch / Magisk.'
-        Say '  ColorOS-Globalizer (модули и фикс часов): https://github.com/Tsifrokayf/ColorOS-Globalizer'
-        Warn '  Эксплойты Temp-Root PYB110 (CVE-2026-98260) подходят ТОЛЬКО для OnePlus 16 PYB110 — не запускайте их на других моделях!'
+        Say '  OPPO / realme / CN OnePlus: для постоянного root нужна заявка Deep Testing + разблокировка загрузчика, затем патч init_boot/boot (KernelSU / APatch / Magisk).'
     } elseif ($profile.IsXiaomi -or $profile.Family -eq 'Xiaomi') {
         Say '  Xiaomi / Redmi / POCO (HyperOS / MIUI): разблокируйте загрузчик (Mi Unlock / HyperOS Bypass) и прошейте KernelSU / APatch / Magisk.'
         Say '  Гайд HyperOS Bootloader: https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass'
+    } elseif ($profile.Family -in @('vivo / iQOO', 'Honor')) {
+        Warn ('  ' + $profile.Family + ': официальная разблокировка загрузчика закрыта производителем — используйте ADB / Shizuku без root.')
     } else {
         Say ('  Универсальный путь для ' + $profile.Family + ': Shizuku (без root) или KernelSU / APatch / Magisk при разблокированном загрузчике.')
     }
@@ -592,10 +594,23 @@ function Invoke-RomWatch {
     if (-not (Test-Path -LiteralPath $scriptFile)) { throw 'tools\romwatch.ps1 не найден.' }
     $finalArgs = New-Object System.Collections.Generic.List[string]
     if ($Arguments) { foreach ($a in $Arguments) { $finalArgs.Add([string]$a) } }
-    if ($script:DeviceProfile -and (-not $Arguments -or $Arguments.Count -eq 0)) {
-        if ($script:DeviceProfile.Model)  { $finalArgs.Add('-Model');  $finalArgs.Add([string]$script:DeviceProfile.Model) }
-        if ($script:DeviceProfile.Device) { $finalArgs.Add('-Device'); $finalArgs.Add([string]$script:DeviceProfile.Device) }
-        if ($script:DeviceProfile.Family) { $finalArgs.Add('-Family'); $finalArgs.Add([string]$script:DeviceProfile.Family) }
+    $hasModeSwitch = $false
+    foreach ($a in $finalArgs) {
+        if ($a -in @('-Register', '-Unregister', '-Test', '-Model', '-Device')) { $hasModeSwitch = $true }
+    }
+    $prof = $script:DeviceProfile
+    if (-not $prof -and -not $hasModeSwitch) {
+        try {
+            if ($script:Serial -or @(Get-Devices).Count -gt 0) {
+                Ensure-Device
+                $prof = Get-DeviceProfile
+            }
+        } catch { }
+    }
+    if ($prof -and (-not ($finalArgs -contains '-Model'))) {
+        if ($prof.Model)  { $finalArgs.Add('-Model');  $finalArgs.Add([string]$prof.Model) }
+        if ($prof.Device) { $finalArgs.Add('-Device'); $finalArgs.Add([string]$prof.Device) }
+        if ($prof.Family) { $finalArgs.Add('-Family'); $finalArgs.Add([string]$prof.Family) }
     }
     if ($script:GuiActive) {
         $tmp = [IO.Path]::GetTempFileName()

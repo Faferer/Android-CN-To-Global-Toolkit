@@ -938,8 +938,12 @@ function Gui-UnlockPrepDialog {
 
     $bAi.Add_Click({
         try {
+            if (Get-Command -Name 'Sync-SelectedDeviceFromBox' -ErrorAction SilentlyContinue) { Sync-SelectedDeviceFromBox }
             $pr = Get-AiUnlockPrompt
-            try { [Windows.Forms.Clipboard]::SetText($pr) } catch { try { $pr | Set-Clipboard } catch { } }
+            $okClip = if (Get-Command -Name 'Copy-TextToClipboard' -ErrorAction SilentlyContinue) { Copy-TextToClipboard -Text $pr } else {
+                try { [Windows.Forms.Clipboard]::SetDataObject($pr, $true, 8, 50); $true } catch { $false }
+            }
+            if (-not $okClip) { throw (T 'Не удалось записать промпт в буфер обмена Windows.') }
             $null = Show-Msg (T 'Промпт с параметрами вашего телефона скопирован в буфер обмена! Вставьте его (Ctrl+V) в ChatGPT / Gemini / Claude / DeepSeek.'), (T 'Промпт для ИИ'), 'OK', 'Information'
         } catch { $null = Show-Msg $_.Exception.Message, (T 'Промпт для ИИ'), 'OK', 'Warning' }
     })
@@ -948,16 +952,17 @@ function Gui-UnlockPrepDialog {
     $script:UnlockSearchUrl = 'https://xdaforums.com/'
     $script:UnlockRestoreList = @()
     try {
+        if (Get-Command -Name 'Sync-SelectedDeviceFromBox' -ErrorAction SilentlyContinue) { Sync-SelectedDeviceFromBox }
         $u = Get-MultiVendorUnlockStatus
         $script:UnlockUrl = $u.GuideUrl
         $q = [uri]::EscapeDataString(((@($u.Profile.Family, $u.Profile.Model, $u.Profile.Device, 'bootloader unlock') | Where-Object { $_ -and $_ -ne 'Другое' }) -join ' '))
         $script:UnlockSearchUrl = 'https://xdaforums.com/search/?q=' + $q
         $script:UnlockRestoreList = @($u.NeedsRestoreList)
-        $vTxt = if ($u.Verdict) { "`r`n" + (T 'Вердикт: ') + (T $u.Verdict) } else { '' }
-        $lbl.Text = ($u.Profile.Family + ' ' + $u.Profile.Model + ' (' + $u.Profile.RomName + ') | ' + (T 'Загрузчик: ') + (T $u.BootState) + ' | OEM Unlock: ' + $u.OemAllowed + $vTxt + "`r`n" + (T $u.BrandRule))
+        $vTxt = if ($u.Verdict) { "`r`n" + (T 'Вердикт: ') + $u.Verdict } else { '' }
+        $lbl.Text = ($u.Profile.Family + ' ' + $u.Profile.Model + ' (' + $u.Profile.RomName + ') | ' + (T 'Загрузчик: ') + $u.BootState + ' | OEM Unlock: ' + $u.OemAllowed + $vTxt + "`r`n" + $u.BrandRule)
         if ($u.VerdictLevel -eq 'Ok') { $lbl.ForeColor = $th.Ok } elseif ($u.VerdictLevel -eq 'Bad') { $lbl.ForeColor = $th.Bad } else { $lbl.ForeColor = $th.Warn }
         foreach ($s in $u.Services) {
-            $idx = $grid.Rows.Add($s.Package, (T $s.Note), (T $s.Status))
+            $idx = $grid.Rows.Add($s.Package, (T $s.Note), $s.Status)
             if ($s.NeedsRestore) { $grid.Rows[$idx].Cells['Status'].Style.ForeColor = $th.Warn }
         }
         $bRestore.Enabled = ($script:UnlockRestoreList.Count -gt 0)
@@ -1327,41 +1332,71 @@ function Gui-UnusedAppsDialog {
 
 function Gui-RomGuideDialog {
     $th = $script:Gui.Theme
-    $dlg = New-ThemedModalForm -Title 'Прошивки, разблокировка загрузчика и гайд установки (Этап 1 -> Этап 2)' -Width 840 -Height 600 -MinW 680 -MinH 480
+    $dlg = New-ThemedModalForm -Title 'Прошивки, кастомные ROM и гайд установки (Этап 1 -> Этап 2)' -Width 920 -Height 690 -MinW 740 -MinH 540
     $lay = New-Object System.Windows.Forms.TableLayoutPanel
     $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
-    $lay.ColumnCount = 1; $lay.RowCount = 4
-    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 52))))
-    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 48)))
-    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 52)))
-    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
+    $lay.ColumnCount = 1; $lay.RowCount = 5
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 46))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 36)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 32)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 32)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 46))))
     $dlg.Controls.Add($lay)
 
     $lblHead = New-Object System.Windows.Forms.Label; $lblHead.Dock = 'Fill'; $lblHead.UseMnemonic = $false; $lblHead.ForeColor = $th.Text
     $lay.Controls.Add($lblHead, 0, 0)
 
+    $gbRoms = New-Object System.Windows.Forms.GroupBox; $gbRoms.Dock = 'Fill'; $gbRoms.Text = (T 'Найденные кастомные прошивки и порталы (двойной клик — открыть ссылку)'); $gbRoms.ForeColor = $th.Text; $gbRoms.BackColor = $th.Panel
+    $romGrid = New-Object System.Windows.Forms.DataGridView
+    Style-ModalGrid -Grid $romGrid
+    foreach ($cd in @(@('Source', 'Источник', 22), @('Title', 'Прошивка / Репозиторий', 34), @('Note', 'Описание / Примечание', 44))) {
+        $c = New-Object System.Windows.Forms.DataGridViewTextBoxColumn; $c.Name = $cd[0]; $c.HeaderText = (T $cd[1]); $c.FillWeight = $cd[2]; $c.ReadOnly = $true
+        [void]$romGrid.Columns.Add($c)
+    }
+    $romWrap = New-Object System.Windows.Forms.Panel; $romWrap.Dock = 'Fill'; $romWrap.Padding = New-Object Windows.Forms.Padding((S 4))
+    $romWrap.Controls.Add((New-DarkScrollHost -Control $romGrid -Theme $th -BackRole 'panel'))
+    $gbRoms.Controls.Add($romWrap)
+    $lay.Controls.Add($gbRoms, 0, 1)
+
     $gb1 = New-Object System.Windows.Forms.GroupBox; $gb1.Dock = 'Fill'; $gb1.Text = (T 'Этап 1: Разблокировка загрузчика (обязательно перед прошивкой)'); $gb1.ForeColor = $th.Text; $gb1.BackColor = $th.Panel
     $txt1 = New-Object System.Windows.Forms.TextBox; $txt1.Multiline = $true; $txt1.ReadOnly = $true; $txt1.ScrollBars = 'Vertical'; $txt1.Dock = 'Fill'; $txt1.BackColor = $th.Panel; $txt1.ForeColor = $th.Text; $txt1.BorderStyle = 'None'
     $gb1.Controls.Add($txt1)
-    $lay.Controls.Add($gb1, 0, 1)
+    $lay.Controls.Add($gb1, 0, 2)
 
     $gb2 = New-Object System.Windows.Forms.GroupBox; $gb2.Dock = 'Fill'; $gb2.Text = (T 'Этап 2: Пошаговая установка кастомной прошивки (ПОСЛЕ разблокировки)'); $gb2.ForeColor = $th.Text; $gb2.BackColor = $th.Panel
     $txt2 = New-Object System.Windows.Forms.TextBox; $txt2.Multiline = $true; $txt2.ReadOnly = $true; $txt2.ScrollBars = 'Vertical'; $txt2.Dock = 'Fill'; $txt2.BackColor = $th.Panel; $txt2.ForeColor = $th.Text; $txt2.BorderStyle = 'None'
     $gb2.Controls.Add($txt2)
-    $lay.Controls.Add($gb2, 0, 2)
+    $lay.Controls.Add($gb2, 0, 3)
 
     $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
-    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 95; $bClose.DialogResult = 'Cancel'
-    $bFlashUrl = New-Object System.Windows.Forms.Button; Style-ModalButton $bFlashUrl '2. Гайд установки ROM' -Width 185 -Accent
-    $bUnlockUrl = New-Object System.Windows.Forms.Button; Style-ModalButton $bUnlockUrl '1. Гайд разблокировки' -Width 185 -Accent
-    $bPrep = New-Object System.Windows.Forms.Button; Style-ModalButton $bPrep 'Подготовка / Deep Testing' -Width 195
-    $bCheckRom = New-Object System.Windows.Forms.Button; Style-ModalButton $bCheckRom 'Поиск ROM на GitHub/Wiki' -Width 195
-    $bot.Controls.AddRange(@($bClose, $bFlashUrl, $bUnlockUrl, $bPrep, $bCheckRom))
-    $lay.Controls.Add($bot, 0, 3)
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 90; $bClose.DialogResult = 'Cancel'
+    $bOpenRom = New-Object System.Windows.Forms.Button; Style-ModalButton $bOpenRom 'Открыть ROM' -Width 125 -Accent
+    $bFlashUrl = New-Object System.Windows.Forms.Button; Style-ModalButton $bFlashUrl '2. Гайд ROM' -Width 115
+    $bUnlockUrl = New-Object System.Windows.Forms.Button; Style-ModalButton $bUnlockUrl '1. Unlock' -Width 105
+    $bPrep = New-Object System.Windows.Forms.Button; Style-ModalButton $bPrep 'Unlock / ARB' -Width 115
+    $bAiRom = New-Object System.Windows.Forms.Button; Style-ModalButton $bAiRom 'Промпт для ИИ' -Width 130
+    $bCheckRom = New-Object System.Windows.Forms.Button; Style-ModalButton $bCheckRom 'Найти прошивки' -Width 145
+    $bot.Controls.AddRange(@($bClose, $bOpenRom, $bFlashUrl, $bUnlockUrl, $bPrep, $bAiRom, $bCheckRom))
+    $lay.Controls.Add($bot, 0, 4)
 
     $script:RomFlowUrls = @{ Unlock = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status'; Flash = 'https://wiki.lineageos.org/devices/' }
+    $script:LastFoundRoms = $null
+    $fillRomsGrid = {
+        param($Res)
+        $romGrid.Rows.Clear()
+        $script:LastFoundRoms = $Res
+        if ($Res -and @($Res.Items).Count -gt 0) {
+            foreach ($rm in $Res.Items) {
+                $rIdx = $romGrid.Rows.Add($rm.Source, $rm.Title, $rm.Note)
+                $romGrid.Rows[$rIdx].Tag = $rm.Url
+                if ($rm.Source -match 'Official|GitHub') { $romGrid.Rows[$rIdx].Cells['Source'].Style.ForeColor = $th.Ok }
+            }
+        }
+    }
     $loadFlow = {
+        param([switch]$SkipNet)
         try {
+            if (Get-Command -Name 'Sync-SelectedDeviceFromBox' -ErrorAction SilentlyContinue) { Sync-SelectedDeviceFromBox }
             $fl = Get-RomFlashFlow
             $p = $fl.Unlock.Profile
             $stateTxt = if ($fl.IsUnlocked) { T 'РАЗБЛОКИРОВАН' } elseif ($fl.UnlockBlocked) { T 'ЗАКРЫТ ПРОИЗВОДИТЕЛЕМ' } else { T 'ЗАБЛОКИРОВАН' }
@@ -1371,16 +1406,39 @@ function Gui-RomGuideDialog {
             $script:RomFlowUrls.Unlock = $fl.UnlockUrl
             $script:RomFlowUrls.Flash = $fl.FlashUrl
             $bFlashUrl.Enabled = (-not $fl.UnlockBlocked)
+            $roms = Find-CustomRomCandidates -Profile $p -SkipNetwork:$SkipNet
+            & $fillRomsGrid $roms
         } catch {
             $lblHead.Text = $_.Exception.Message
         }
     }
-    & $loadFlow
+    & $loadFlow -SkipNet
+    $dlg.Add_Shown({ & $loadFlow })
 
+    $openSelectedRom = {
+        if ($romGrid.SelectedRows.Count -gt 0 -and $romGrid.SelectedRows[0].Tag) {
+            try { Start-Process -FilePath ([string]$romGrid.SelectedRows[0].Tag) } catch { }
+        } elseif ($script:RomFlowUrls.Flash) {
+            try { Start-Process -FilePath $script:RomFlowUrls.Flash } catch { }
+        }
+    }
+    $romGrid.Add_CellDoubleClick($openSelectedRom)
+    $bOpenRom.Add_Click($openSelectedRom)
     $bUnlockUrl.Add_Click({ try { Start-Process -FilePath $script:RomFlowUrls.Unlock } catch { } })
     $bFlashUrl.Add_Click({ try { Start-Process -FilePath $script:RomFlowUrls.Flash } catch { } })
     $bPrep.Add_Click({ Gui-UnlockPrepDialog; & $loadFlow })
-    $bCheckRom.Add_Click({ Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @(); Gui-UpdateJournal } })
+    $bCheckRom.Add_Click({ & $loadFlow })
+    $bAiRom.Add_Click({
+        try {
+            if (Get-Command -Name 'Sync-SelectedDeviceFromBox' -ErrorAction SilentlyContinue) { Sync-SelectedDeviceFromBox }
+            $pr = Get-AiUnlockPrompt -CustomRoms $script:LastFoundRoms
+            $okClip = if (Get-Command -Name 'Copy-TextToClipboard' -ErrorAction SilentlyContinue) { Copy-TextToClipboard -Text $pr } else {
+                try { [Windows.Forms.Clipboard]::SetDataObject($pr, $true, 8, 50); $true } catch { $false }
+            }
+            if (-not $okClip) { throw (T 'Не удалось записать промпт в буфер обмена Windows.') }
+            $null = Show-Msg (T 'Промпт с параметрами вашего телефона скопирован в буфер обмена! Вставьте его (Ctrl+V) в ChatGPT / Gemini / Claude / DeepSeek.'), (T 'Промпт для ИИ'), 'OK', 'Information'
+        } catch { $null = Show-Msg $_.Exception.Message, (T 'Промпт для ИИ'), 'OK', 'Warning' }
+    })
 
     $null = $dlg.ShowDialog($script:Gui.Form)
     $dlg.Dispose()
