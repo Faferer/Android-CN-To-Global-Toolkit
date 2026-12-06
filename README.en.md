@@ -43,8 +43,8 @@ What it does:
 * removes and disables unwanted preinstalled apps with critical-package protection + export/import cleanup & battery **presets** (`profiles\*.json`);
 * walks new users through a 5-step **First-Time Setup Wizard** (restore point -> debloat -> rootless globalizer -> starter apps -> messengers);
 * **transfers apps & data** between phones (Method 1 rootless: APK/Split-APK/OBB; Method 2 rooted: full `/data/data` migration with mandatory dual-side `su` scan) featuring duplicate protection and detailed error explanations;
-* enables notifications and sound per channel and sorts by channel count, plus **CN ColorOS Push Boost** (`pushboost`: rootless GMS + 3rd-party background/Doze whitelist without `CrossProfileTestApp`, disabling `phantom_procs` & `use_freezer`, with Clone Phone / Recents-lock / Gmail checklist);
-* manages battery optimization: Unrestricted, **Restrict background**, Force-stop, Disable, plus a **Live Running Background Services** monitor;
+* enables notifications and sound per channel, filters by **unified app presets (14 RU + global categories: `ru_all`, RU Banks, Messengers, Gov, VPN, etc.)**, status (**Allowed / Restricted**), and channel count, plus **CN ColorOS Push Boost** (`pushboost`: rootless GMS + 3rd-party background/Doze whitelist without `CrossProfileTestApp`, disabling `phantom_procs` & `use_freezer`, with Clone Phone / Recents-lock / Gmail checklist);
+* manages battery optimization: Unrestricted, **Restrict background**, 1-click **group profile apply** (with GMS & system protection), real background status filters (**Allowed / Restricted / Optimized**), Force-stop, Disable, plus a **Live Running Background Services** monitor;
 * audits **Unused / Least-Used Apps** (`unused` / Last Used) from `dumpsys usagestats` (never-opened & oldest apps first) for safe uninstall/disable with APK backup & restore points;
 * features **App Catalog v6 (64+ curated apps + parallel online search across F-Droid, IzzyOnDroid ~1,400 APKs & GitHub scored by relevance)**, multi-threaded icon caching, theme-aware RU/EN hover tooltips, `#camera` (**GCam Hub** BSG/AGC), **APKMirror (`.apkm`)** & LSPosed modules (`ColorOSNotifyIcon`, `MIUINativeNotifyIcon`, `Sumi`, `Status C17`, `HyperIsland`), plus `v2rayNG`, `Husi`, `NekoBox`, `Happ`, `AmneziaVPN`, `Morphe`, **Morphe Desktop (`.jar`)**, `Morphe Patches`, `MicroG RE`, `Mihon`, `SAI`, `TikTok You`, and `Global Pack (288 APKs)`;
 * manages **Shizuku via ADB** (`shizuku`: download, install & start daemon without root) and installs `.apk` / `.apks` / **`.apkm`** / `.xapk` bundles with automatic fallback for streamed-install restrictions;
@@ -267,7 +267,7 @@ AndroidToolkit.exe   native GUI launcher with icon (no console window)
 Start.cmd            fallback console GUI launcher
 toolkit.cmd          command-line launcher
 toolkit.ps1          PowerShell entry point
-config\              package lists (packages*.csv), catalog.json, names.json, ui-lexicon.json
+config\              package lists (packages*.csv), app-presets.json, catalog.json, names.json, ui-lexicon.json
 lib\                 logic and WinForms UI modules
 tools\               ToolkitLauncher.cs, build-launcher.ps1, romwatch.ps1, pack.ps1, adb
 fonts\               Medeo Sans and Medeo Mono fonts (SIL OFL 1.1)
