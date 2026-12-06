@@ -912,6 +912,31 @@ Test-Case 'v2.5.3: диагностика ADB-таймаута/unauthorized/offl
     return [bool]$res
 }
 
+Test-Case 'v2.5.4: Resolve-JavaExeForJar определяет Java 21+ через release/JAVA_HOME без NativeCommandError' {
+    Reset-Fake
+    $res = & {
+        $ErrorActionPreference = 'Stop'
+        $script:Root = $Root
+        . (Join-Path $Root 'lib\i18n.ps1'); . (Join-Path $Root 'lib\i18n-dict.ps1'); . (Join-Path $Root 'lib\i18n-extra.ps1')
+        . (Join-Path $Root 'lib\core.ps1'); Initialize-Paths
+        . (Join-Path $Root 'lib\apps.ps1')
+        $fakeHome = Join-Path $Tmp 'fake-temurin-21'
+        $fakeBin = Join-Path $fakeHome 'bin'
+        New-Item -ItemType Directory -Path $fakeBin -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $fakeHome 'release') -Value 'JAVA_VERSION="21.0.13.1"' -Encoding ASCII
+        Set-Content -LiteralPath (Join-Path $fakeBin 'javaw.exe') -Value '' -Encoding ASCII
+        $oldJh = $env:JAVA_HOME
+        $env:JAVA_HOME = $fakeHome
+        try {
+            $j = Resolve-JavaExeForJar -MinMajor 21
+            return ($j.Found -and $j.Version -ge 21 -and ($j.Exe -match 'javaw\.exe$'))
+        } finally {
+            $env:JAVA_HOME = $oldJh
+        }
+    }
+    return [bool]$res
+}
+
 Write-Host ''
 Write-Host ('Пройдено: ' + $script:Pass + ', провалено: ' + $script:Fail)
 if ($script:Fail -gt 0) { exit 1 }

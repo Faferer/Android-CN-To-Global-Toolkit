@@ -1118,6 +1118,7 @@ $script:MsgEn['Global GMS Unlock (8 путей /my_bigball, /my_heytap, /my_prod
 $script:MsgEn['Анти-HANS и Doze-сеть ColorOS (уведомления и пуши)'] = 'ColorOS Anti-HANS & Doze Network Fix (push notifications)'
 $script:MsgEn['Global-фичи: Google Lens, Автозаполнение, Assistant, Wi-Fi 7'] = 'Global Features: Google Lens, Autofill, Assistant, Wi-Fi 7'
 $script:MsgEn['VoLTE / VoWiFi / IMS props'] = 'VoLTE / VoWiFi / IMS props'
+$script:MsgEn['Запущен через Java '] = 'Launched with Java '
 $script:MsgEn['Телефон подключён, но ждёт подтверждения на экране (unauthorized): разблокируйте телефон и нажмите «Разрешить отладку по USB».'] = 'Phone is connected but awaiting screen confirmation (unauthorized): unlock the phone and tap Allow USB Debugging.'
 $script:MsgEn['Телефон в состоянии offline: разблокируйте экран, переключите USB в «Передача файлов» и переподключите кабель.'] = 'Phone is offline: unlock screen, switch USB mode to File Transfer, and reconnect the cable.'
 $script:MsgEn['Телефон не найден. Включите отладку по USB, выберите режим «Передача файлов» и подтвердите запрос на экране.'] = 'Phone not found. Enable USB debugging, select File Transfer mode, and accept the prompt on screen.'

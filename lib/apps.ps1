@@ -723,6 +723,155 @@ function Install-LocalPackageBundle {
     }
 }
 
+function Resolve-JavaExeForJar {
+    param([int]$MinMajor = 21)
+
+    # 1. Подтягиваем актуальный PATH из реестра (важно сразу после MSI-установки Java без перезапуска тулкита)
+    try {
+        $sysPath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+        $usrPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+        $curParts = @($env:PATH -split ';' | Where-Object { $_ })
+        foreach ($seg in (@($sysPath -split ';') + @($usrPath -split ';'))) {
+            $s = ([string]$seg).Trim()
+            if ($s -and ($curParts -notcontains $s)) {
+                $env:PATH += ';' + $s
+                $curParts += $s
+            }
+        }
+    } catch { }
+
+    $candidates = New-Object System.Collections.Generic.List[string]
+    $seenDirs = @{}
+    function Add-JavaBinDir {
+        param([string]$DirPath)
+        if (-not $DirPath) { return }
+        $d = $DirPath.Trim().TrimEnd('\')
+        if (-not $d -or $seenDirs.ContainsKey($d.ToLowerInvariant())) { return }
+        if (-not (Test-Path -LiteralPath $d -PathType Container)) { return }
+        $seenDirs[$d.ToLowerInvariant()] = $true
+        foreach ($exe in @('javaw.exe', 'java.exe')) {
+            $full = Join-Path $d $exe
+            if (Test-Path -LiteralPath $full -PathType Leaf) { $candidates.Add($full) }
+        }
+    }
+
+    # 2. Все java(w).exe из обновлённого PATH (не останавливаемся на первой Java 8!)
+    foreach ($cmdName in @('javaw.exe', 'java.exe')) {
+        try {
+            foreach ($c in @(Get-Command $cmdName -All -ErrorAction SilentlyContinue)) {
+                if ($c.Source) { Add-JavaBinDir (Split-Path -Parent $c.Source) }
+            }
+        } catch { }
+    }
+
+    # 3. JAVA_HOME и ветки реестра Adoptium / JavaSoft / Microsoft / Zulu
+    foreach ($scope in @('Process', 'User', 'Machine')) {
+        $jh = [Environment]::GetEnvironmentVariable('JAVA_HOME', $scope)
+        if ($jh) { Add-JavaBinDir (Join-Path $jh 'bin') }
+    }
+    foreach ($regRoot in @(
+        'HKLM:\SOFTWARE\Adoptium\JRE',
+        'HKLM:\SOFTWARE\Adoptium\JDK',
+        'HKLM:\SOFTWARE\Eclipse Foundation\JDK',
+        'HKLM:\SOFTWARE\JavaSoft\JDK',
+        'HKLM:\SOFTWARE\JavaSoft\Java Runtime Environment',
+        'HKLM:\SOFTWARE\Microsoft\JDK',
+        'HKLM:\SOFTWARE\Azul Systems\Zulu'
+    )) {
+        try {
+            if (Test-Path -LiteralPath $regRoot) {
+                Get-ChildItem -LiteralPath $regRoot -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+                    try {
+                        $p = Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue
+                        foreach ($propName in @('JavaHome', 'InstallationPath', 'Path')) {
+                            $val = [string]$p.$propName
+                            if ($val) { Add-JavaBinDir (Join-Path $val 'bin'); Add-JavaBinDir $val }
+                        }
+                    } catch { }
+                }
+            }
+        } catch { }
+    }
+
+    # 4. Стандартные папки установки (новые версии сверху)
+    foreach ($baseDir in @(
+        (Join-Path $env:ProgramFiles 'Eclipse Adoptium'),
+        (Join-Path $env:ProgramFiles 'Java'),
+        (Join-Path $env:ProgramFiles 'Microsoft'),
+        (Join-Path $env:ProgramFiles 'Zulu'),
+        (Join-Path $env:ProgramFiles 'BellSoft'),
+        (Join-Path $env:ProgramFiles 'Amazon Corretto')
+    )) {
+        if ($baseDir -and (Test-Path -LiteralPath $baseDir -PathType Container)) {
+            Get-ChildItem -LiteralPath $baseDir -Directory -ErrorAction SilentlyContinue |
+                Sort-Object Name -Descending | ForEach-Object { Add-JavaBinDir (Join-Path $_.FullName 'bin') }
+        }
+    }
+
+    # 5. Проверяем версии без NativeCommandError (сначала файл release, затем ProcessStartInfo)
+    $bestMatch = $null
+    $highestOld = 0
+    $checkedBins = @{}
+    foreach ($exePath in $candidates) {
+        $binDir = Split-Path -Parent $exePath
+        $key = $binDir.ToLowerInvariant()
+        if ($checkedBins.ContainsKey($key)) { continue }
+        $checkedBins[$key] = $true
+
+        $javaw = Join-Path $binDir 'javaw.exe'
+        $javaCli = Join-Path $binDir 'java.exe'
+        $probeExe = if (Test-Path -LiteralPath $javaCli) { $javaCli } else { $exePath }
+        $launchExe = if (Test-Path -LiteralPath $javaw) { $javaw } else { $exePath }
+
+        $ver = 0
+        $homeDir = Split-Path -Parent $binDir
+        $relFile = Join-Path $homeDir 'release'
+        if (Test-Path -LiteralPath $relFile -PathType Leaf) {
+            try {
+                $relRaw = Get-Content -LiteralPath $relFile -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+                if ($relRaw -match 'JAVA_VERSION="(\d+)(?:\.(\d+))?') {
+                    $maj = [int]$Matches[1]
+                    if ($maj -eq 1 -and $Matches[2]) { $maj = [int]$Matches[2] }
+                    $ver = $maj
+                }
+            } catch { }
+        }
+        if ($ver -eq 0) {
+            try {
+                $psi = New-Object System.Diagnostics.ProcessStartInfo
+                $psi.FileName = $probeExe
+                $psi.Arguments = '-version'
+                $psi.UseShellExecute = $false
+                $psi.CreateNoWindow = $true
+                $psi.RedirectStandardOutput = $true
+                $psi.RedirectStandardError = $true
+                $proc = [System.Diagnostics.Process]::Start($psi)
+                $outTxt = $proc.StandardOutput.ReadToEnd() + "`n" + $proc.StandardError.ReadToEnd()
+                [void]$proc.WaitForExit(3000)
+                if ($outTxt -match 'version\s+"(\d+)(?:\.(\d+))?') {
+                    $maj = [int]$Matches[1]
+                    if ($maj -eq 1 -and $Matches[2]) { $maj = [int]$Matches[2] }
+                    $ver = $maj
+                }
+            } catch { }
+        }
+
+        if ($ver -ge $MinMajor) {
+            if (-not $bestMatch -or $ver -gt $bestMatch.Version) {
+                $bestMatch = [pscustomobject]@{ Exe = $launchExe; Version = $ver }
+            }
+        } elseif ($ver -gt $highestOld) {
+            $highestOld = $ver
+        }
+    }
+
+    return [pscustomobject]@{
+        Found      = ($null -ne $bestMatch)
+        Exe        = $(if ($bestMatch) { $bestMatch.Exe } else { '' })
+        Version    = $(if ($bestMatch) { $bestMatch.Version } else { $highestOld })
+    }
+}
+
 function Invoke-AppsCli {
     param(
         [string[]]$Ids,
@@ -759,9 +908,14 @@ function Invoke-AppsCli {
         return
     }
 
-    Ensure-Device
     $map = @{}
     foreach ($it in $catalog) { $map[[string]$it.id] = $it }
+    $needsDevice = $false
+    foreach ($id in ($Ids | Sort-Object -Unique)) {
+        $itChk = $map[$id]
+        if ($itChk -and (-not $itChk.is_desktop) -and ($itChk.source_type -ne 'web_guide')) { $needsDevice = $true; break }
+    }
+    if ($needsDevice) { Ensure-Device }
     Head 'Установка из каталога'
     $failed = 0
     foreach ($id in ($Ids | Sort-Object -Unique)) {
@@ -790,29 +944,16 @@ function Invoke-AppsCli {
                 }
             } elseif ($item.is_desktop -or $file -match '\.jar$') {
                 Ok ('ПК-инструмент скачан: ' + $file)
-                $javaCmd = Get-Command javaw.exe -ErrorAction SilentlyContinue
-                if (-not $javaCmd) { $javaCmd = Get-Command java.exe -ErrorAction SilentlyContinue }
-                $javaVer = 0
-                if ($javaCmd) {
-                    $chkExe = (Get-Command java.exe -ErrorAction SilentlyContinue)
-                    $verExe = if ($chkExe) { $chkExe.Source } else { $javaCmd.Source }
+                $jInfo = Resolve-JavaExeForJar -MinMajor 21
+                if ($jInfo.Found -and $jInfo.Exe) {
                     try {
-                        $vOut = (& $verExe -version 2>&1 | Out-String)
-                        if ($vOut -match 'version "(\d+)(?:\.(\d+))?') {
-                            $maj = [int]$Matches[1]
-                            if ($maj -eq 1 -and $Matches[2]) { $maj = [int]$Matches[2] }
-                            $javaVer = $maj
-                        }
-                    } catch { }
-                }
-                if ($javaCmd -and ($javaVer -eq 0 -or $javaVer -ge 21)) {
-                    try {
-                        Start-Process -FilePath $javaCmd.Source -ArgumentList @('-jar', $file) | Out-Null
-                        Ok ('Запущен через Java' + $(if ($javaVer -ge 21) { " $javaVer" } else { '' }) + '!')
+                        Start-Process -FilePath $jInfo.Exe -ArgumentList @('-jar', $file) | Out-Null
+                        Ok ("Запущен через Java $($jInfo.Version)! ($($jInfo.Exe))")
                     } catch {
                         Say ('  Запуск вручную: java -jar "' + $file + '"')
                     }
                 } else {
+                    $javaVer = [int]$jInfo.Version
                     $whyJava = if ($javaVer -gt 0 -and $javaVer -lt 21) { "Обнаружена устаревшая Java $javaVer (требуется Java 21+)" } else { 'Java 21+ (JRE) не найдена на ПК' }
                     Warn ($whyJava + ' — запускать .jar пока нечем.')
                     $adoptPage = 'https://adoptium.net/temurin/releases/?version=21&os=windows&arch=x64&package=jre'

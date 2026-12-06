@@ -1,5 +1,14 @@
 ﻿# История версий
 
+## 2.5.4 — 06.12.2026
+
+**Исправлено обнаружение Java 21+ после установки Eclipse Temurin MSI (`Morphe Desktop`)**
+
+* **Надёжный поиск `javaw.exe` 21+ без перезапуска тулкита (`Resolve-JavaExeForJar` в `lib\apps.ps1`):**
+  * Подтягивает свежий `PATH` из реестра Windows (`Machine`/`User`), проверяет ветки реестра `Adoptium/JavaSoft/Microsoft/Zulu` и `C:\Program Files\Eclipse Adoptium\*\bin`.
+  * Читает файл `release` (`JAVA_VERSION`) или запускает `java.exe -version` через `ProcessStartInfo` с перехватом stderr (без падения `NativeCommandError` при `$ErrorActionPreference = 'Stop'`) и не останавливается на старой Java 8/11, если рядом установлена Java 21+.
+  * ПК-инструменты каталога (`Morphe Desktop`) теперь запускаются и без подключённого по ADB телефона.
+
 ## 2.5.3 — 06.12.2026
 
 **Апгрейд Root-патча (анти-HANS / 8-путевой GMS) и защита новичков от двойного таймаута ADB (`65 с`)**
