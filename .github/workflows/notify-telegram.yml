@@ -10,6 +10,8 @@ on:
   release:
     types: [published]
 
+permissions: {}
+
 jobs:
   notify-telegram:
     runs-on: ubuntu-latest
