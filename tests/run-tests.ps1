@@ -1117,6 +1117,278 @@ Test-Case '2.6.0b: ColorGoogle (только ColorOS CN), docs/wiki и ReZygisk/
     return ($catOk -and $guardOk -and $wikiOk -and $guiOk)
 }
 
+Test-Case 'Единая база шаблонов app-presets.json: валидация, ru_all, маски/исключения и names.json' {
+    $cfgPath = Join-Path $Root 'config\app-presets.json'
+    $namesPath = Join-Path $Root 'config\names.json'
+    if (-not (Test-Path -LiteralPath $cfgPath)) { return $false }
+    $cfg = Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $namesJson = Get-Content -LiteralPath $namesPath -Raw -Encoding UTF8 | ConvertFrom-Json
+
+    $groupIds = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $nameSet = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($np in $namesJson.PSObject.Properties) { if ($np.Value) { [void]$nameSet.Add($np.Name) } }
+
+    if (@($cfg.groups).Count -lt 14) { return $false }
+    foreach ($g in $cfg.groups) {
+        if (-not $groupIds.Add([string]$g.id)) { return $false }
+        if (-not $g.title_ru -or -not $g.title_en) { return $false }
+        $seenPkg = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+        foreach ($pkg in @($g.packages)) {
+            if (-not $seenPkg.Add([string]$pkg)) { return $false }
+            if (-not $nameSet.Contains([string]$pkg)) { return $false }
+        }
+    }
+
+    $ruAllRaw = @($cfg.groups | Where-Object { $_.id -eq 'ru_all' }) | Select-Object -First 1
+    if (-not $ruAllRaw -or @($ruAllRaw.packages).Count -ne 0 -or @($ruAllRaw.patterns).Count -ne 0 -or @($ruAllRaw.include_groups).Count -ne 13) {
+        return $false
+    }
+
+    $script:Root = $Root
+    . (Join-Path $Root 'lib\core.ps1')
+    . (Join-Path $Root 'lib\i18n.ps1')
+    . (Join-Path $Root 'lib\presets.ps1')
+    Reset-AppPresetsCache
+
+    $matchedAll = @(Get-PresetMatchedPackages -GroupId 'ru_all' -CandidatePackages @('ru.yandex.taxi', 'ru.sberbankmobile', 'org.telegram.messenger', 'com.v2ray.ang', 'com.unknown.app'))
+    if ($matchedAll.Count -ne 4 -or ($matchedAll -notcontains 'ru.yandex.taxi') -or ($matchedAll -contains 'com.unknown.app')) { return $false }
+
+    $banks = Resolve-AppPresetGroup -GroupId 'ru_banks'
+    $bankOk = (Test-PackageMatchesPreset -Package 'ru.sberbankmobile_alpha' -Group $banks) -and
+              (Test-PackageMatchesPreset -Package 'ru.alfabank.custom_build' -Group $banks) -and
+              (-not (Test-PackageMatchesPreset -Package 'ru.vtb24000.fake' -Group $banks))
+
+    $social = Resolve-AppPresetGroup -GroupId 'social_video'
+    $socOk = (Test-PackageMatchesPreset -Package 'app.revanced.android.youtube' -Group $social) -and
+             (-not (Test-PackageMatchesPreset -Package 'app.revanced.android.gms' -Group $social))
+
+    return ($bankOk -and $socOk)
+}
+
+Test-Case 'Уведомления и Батарея: статусы Разрешено/Запрещено/Оптимизировано, защита GMS и CLI -Preset' {
+    Reset-Fake
+    $env:OP16_FAKE_LEGACY_BAN = 'com.legacy.banned.app'
+    try {
+        $rs = [runspacefactory]::CreateRunspace()
+        $rs.ApartmentState = 'STA'
+        $rs.Open()
+        $ps = [powershell]::Create()
+        $ps.Runspace = $rs
+        try {
+            [void]$ps.AddScript(@'
+                param($RootDir, $AdbPath)
+                $ErrorActionPreference = 'Stop'
+                $script:Root = $RootDir
+                $script:GuiActive = $false
+                $script:AdbPath = $AdbPath
+                $script:Serial = $null
+                $script:OptSerial = $null
+                . (Join-Path $RootDir 'lib\core.ps1')
+                Initialize-Paths
+                . (Join-Path $RootDir 'lib\device.ps1')
+                . (Join-Path $RootDir 'lib\journal.ps1')
+                . (Join-Path $RootDir 'lib\debloat.ps1')
+                . (Join-Path $RootDir 'lib\scan.ps1')
+                . (Join-Path $RootDir 'lib\presets.ps1')
+                . (Join-Path $RootDir 'lib\notify.ps1')
+                . (Join-Path $RootDir 'lib\battery.ps1')
+                . (Join-Path $RootDir 'lib\extras.ps1')
+                . (Join-Path $RootDir 'lib\i18n.ps1')
+                . (Join-Path $RootDir 'lib\i18n-dict.ps1')
+                . (Join-Path $RootDir 'lib\i18n-extra.ps1')
+
+                Select-Device | Out-Null
+                Enable-AppNotifications -Package 'org.telegram.messenger'
+                $rows = Invoke-Scan -Quiet
+                $stTg = Get-AppNotificationStatus -Row $rows['org.telegram.messenger']
+                $stEx = Get-AppNotificationStatus -Row $rows['com.example.game']
+                if ($stTg -ne 'allowed' -or $stEx -ne 'denied') { return $false }
+
+                $bundle = Get-NotificationStateBundle
+                if (-not $bundle -or -not $bundle.Banned.ContainsKey('com.legacy.banned.app')) { return $false }
+
+                Set-AppRestricted -Package 'com.google.android.gms' -NoSnapshot
+                $bs1 = Get-BatteryStateMap
+                if ((Get-AppBatteryStatus -Package 'com.google.android.gms' -BatteryState $bs1).Status -ne 'allowed') { return $false }
+                if ((Get-AppBatteryStatus -Package 'com.example.game' -BatteryState $bs1).Status -ne 'optimized') { return $false }
+
+                $snapDir = Get-SnapshotDir
+                $beforeIds = @(Get-ChildItem -LiteralPath $snapDir -Filter '*.json' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+                Start-Sleep -Seconds 1
+                Invoke-BatteryCli -Preset 'ru_all' -Restrict
+                $afterIds = @(Get-ChildItem -LiteralPath $snapDir -Filter '*.json' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+                $newSnaps = @($afterIds | Where-Object { $beforeIds -notcontains $_ })
+                if ($newSnaps.Count -ne 1) { return $false }
+
+                $bs2 = Get-BatteryStateMap
+                if ((Get-AppBatteryStatus -Package 'ru.rostel' -BatteryState $bs2).Status -ne 'restricted') { return $false }
+
+                Invoke-NotifyCli -Preset 'ai_apps'
+                Invoke-BatteryCli -Preset 'ai_apps' -Restrict
+                return $true
+'@).AddArgument($Root).AddArgument($Fake)
+            $res = @($ps.Invoke())
+            return ($res.Count -gt 0 -and $res[-1] -eq $true)
+        } finally {
+            $ps.Dispose()
+            $rs.Dispose()
+        }
+    } finally {
+        Remove-Item Env:\OP16_FAKE_LEGACY_BAN -ErrorAction SilentlyContinue
+    }
+}
+
+Test-Case 'GUI WinForms, EN-локализация пресетов и UTF-8 BOM' {
+    $utfTargets = @('config\app-presets.json', 'config\names.json', 'lib\presets.ps1', 'lib\core.ps1', 'lib\scan.ps1', 'lib\notify.ps1', 'lib\battery.ps1', 'lib\extras.ps1', 'lib\gui.ps1', 'lib\i18n-extra.ps1', 'toolkit.ps1')
+    foreach ($rel in $utfTargets) {
+        $bytes = [IO.File]::ReadAllBytes((Join-Path $Root $rel))
+        if ($bytes.Length -lt 3 -or $bytes[0] -ne 0xEF -or $bytes[1] -ne 0xBB -or $bytes[2] -ne 0xBF) { return $false }
+    }
+
+    Reset-Fake
+    $rs = [runspacefactory]::CreateRunspace()
+    $rs.ApartmentState = 'STA'
+    $rs.Open()
+    $ps = [powershell]::Create()
+    $ps.Runspace = $rs
+    try {
+        [void]$ps.AddScript(@'
+            param($RootDir, $AdbPath)
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName System.Windows.Forms
+            Add-Type -AssemblyName System.Drawing
+            $script:Root = $RootDir
+            $script:GuiActive = $false
+            $script:AdbPath = $AdbPath
+            $script:Serial = $null
+            $script:OptSerial = $null
+            . (Join-Path $RootDir 'lib\core.ps1')
+            Initialize-Paths
+            . (Join-Path $RootDir 'lib\device.ps1')
+            . (Join-Path $RootDir 'lib\journal.ps1')
+            . (Join-Path $RootDir 'lib\debloat.ps1')
+            . (Join-Path $RootDir 'lib\scan.ps1')
+            . (Join-Path $RootDir 'lib\presets.ps1')
+            . (Join-Path $RootDir 'lib\notify.ps1')
+            . (Join-Path $RootDir 'lib\battery.ps1')
+            . (Join-Path $RootDir 'lib\wizard.ps1')
+            . (Join-Path $RootDir 'lib\theme.ps1')
+            . (Join-Path $RootDir 'lib\i18n.ps1')
+            . (Join-Path $RootDir 'lib\i18n-dict.ps1')
+            . (Join-Path $RootDir 'lib\i18n-extra.ps1')
+            . (Join-Path $RootDir 'lib\gui-tools.ps1')
+            . (Join-Path $RootDir 'lib\gui.ps1')
+
+            Select-Device | Out-Null
+            Enable-AppNotifications -Package 'org.telegram.messenger'
+            $rows = Invoke-Scan -Quiet
+            $script:ScanRows = $rows
+            $script:DpiScale = 1.0
+            $form = New-Object System.Windows.Forms.Form
+            $script:Gui = @{
+                Form           = $form
+                Theme          = (Get-Theme 'dark')
+                Themed         = New-Object System.Collections.Generic.List[object]
+                Buttons        = New-Object System.Collections.Generic.List[object]
+                CapButtons     = New-Object System.Collections.Generic.List[object]
+                ComboPainters  = New-Object System.Collections.Generic.List[object]
+                ScrollOverlays = New-Object System.Collections.Generic.List[object]
+                TabButtons     = New-Object System.Collections.Generic.List[object]
+                TabPages       = New-Object System.Collections.Generic.List[object]
+                BatteryUsage   = @(Get-BatteryUsage)
+                BatteryState   = (Get-BatteryStateMap)
+                IdleWhitelist  = @()
+                BgServices     = @(Get-RunningBgServices)
+                UpdatingCombos = $false
+            }
+            $np = New-Object System.Windows.Forms.ComboBox
+            $ns = New-Object System.Windows.Forms.ComboBox; [void]$ns.Items.AddRange(@('Все', 'Разрешено', 'Запрещено')); $ns.SelectedIndex = 0
+            $nr = New-Object System.Windows.Forms.ComboBox; [void]$nr.Items.AddRange(@('По важности', 'По числу каналов', 'По имени')); $nr.SelectedIndex = 0
+            $nt = New-Object System.Windows.Forms.TextBox
+            $nc = New-Object System.Windows.Forms.Label
+            $nh = New-Object System.Windows.Forms.Label
+            $ng = New-Grid
+            New-GridColumn -Grid $ng -Name 'Pick' -Header '' -Weight 5 -Check
+            New-GridColumn -Grid $ng -Name 'Name' -Header 'Приложение' -Weight 34
+            New-GridColumn -Grid $ng -Name 'Package' -Header 'Пакет' -Weight 30
+            New-GridColumn -Grid $ng -Name 'Perm' -Header 'Разрешение' -Weight 12
+            New-GridColumn -Grid $ng -Name 'Channels' -Header 'Каналы' -Weight 14
+
+            $bp = New-Object System.Windows.Forms.ComboBox
+            $bf = New-Object System.Windows.Forms.ComboBox; [void]$bf.Items.AddRange(@('С расходом', 'Все', 'Активные в фоне (живой)')); $bf.SelectedIndex = 1
+            $bs = New-Object System.Windows.Forms.ComboBox; [void]$bs.Items.AddRange(@('Все', 'Разрешено', 'Запрещено', 'Оптимизировано')); $bs.SelectedIndex = 0
+            $bt = New-Object System.Windows.Forms.TextBox
+            $bc = New-Object System.Windows.Forms.Label
+            $bh = New-Object System.Windows.Forms.Label
+            $bb = New-Object System.Windows.Forms.Button
+            $bg = New-Grid
+            New-GridColumn -Grid $bg -Name 'Pick' -Header '' -Weight 5 -Check
+            New-GridColumn -Grid $bg -Name 'Name' -Header 'Приложение' -Weight 28
+            New-GridColumn -Grid $bg -Name 'Package' -Header 'Пакет' -Weight 26
+            New-GridColumn -Grid $bg -Name 'Mah' -Header 'mAh' -Weight 9
+            New-GridColumn -Grid $bg -Name 'Mode' -Header 'Фон' -Weight 14
+            New-GridColumn -Grid $bg -Name 'Note' -Header 'Примечание' -Weight 18
+
+            foreach ($c in @($np, $ns, $nr, $nt, $nc, $nh, $ng, $bp, $bf, $bs, $bt, $bc, $bh, $bb, $bg)) { $form.Controls.Add($c) }
+            $script:Gui.NotifyPreset = $np; $script:Gui.NotifyStatusFilter = $ns; $script:Gui.NotifySort = $nr
+            $script:Gui.NotifySearch = $nt; $script:Gui.NotifyCount = $nc; $script:Gui.NotifyPresetHint = $nh; $script:Gui.NotifyGrid = $ng
+            $script:Gui.BatteryPreset = $bp; $script:Gui.BatteryFilter = $bf; $script:Gui.BatteryStatusFilter = $bs
+            $script:Gui.BatterySearch = $bt; $script:Gui.BatteryCount = $bc; $script:Gui.BatteryPresetHint = $bh
+            $script:Gui.BtnBatteryGroupProfile = $bb; $script:Gui.BatteryGrid = $bg
+
+            Gui-RefreshPresetCombos
+            if ($np.Items.Count -lt 15) { return $false }
+
+            $ns.SelectedIndex = 1 # Разрешено
+            Gui-FillNotify
+            if ($ng.Rows.Count -lt 1) { return $false }
+            $ns.SelectedIndex = 2 # Запрещено
+            Gui-FillNotify
+            if ($ng.Rows.Count -lt 1) { return $false }
+
+            # Проверка, что подсказки рекомендаций не затираются вызовом Apply-Language.
+            Apply-Language
+            for ($i = 0; $i -lt $np.Items.Count; $i++) { if ($np.Items[$i].Id -eq 'ru_banks') { $np.SelectedIndex = $i; break } }
+            Gui-FillNotify
+            if ($nh.Text -ne 'Рекомендация: включить уведомления') { return $false }
+
+            for ($i = 0; $i -lt $bp.Items.Count; $i++) { if ($bp.Items[$i].Id -eq 'ru_banks') { $bp.SelectedIndex = $i; break } }
+            $bf.SelectedIndex = 1
+            Gui-FillBattery
+            if ($bh.Text -ne 'Рекомендация: Без ограничений (критично для пушей/фона)') { return $false }
+            $bp.SelectedIndex = 0
+
+            $bf.SelectedIndex = 2 # RAM/svc
+            $bs.SelectedIndex = 0
+            Gui-FillBattery
+            if ($bg.Rows.Count -lt 1) { return $false }
+
+            Set-Lang 'en'
+            Reset-AppPresetsCache
+            Gui-RefreshPresetCombos
+            foreach ($g in (Get-AppPresetGroups)) {
+                if ($g.Title -match '[\u0400-\u04FF]' -or $g.Description -match '[\u0400-\u04FF]') { return $false }
+            }
+            for ($i = 0; $i -lt $bp.Items.Count; $i++) { if ($bp.Items[$i].Id -eq 'ai_apps') { $bp.SelectedIndex = $i; break } }
+            $bf.SelectedIndex = 1
+            Gui-FillBattery
+            if ($bg.Rows.Count -ne 0) { return $false }
+            if ($bc.Text -match '[\u0400-\u04FF]' -or $bp.GetItemText($bp.SelectedItem) -match '[\u0400-\u04FF]') { return $false }
+            if ($bh.Text -match '[\u0400-\u04FF]' -or $bh.Text -notlike 'Recommended:*') { return $false }
+            if ($nh.Text -match '[\u0400-\u04FF]' -or $nh.Text -notlike 'Recommended:*') { return $false }
+            if (-not (Test-IsBatteryProtectedPackage -Package 'com.android.systemui')) { return $false }
+
+            $form.Dispose()
+            return $true
+'@).AddArgument($Root).AddArgument($Fake)
+        $res = @($ps.Invoke())
+        return ($res.Count -gt 0 -and $res[-1] -eq $true)
+    } finally {
+        $ps.Dispose()
+        $rs.Dispose()
+    }
+}
+
 Write-Host ''
 Write-Host ('Пройдено: ' + $script:Pass + ', провалено: ' + $script:Fail)
 if ($script:Fail -gt 0) { exit 1 }

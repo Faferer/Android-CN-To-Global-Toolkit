@@ -41,7 +41,10 @@ function Get-UnrestrictedBox {
 }
 
 function Set-AppUnrestricted {
-    param([string]$Package)
+    param(
+        [string]$Package,
+        [switch]$NoSnapshot
+    )
     Ensure-Device
     if (-not (Test-PackageName $Package)) { throw 'Недопустимое имя пакета.' }
     Write-Ui ('Батарея: ' + $Package) 'info'
@@ -91,7 +94,9 @@ function Set-AppUnrestricted {
         }
         Write-Ui '  пробую запасной вариант: appops + белый список' 'warn'
         $snap = $null
-        try { $snap = New-RestorePoint -Reason 'battery' -Packages @($Package) } catch { }
+        if (-not $NoSnapshot) {
+            try { $snap = New-RestorePoint -Reason 'battery' -Packages @($Package) } catch { }
+        }
         try {
             [void](Set-ToolAppOps -Package $Package -Op 'RUN_ANY_IN_BACKGROUND' -Mode 'allow')
             try { [void](Set-ToolAppOps -Package $Package -Op 'RUN_IN_BACKGROUND' -Mode 'allow') } catch {
@@ -99,6 +104,7 @@ function Set-AppUnrestricted {
             }
             [void](Set-ToolAppOps -Package $Package -Op 'WAKE_LOCK' -Mode 'allow')
             [void](Set-ToolDeviceIdle -Package $Package)
+            Invoke-Sh ('am set-standby-bucket ' + $Package + ' active') -AllowFail | Out-Null
             Warn ('  запасной вариант применён для ' + $Package + '; проверьте вручную в Настройки -> Батарея.')
             if ($snap) { Say ('  Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
             Ok ('Применён запасной вариант: ' + $Package)
@@ -111,6 +117,95 @@ function Set-AppUnrestricted {
         Invoke-Sh 'input keyevent 3' -AllowFail | Out-Null
         Start-Sleep -Milliseconds 400
     }
+}
+
+function Get-BatteryStateMap {
+    Ensure-Device
+    $idleAll = @{}
+    $idleUser = @{}
+    $idleSystem = @{}
+    $idleOut = Invoke-Sh 'cmd deviceidle whitelist' -AllowFail
+    foreach ($line in ($idleOut -split "`r?`n")) {
+        $t = $line.Trim()
+        if (-not $t) { continue }
+        if ($t -match '^user,([^,]+),') {
+            $pkg = $Matches[1]
+            $idleAll[$pkg] = $true
+            $idleUser[$pkg] = $true
+            continue
+        }
+        if ($t -match '^system,([^,]+),') {
+            $pkg = $Matches[1]
+            $idleAll[$pkg] = $true
+            $idleSystem[$pkg] = $true
+            continue
+        }
+        if ($t -match '^[A-Za-z0-9_.]+$') {
+            $idleAll[$t] = $true
+            $idleUser[$t] = $true
+        }
+    }
+
+    $restrictedOps = @{}
+    $appOpsSupported = $true
+    $opsCmd = "echo '@@RA_IG@@'; cmd appops query-op --user 0 RUN_ANY_IN_BACKGROUND ignore 2>/dev/null; " +
+              "echo '@@RA_DN@@'; cmd appops query-op --user 0 RUN_ANY_IN_BACKGROUND deny 2>/dev/null; " +
+              "echo '@@RB_IG@@'; cmd appops query-op --user 0 RUN_IN_BACKGROUND ignore 2>/dev/null; " +
+              "echo '@@RB_DN@@'; cmd appops query-op --user 0 RUN_IN_BACKGROUND deny 2>/dev/null"
+    $opsOut = Invoke-Sh $opsCmd -AllowFail
+    $curMode = ''
+    foreach ($line in ($opsOut -split "`r?`n")) {
+        $t = $line.Trim()
+        if (-not $t) { continue }
+        if ($t -eq '@@RA_IG@@' -or $t -eq '@@RB_IG@@') { $curMode = 'ignore'; continue }
+        if ($t -eq '@@RA_DN@@' -or $t -eq '@@RB_DN@@') { $curMode = 'deny'; continue }
+        if ($t -match 'Unknown command|Exception') { $appOpsSupported = $false; continue }
+        if ($curMode -and (Test-PackageName $t)) { $restrictedOps[$t] = $curMode }
+    }
+
+    $buckets = @{}
+    $bOut = Invoke-Sh 'am get-standby-bucket' -AllowFail
+    foreach ($line in ($bOut -split "`r?`n")) {
+        $t = $line.Trim()
+        if ($t -match '^([A-Za-z0-9_.]+)[\s:]+(\d+)\s*$') {
+            $buckets[$Matches[1]] = [int]$Matches[2]
+        }
+    }
+
+    return [pscustomobject]@{
+        IdleAll              = $idleAll
+        IdleUser             = $idleUser
+        IdleSystem           = $idleSystem
+        RestrictedOps        = $restrictedOps
+        StandbyBuckets       = $buckets
+        AppOpsQuerySupported = $appOpsSupported
+    }
+}
+
+function Get-AppBatteryStatus {
+    param(
+        [string]$Package,
+        $BatteryState
+    )
+    if (-not $BatteryState -or -not $Package) {
+        return [pscustomobject]@{ Status = 'optimized'; LabelRu = 'Оптимизировано'; Source = 'default' }
+    }
+    if ($BatteryState.RestrictedOps -and $BatteryState.RestrictedOps.ContainsKey($Package)) {
+        return [pscustomobject]@{ Status = 'restricted'; LabelRu = 'Ограничен'; Source = 'appops' }
+    }
+    if ($BatteryState.StandbyBuckets -and $BatteryState.StandbyBuckets.ContainsKey($Package) -and
+        $BatteryState.StandbyBuckets[$Package] -eq 45 -and
+        (-not $BatteryState.IdleAll -or -not $BatteryState.IdleAll.ContainsKey($Package))) {
+        return [pscustomobject]@{ Status = 'restricted'; LabelRu = 'Ограничен'; Source = 'bucket' }
+    }
+    if ($BatteryState.IdleAll -and $BatteryState.IdleAll.ContainsKey($Package)) {
+        $src = if ($BatteryState.IdleSystem -and $BatteryState.IdleSystem.ContainsKey($Package)) { 'system-idle' } else { 'user-idle' }
+        return [pscustomobject]@{ Status = 'allowed'; LabelRu = 'Без ограничений'; Source = $src }
+    }
+    if ($BatteryState.StandbyBuckets -and $BatteryState.StandbyBuckets.ContainsKey($Package) -and $BatteryState.StandbyBuckets[$Package] -eq 5) {
+        return [pscustomobject]@{ Status = 'allowed'; LabelRu = 'Без ограничений'; Source = 'bucket-exempt' }
+    }
+    return [pscustomobject]@{ Status = 'optimized'; LabelRu = 'Оптимизировано'; Source = 'default' }
 }
 
 function Show-BatteryReport {
@@ -127,12 +222,23 @@ function Show-BatteryReport {
 }
 
 function Set-AppRestricted {
-    param([string]$Package)
+    param(
+        [string]$Package,
+        [switch]$NoSnapshot
+    )
     Ensure-Device
     if (-not (Test-PackageName $Package)) { throw 'Недопустимое имя пакета.' }
+    $scanRow = if ($script:ScanRows) { $script:ScanRows[$Package] } else { $null }
+    if ((Get-Command -Name 'Test-IsBatteryProtectedPackage' -ErrorAction SilentlyContinue) -and (Test-IsBatteryProtectedPackage -Package $Package -Row $scanRow)) {
+        Warn ('Защищённый системный/GMS пакет, ограничение фона пропущено: ' + $Package)
+        return
+    }
     $snap = $null
-    try { $snap = New-RestorePoint -Reason 'battery-restrict' -Packages @($Package) } catch { }
+    if (-not $NoSnapshot) {
+        try { $snap = New-RestorePoint -Reason 'battery-restrict' -Packages @($Package) } catch { }
+    }
     [void](Set-ToolAppOps -Package $Package -Op 'RUN_ANY_IN_BACKGROUND' -Mode 'ignore')
+    Invoke-Sh ('cmd appops set ' + $Package + ' RUN_IN_BACKGROUND ignore') -AllowFail | Out-Null
     if (@(Get-DeviceIdleWhitelist) -contains $Package) {
         [void](Set-ToolDeviceIdle -Package $Package -Remove)
     }

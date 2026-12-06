@@ -12,7 +12,7 @@ $script:NotificationUiPackages = @(
 )
 $script:LastNotifyUiPackage = ''
 
-$script:ImportantPackages = @(
+$script:ImportantPackagesFallback = @(
     'org.telegram.messenger', 'org.telegram.messenger.web', 'com.whatsapp', 'com.viber.voip',
     'com.google.android.gm', 'ru.mail.mailapp', 'ru.yandex.mail', 'com.microsoft.todos',
     'com.vk.im', 'com.yandex.yamb', 'com.google.android.apps.tachyon', 'ru.yandex.telemost',
@@ -20,6 +20,13 @@ $script:ImportantPackages = @(
     'com.idamob.tinkoff.android', 'ru.gazprombank.android.mobilebank.app', 'ru.ozon.fintech.finance',
     'com.google.android.apps.messaging', 'com.google.android.dialer'
 )
+$script:ImportantPackages = @()
+if (Get-Command -Name 'Get-ImportantPackagesFromPresets' -ErrorAction SilentlyContinue) {
+    try { $script:ImportantPackages = @(Get-ImportantPackagesFromPresets) } catch { $script:ImportantPackages = @() }
+}
+if (-not $script:ImportantPackages -or $script:ImportantPackages.Count -eq 0) {
+    $script:ImportantPackages = $script:ImportantPackagesFallback
+}
 
 $script:UiLexiconCache = $null
 
@@ -464,6 +471,17 @@ function Mute-AppNotifications {
     }
     Write-Journal 'notify' $Package 'Notify' 'ok' '' 'allow' $before 'false'
     Ok ('Уведомления выключены: ' + $Package)
+}
+
+function Get-AppNotificationStatus {
+    param($Row)
+    if (-not $Row) { return 'unknown' }
+    if ($Row.PSObject.Properties['NotifyState'] -and $Row.NotifyState) {
+        return [string]$Row.NotifyState
+    }
+    if ($Row.Grant -eq $true) { return 'allowed' }
+    if ($Row.Grant -eq $false) { return 'denied' }
+    return 'unknown'
 }
 
 function Get-NotificationCandidates {
