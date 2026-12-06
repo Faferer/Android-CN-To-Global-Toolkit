@@ -1,5 +1,23 @@
 ﻿# История версий
 
+## 2.6.0 — 06.12.2026
+
+**Поддержка vivo OriginOS 7 / Android 17 (PR #2), `OTA-Pulse`, `ColorGoogle`, Вики для новичков и обновление дизайна**
+
+* **Поддержка vivo OriginOS 7 / Android 17 и исправления ядра (вклад `@SteelFr0st`, PR #2):**
+  * Добавлен профиль `OriginOS 7` / `FuntouchOS`, защитный список `VivoHardBlock`, каталог `config\packages-vivo.csv` (`50+` безопасных кандидатов), разметка экрана уведомлений OriginOS 7, поддержка `-Fallback` в отладке уведомлений для Android 17 и пакетное чтение `appops` (`Get-AppOpsModesBatch`).
+  * Исправлен баг переменной `$Args` -> `$Arguments` в `Write-AdbTrace`, добавлен кэш имён приложений (`Get-AppNames`) и флаг `-NoSnapshot` в `smartads`.
+* **Вики для новичков (`docs\wiki\`) и кнопка «Вики» в интерфейсе (`Gui-WikiDialog`, `Gui-LocalOtaGuideDialog`, улучшенные ToolTips):**
+  * Крупный UX-апгрейд всплывающих подсказок при наведении (`AutoPopDelay = 25 с`, ширина `420 px`, акцентная полоса и пометки `[Безопасно]` / `[Без root]` / `[Только Root]` на кнопках тулбара и вкладки `Root`).
+  * Встроенная пошаговая инструкция **локального обновления ColorOS (.zip)** («Установить на устройство») + **фикс неактивной (серой) кнопки** (отключение Wi-Fi/сети -> системное приложение «Обновление программного обеспечения» -> очистка кэша и данных).
+  * В гайдах Root добавлены ссылки с человеческими пояснениями на **[`ReZygisk`](https://github.com/PerformanC/ReZygisk)** (рекомендуемый стандарт) и **[`KriZygisk`](https://github.com/krilikd-factory/KriZygisk)** (форк для OnePlus / Android 17 / RU WebUI) с предупреждением ставить только один Zygisk.
+* **Добавлены [`OTA Pulse`](https://github.com/RemuruSama/OTA-Pulse) и [`ColorGoogle`](https://github.com/joeyandu/ColorGoogle) (`dev.evoker.homeholdcts`):**
+  * `OTA Pulse`: официальные OTA OnePlus/OPPO/realme, проверка ARB до прошивки и извлечение `init_boot/boot.img` по HTTP range без скачки 8 ГБ.
+  * `ColorGoogle` (активен строго на CN ColorOS 16/17): перенаправление кнопки рабочего стола `Search -> Gemini / Google Search` по ADB (`toolkit.cmd colorgoogle [-Action status|start|stop]`) + совместимость с 4PDA-сборкой `ColorGoogle-16.3.0-Gemini-Search.apk`.
+* **Точная обработка `ColorOS 17` / Android 17 и визуальное обновление GitHub (`README`, `FUNDING.yml`, Releases):**
+  * Обработка `Package ... new state: default` в `Format-AdbError`, ручной фикс «Экран -1» / Quick Glance при отказе `feed_off`, перевод примечаний в `Invoke-PackageToggleBatch` и чёткий чеклист (`Отладка по USB` + `Передача файлов` обязательны).
+  * Новые SVG-баннеры (`assets\readme-banner.svg`, `assets\icon.svg`), единое оформление `README` / `Sponsor this project` и двуязычных заметок релиза.
+
 ## 2.5.5 — 06.12.2026
 
 **Передача ADB в `Morphe Desktop` через `PATH` и автоскачка Google Platform-Tools при отсутствии `adb.exe`**

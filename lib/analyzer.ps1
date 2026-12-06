@@ -768,7 +768,15 @@ function Invoke-DisplayTweaks {
                 return
             }
             $changed = Invoke-PackageToggleBatch -Packages $toDisable -Action 'Disable' -Reason 'feed-off' -Note 'отключение китайского бокового экрана'
-            if ($changed) { Ok 'Боковой экран отключён [Постоянно, после крупного OTA проверить повторно].' } else { Warn 'Боковой экран не удалось отключить — см. ошибки выше.' }
+            if ($changed) {
+                Ok 'Боковой экран отключён [Постоянно, после крупного OTA проверить повторно].'
+            } else {
+                Warn 'Боковой экран не удалось отключить — см. ошибки выше.'
+                $prof = Get-DeviceProfile
+                if ($prof -and $prof.IsColorOs) {
+                    Say 'На ColorOS 16/17 «Экран -1» (Quick Glance) отключается вручную за 5 секунд: зажмите пустое место на рабочем столе -> Ещё -> выключите «Экран -1» / Quick Glance (или используйте Shizuku + Canta).'
+                }
+            }
         }
         'dev_menu' {
             Invoke-Sh 'am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS' -AllowFail | Out-Null

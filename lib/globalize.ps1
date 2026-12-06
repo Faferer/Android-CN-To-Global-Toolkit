@@ -76,7 +76,7 @@ function Invoke-PackageToggleBatch {
             Package = $p
             Action  = $Action
             Name    = $(if ($row) { $row.Name } else { $p })
-            Note    = $Note
+            Note    = $(if ($Note) { T $Note } else { '' })
         })
     }
     if ($steps.Count -eq 0) { return $false }
@@ -593,4 +593,101 @@ function Invoke-PostOtaCli {
         return
     }
     Invoke-DebloatPlan -Steps $steps.ToArray() -Apply -Yes -Fallback:$true -Reason 'post-ota'
+}
+
+function Test-ColorGoogleSupported {
+    param([switch]$Force)
+    $p = Get-DeviceProfile
+    if (-not $Force -and $p -and -not ($p.IsColorOs -and $p.IsCn)) {
+        return $false
+    }
+    return $true
+}
+
+function Get-ColorGoogleStatus {
+    param([switch]$Force)
+    Ensure-Device
+    $p = Get-DeviceProfile
+    $supported = ($Force -or (-not $p) -or ($p.IsColorOs -and $p.IsCn))
+    $pkgPath = (Invoke-Sh 'pm path --user 0 dev.evoker.homeholdcts' -AllowFail | Out-String).Trim()
+    $installed = ($pkgPath -match '^package:')
+    $heySearch = (Invoke-Sh 'pm path --user 0 com.heytap.quicksearchbox' -AllowFail | Out-String).Trim()
+    $statusRaw = ''
+    if ($installed) {
+        $statusRaw = (Invoke-Sh 'content call --uri content://dev.evoker.homeholdcts.desktopsearch --method status' -AllowFail | Out-String).Trim()
+    }
+    return [pscustomobject]@{
+        Supported      = $supported
+        Profile        = $p
+        Installed      = $installed
+        PackagePath    = $pkgPath
+        HeyTapPresent  = ($heySearch -match '^package:')
+        StatusRaw      = $statusRaw
+        AgentRunning   = ($statusRaw -match 'pid=\d+' -and $statusRaw -notmatch 'pid=0\b')
+        Enabled        = ($statusRaw -match 'enabled=true')
+    }
+}
+
+function Start-ColorGoogleAgent {
+    param([switch]$Force)
+    Ensure-Device
+    if (-not (Test-ColorGoogleSupported -Force:$Force)) {
+        Warn 'ColorGoogle предназначен только для китайских прошивок ColorOS 16/17 (OnePlus / OPPO / realme CN с кнопкой Search).'
+        return $false
+    }
+    $u = (Invoke-Sh 'am get-current-user' -AllowFail | Out-String).Trim()
+    if ($u -and $u -ne '0') {
+        Warn 'Переключите телефон на основной профиль владельца (user 0) и повторите.'
+        return $false
+    }
+    $pkgPath = (Invoke-Sh 'pm path --user 0 dev.evoker.homeholdcts' -AllowFail | Out-String).Trim()
+    if ($pkgPath -notmatch 'package:([^\r\n]+)') {
+        Warn 'Сначала установите APK ColorGoogle (dev.evoker.homeholdcts) из Каталога или окна ColorGoogle.'
+        return $false
+    }
+    Head 'Запуск агента ColorGoogle (Desktop Search -> Gemini / Google)'
+    $cmd = 'content call --uri content://dev.evoker.homeholdcts.desktopsearch --method stop >/dev/null 2>&1; ' +
+           'apk=$(pm path --user 0 dev.evoker.homeholdcts | sed -n "s/^package://p" | head -n 1); ' +
+           'test -r "$apk" && CLASSPATH="$apk" nohup app_process / --nice-name=colorgoogle-search dev.evoker.homeholdcts.DesktopSearchAgent </dev/null >/data/local/tmp/colorgoogle-search.log 2>&1 & ' +
+           'sleep 2; content call --uri content://dev.evoker.homeholdcts.desktopsearch --method status; ' +
+           'tail -n 12 /data/local/tmp/colorgoogle-search.log 2>/dev/null || true'
+    $out = (Invoke-Sh $cmd -AllowFail | Out-String).Trim()
+    foreach ($ln in ($out -split "`r?`n")) {
+        if ($ln.Trim()) { Say ('  ' + $ln.Trim()) }
+    }
+    if ($out -match 'pid=\d+' -or $out -match 'enabled=') {
+        Ok 'Агент ColorGoogle запущен [До перезагрузки]. Откройте ColorGoogle -> Desktop search -> Redirect desktop search.'
+        return $true
+    }
+    Warn 'Не удалось подтвердить PID агента — проверьте «Отключить системную оптимизацию» в «Для разработчиков» и лог выше.'
+    return $false
+}
+
+function Stop-ColorGoogleAgent {
+    Ensure-Device
+    Head 'Остановка агента ColorGoogle'
+    $out = (Invoke-Sh 'content call --uri content://dev.evoker.homeholdcts.desktopsearch --method stop' -AllowFail | Out-String).Trim()
+    if ($out) { Say ('  ' + $out) }
+    Ok 'Команда остановки агента ColorGoogle отправлена.'
+}
+
+function Invoke-ColorGoogleCli {
+    param([string]$Action = 'status', [switch]$Force)
+    Ensure-Device
+    $act = if ($Action) { $Action.Trim().ToLowerInvariant() } else { 'status' }
+    if (-not (Test-ColorGoogleSupported -Force:$Force)) {
+        Warn 'ColorGoogle доступен только на CN-прошивках ColorOS (OnePlus / OPPO / realme CN). Передайте -Force для принудительной проверки.'
+        return
+    }
+    switch ($act) {
+        'start' { [void](Start-ColorGoogleAgent -Force:$Force) }
+        'stop'  { Stop-ColorGoogleAgent }
+        default {
+            $st = Get-ColorGoogleStatus -Force:$Force
+            Head 'ColorGoogle (Search рабочего стола -> Gemini / Google)'
+            Say ('  ColorGoogle APK (dev.evoker.homeholdcts): ' + $(if ($st.Installed) { 'установлен' } else { 'НЕ установлен' }))
+            Say ('  HeyTap Global Search (кнопка Search):     ' + $(if ($st.HeyTapPresent) { 'присутствует' } else { 'отсутствует/скрыт' }))
+            Say ('  Статус агента (content call):            ' + $(if ($st.StatusRaw) { $st.StatusRaw } else { 'не отвечает / остановлен' }))
+        }
+    }
 }

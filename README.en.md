@@ -1,13 +1,40 @@
-﻿# Android CN-to-Global Toolkit
+﻿<p align="center">
+  <a href="README.md"><img src="https://img.shields.io/badge/🇷🇺%20Русский-1f2937?style=flat-square" alt="Русский"></a>
+  <a href="README.en.md"><img src="https://img.shields.io/badge/🇬🇧%20English-16a34a?style=flat-square" alt="English"></a>
+  <a href="llms.txt"><img src="https://img.shields.io/badge/🤖%20AI%20%2F%20LLM%20Overview-0f172a?style=flat-square" alt="AI / LLM Overview"></a>
+</p>
 
-[English](README.en.md) · [Русский](README.md) · [AI / LLM Overview](llms.txt)
+<p align="center">
+  <img src="assets/readme-banner.svg" alt="Android CN-to-Global Toolkit — ColorOS 17, OriginOS 7, HyperOS, One UI" width="100%">
+</p>
 
-[![Version](https://img.shields.io/badge/version-2.5.5-1f6f5c)](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases)
-[![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)](docs/REQUIREMENTS.md)
-[![Tests](https://img.shields.io/badge/tests-70%20checks-1f6f5c)](tests/run-tests.ps1)
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+<p align="center"><strong>Universal Windows debloater &amp; CN-to-Global Android tuner — reversible, snapshot-backed.</strong></p>
+<p align="center">🛡️ <b>Core toolkit runs rootless via ADB</b> — plus Root Patch builder, ARB checker, CN Push Boost, and 65+ app catalog.</p>
 
-> **Universal Windows Android debloater & CN->Global tuner** for **ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, Pixel, Samsung, vivo, and custom ROMs**. Formerly `OnePlus16-Toolkit` — all legacy URLs redirect here automatically.
+<p align="center">
+  <img src="https://img.shields.io/badge/COLOROS_17-OXYGENOS_%2F_REALME_UI-16a34a?style=for-the-badge" alt="ColorOS 17 / OxygenOS / Realme UI">
+  <img src="https://img.shields.io/badge/ORIGINOS_7-HYPEROS_%2F_ONE_UI-0f766e?style=for-the-badge" alt="OriginOS 7 / HyperOS / One UI">
+  <img src="https://img.shields.io/badge/ROOTLESS_ADB-PLUS_ROOT_TOOLS-0ea5e9?style=for-the-badge" alt="Rootless ADB + Root Tools">
+  <img src="https://img.shields.io/badge/UI-EN_%2F_RU_%2F_DARK_%2F_LIGHT-f59e0b?style=for-the-badge" alt="EN / RU / Dark / Light">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest"><img src="https://img.shields.io/github/v/release/Faferer/Android-CN-To-Global-Toolkit?style=for-the-badge&logo=github&label=Release&color=16a34a" alt="Release v2.6.0"></a>
+  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Faferer/Android-CN-To-Global-Toolkit/ci.yml?branch=main&style=for-the-badge&logo=github&label=CI%20%E2%80%A2%2073%20checks" alt="CI Tests"></a>
+  <a href="docs/REQUIREMENTS.md"><img src="https://img.shields.io/badge/Windows-10_%2F_11-0078d4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 10 / 11"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge" alt="MIT License"></a>
+  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/stargazers"><img src="https://img.shields.io/github/stars/Faferer/Android-CN-To-Global-Toolkit?style=for-the-badge&logo=github&label=Stars" alt="GitHub Stars"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_Latest-16a34a?style=for-the-badge&logo=github&logoColor=white" alt="Download Latest"></a>
+  <a href="https://boosty.to/faferer"><img src="https://img.shields.io/badge/Boosty-Support-F15F2C?style=for-the-badge&logo=boosty&logoColor=white" alt="Boosty"></a>
+  <a href="#support"><img src="https://img.shields.io/badge/%F0%9F%92%8E_Crypto_%2F_Sponsor-0f766e?style=for-the-badge" alt="Support the project"></a>
+  <a href="docs/wiki/README.md"><img src="https://img.shields.io/badge/%F0%9F%93%96_Beginner_Wiki-0ea5e9?style=for-the-badge" alt="Beginner Wiki"></a>
+  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/issues/new/choose"><img src="https://img.shields.io/badge/%F0%9F%90%9B_Issue_%2F_Support-334155?style=for-the-badge&logo=github&logoColor=white" alt="Open Issue"></a>
+</p>
+
+> **Universal Windows Android debloater & CN->Global tuner** for **ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, OriginOS, FuntouchOS, One UI, Pixel, and custom ROMs**. Formerly `OnePlus16-Toolkit` — all legacy URLs redirect here automatically.
 
 Launch directly via **`AndroidToolkit.exe`** (native icon, zero console flash, open source in `tools\ToolkitLauncher.cs`) or `Start.cmd` / `toolkit.cmd`. Includes full RU / EN interface, Dark & Light themes, and bundled [Medeo Sans & Medeo Mono](https://github.com/DNFDEVS/medeo-font) fonts (SIL OFL 1.1).
 
@@ -49,7 +76,9 @@ level in the window and in `toolkit.cmd check`.
 |---|---|---|
 | OnePlus 16 (PYB110) | ColorOS 17 / Android 17 | tested |
 | Other OnePlus, OPPO, realme | ColorOS / OxygenOS / Realme UI | compatible |
+| vivo / iQOO | OriginOS 7 / FuntouchOS | compatible |
 | Xiaomi, Redmi, POCO | HyperOS 3, MIUI | compatible |
+| Samsung Galaxy | One UI | compatible |
 | Any | LineageOS, crDroid and other custom ROMs | basic features |
 | Other Android | any | analysis, APK install, report |
 
@@ -59,7 +88,8 @@ not been tested. Always review the plan before applying it.
 Package lists are split by family:
 
 * `config\packages.csv` — ColorOS, OxygenOS, Realme UI and common packages;
-* `config\packages-xiaomi.csv` — HyperOS and MIUI.
+* `config\packages-xiaomi.csv` — HyperOS and MIUI;
+* `config\packages-vivo.csv` — OriginOS 7 and FuntouchOS.
 
 Chinese third-party apps are applied only on firmwares with the CN region. Apps you
 installed yourself never appear in a bulk plan.
@@ -253,19 +283,28 @@ docs\                documentation and screenshots
 tests\               automated tests against a fake adb
 ```
 
-## Support the project
+<a id="support"></a>
 
-The program is free and made in spare time. Support is completely voluntary and
-does not change anything about the program: it stays free and open.
+## 💖 Support the project
 
-* **Boosty** — subscription, cards: https://boosty.to/faferer
-* **Crypto**, one-time:
-  * BTC: `bc1qwp2nrjm2354vv4j77n970jnut0xe4yv2xvdmlh`
-  * USDT (Tron network, TRC-20): `TQM6xsNS9j8PGF7EkKpB4dKmKBRdoxaR5S`
-  * SOL (Solana): `57i7bVQH7mjeUepUGPMsPnTVnYaNaRZDLVyLS2hCDkP7`
+The program is completely free and open-source (MIT), built in spare time. Voluntary support helps acquire test hardware and verify new ROM updates.
 
-Check the network before sending: TRC-20 and ERC-20 are different networks, and a
-mistake cannot be undone. Details: `docs\DONATE.md`.
+<p align="center">
+  <a href="https://boosty.to/faferer"><img src="https://img.shields.io/badge/Boosty-Support_via_Card-F15F2C?style=for-the-badge&logo=boosty&logoColor=white" alt="Boosty"></a>
+  <a href="docs/DONATE.md"><img src="https://img.shields.io/badge/%F0%9F%93%84_Details-DONATE.md-1f6f5c?style=for-the-badge" alt="DONATE.md"></a>
+</p>
+
+<details>
+<summary><b>💎 Crypto</b> — BTC · USDT (TRC-20) · SOL</summary>
+
+| Asset | Network | Address |
+|:--|:--|:--|
+| <img src="https://img.shields.io/badge/BTC-F7931A?style=flat-square&logo=bitcoin&logoColor=white" alt="BTC"> | Bitcoin (SegWit) | `bc1qwp2nrjm2354vv4j77n970jnut0xe4yv2xvdmlh` |
+| <img src="https://img.shields.io/badge/USDT-26A17B?style=flat-square&logo=tether&logoColor=white" alt="USDT"> | TRON · TRC-20 | `TQM6xsNS9j8PGF7EkKpB4dKmKBRdoxaR5S` |
+| <img src="https://img.shields.io/badge/SOL-9945FF?style=flat-square&logo=solana&logoColor=white" alt="SOL"> | Solana (+ SPL / USDC) | `57i7bVQH7mjeUepUGPMsPnTVnYaNaRZDLVyLS2hCDkP7` |
+
+<sub>Double-check the network before sending: TRC-20 and ERC-20 are different networks, and a mistake cannot be undone. Details: <a href="docs/DONATE.md">docs/DONATE.md</a>.</sub>
+</details>
 
 ## Credits & Third-Party Projects
 

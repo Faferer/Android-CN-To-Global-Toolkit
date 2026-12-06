@@ -626,6 +626,24 @@
       "note_en": "Reliable open-source alarm, timer, and stopwatch app"
     },
     {
+      "id": "ota_pulse",
+      "title": "OTA Pulse (прошивки OnePlus / OPPO / realme, ARB и boot.img)",
+      "title_en": "OTA Pulse (OnePlus / OPPO / realme OTAs, ARB & boot.img)",
+      "category": "foss",
+      "group": "system",
+      "tags": ["ota", "firmware", "arb", "oneplus", "oppo", "realme", "init_boot", "root", "прошивка"],
+      "package": "com.abhinav.otapulse",
+      "cn_pkg": "",
+      "safe_keep_cn": true,
+      "source_type": "github_release",
+      "repo": "RemuruSama/OTA-Pulse",
+      "asset_regex": "OTA-Pulse.*\\.apk$",
+      "file": "OTA-Pulse.apk",
+      "icon_url": "",
+      "note": "Официальные OTA OnePlus/OPPO/realme, проверка ARB и вытаскивание init_boot/boot.img без скачки всего архива 8 ГБ (RemuruSama/OTA-Pulse)",
+      "note_en": "Fetch official OnePlus/OPPO/realme OTAs, check XBL ARB, and extract init_boot/boot.img from remote payload.bin without full 8 GB downloads"
+    },
+    {
       "id": "cromite",
       "title": "Cromite (браузер с AdBlock)",
       "title_en": "Cromite (Privacy Browser + AdBlock)",
@@ -1099,6 +1117,24 @@
       "icon_url": "",
       "note": "Файловый менеджер Google (ColorOS-Globalizer v17.0.1.203)",
       "note_en": "Google File Manager (ColorOS-Globalizer v17.0.1.203)"
+    },
+    {
+      "id": "colorgoogle",
+      "title": "ColorGoogle (Search рабочего стола -> Gemini / Google для ColorOS CN)",
+      "title_en": "ColorGoogle (CN ColorOS Desktop Search -> Gemini / Google)",
+      "category": "global",
+      "group": "global",
+      "tags": ["coloros", "cn", "gemini", "search", "oneplus", "oppo", "realme", "assistant"],
+      "package": "dev.evoker.homeholdcts",
+      "cn_pkg": "",
+      "safe_keep_cn": true,
+      "source_type": "github_release",
+      "repo": "joeyandu/ColorGoogle",
+      "asset_regex": "^ColorGoogle-[0-9.]+\\.apk$",
+      "file": "ColorGoogle.apk",
+      "icon_url": "",
+      "note": "Только для CN ColorOS 16/17 (OnePlus/OPPO/realme CN): перенаправляет кнопку Search рабочего стола в Gemini / Google Search (joeyandu/ColorGoogle)",
+      "note_en": "CN ColorOS 16/17 only (OnePlus/OPPO/realme CN): redirects the desktop Search button to Gemini / Google Search (joeyandu/ColorGoogle)"
     },
     {
       "id": "android_auto",

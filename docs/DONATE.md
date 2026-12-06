@@ -6,6 +6,10 @@
 
 ## Boosty
 
+<p align="left">
+  <a href="https://boosty.to/faferer"><img src="https://img.shields.io/badge/Boosty-%D0%9F%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%B0%D1%82%D1%8C_%D0%BA%D0%B0%D1%80%D1%82%D0%BE%D0%B9-F15F2C?style=for-the-badge&logo=boosty&logoColor=white" alt="Boosty"></a>
+</p>
+
 https://boosty.to/faferer
 
 Подписка, оплата картами. Уровни подписки задаются на стороне Boosty.
@@ -15,10 +19,10 @@ https://boosty.to/faferer
 Разовые переводы, без подписки.
 
 | Актив | Сеть | Адрес |
-|---|---|---|
-| BTC | Bitcoin, нативный SegWit | `bc1qwp2nrjm2354vv4j77n970jnut0xe4yv2xvdmlh` |
-| USDT | Tron (TRC-20) | `TQM6xsNS9j8PGF7EkKpB4dKmKBRdoxaR5S` |
-| SOL | Solana | `57i7bVQH7mjeUepUGPMsPnTVnYaNaRZDLVyLS2hCDkP7` |
+|:--|:--|:--|
+| <img src="https://img.shields.io/badge/BTC-F7931A?style=flat-square&logo=bitcoin&logoColor=white" alt="BTC"> | Bitcoin, нативный SegWit | `bc1qwp2nrjm2354vv4j77n970jnut0xe4yv2xvdmlh` |
+| <img src="https://img.shields.io/badge/USDT-26A17B?style=flat-square&logo=tether&logoColor=white" alt="USDT"> | Tron (TRC-20) | `TQM6xsNS9j8PGF7EkKpB4dKmKBRdoxaR5S` |
+| <img src="https://img.shields.io/badge/SOL-9945FF?style=flat-square&logo=solana&logoColor=white" alt="SOL"> | Solana (+ SPL / USDC) | `57i7bVQH7mjeUepUGPMsPnTVnYaNaRZDLVyLS2hCDkP7` |
 
 На адрес Solana можно присылать и токены стандарта SPL, например USDC в сети
 Solana.

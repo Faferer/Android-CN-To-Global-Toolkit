@@ -576,6 +576,9 @@ function Gui-RefreshCapabilityStates {
                 'coloros_dots' {
                     if (-not $p.IsColorOs) { $enabled = $false; $suffix = ' [Только ColorOS]'; $hint = 'Поиск по точкам и отключение Breeno с кнопки питания работают только на прошивках ColorOS / OPPO / OnePlus CN.' }
                 }
+                'coloros_cn_search' {
+                    if (-not ($p.IsColorOs -and $p.IsCn)) { $enabled = $false; $suffix = ' [Только ColorOS CN]'; $hint = '[Не требуется] ColorGoogle (Search -> Gemini / Google) рассчитан только на китайские прошивки ColorOS 16/17 (OnePlus / OPPO / realme CN).' }
+                }
                 'coloros_global' {
                     $romLbl = if ($p.RomName) { $p.RomName } else { $p.Family }
                     if (-not $p.IsColorOs) { $enabled = $false; $suffix = ' [Только ColorOS]'; $hint = ('На ' + $romLbl + ' пакеты глобализации ColorOS отсутствуют — используйте Чеклист твиков или Умную рекламорезку.') }
@@ -1475,6 +1478,7 @@ public class Op16Dpi {
     $btnFind.Margin = New-Object Windows.Forms.Padding(0, (S 2), (S 6), 0)
     $btnFind.FlatStyle = 'Flat'
     $btnFind.Add_Click({ Gui-Find })
+    Set-UiTooltip -Control $btnFind -Text '[Безопасно] Ищет телефон по USB или Wi-Fi ADB и сразу подсказывает, если висит запрос «Разрешить отладку» или выключена передача файлов.'
     $flow.Controls.Add($btnFind)
     $script:Gui.Buttons.Add($btnFind)
     Register-Themed -Control $btnFind -Role 'button'
@@ -1486,15 +1490,16 @@ public class Op16Dpi {
     $btnScan.Margin = New-Object Windows.Forms.Padding(0, (S 2), (S 6), 0)
     $btnScan.FlatStyle = 'Flat'
     $btnScan.Add_Click({ Gui-Scan })
+    Set-UiTooltip -Control $btnScan -Text '[Безопасно · только чтение] Определяет модель, прошивку, регион (CN/Global), индекс ARB, root (su) и собирает список программ без каких-либо изменений на телефоне.'
     $flow.Controls.Add($btnScan)
     $script:Gui.Buttons.Add($btnScan)
     Register-Themed -Control $btnScan -Role 'accent'
 
     $btnHelp = New-Object System.Windows.Forms.Button
     $btnHelp.Text = 'Справка'
-    $btnHelp.Width = (S 90)
+    $btnHelp.Width = (S 86)
     $btnHelp.Height = (S 28)
-    $btnHelp.Margin = New-Object Windows.Forms.Padding(0, (S 2), (S 10), 0)
+    $btnHelp.Margin = New-Object Windows.Forms.Padding(0, (S 2), (S 6), 0)
     $btnHelp.FlatStyle = 'Flat'
     $btnHelp.Add_Click({
         $text = "1. Подключите телефон, включите отладку по USB и подтвердите запрос.`r`n" +
@@ -1502,14 +1507,28 @@ public class Op16Dpi {
                 "3. «Очистка»: отметьте приложения, выберите «Убирать» или «Отключать», примените.`r`n" +
                 "4. «Уведомления»: отметьте нужные приложения и включите. Экран должен быть разблокирован.`r`n" +
                 "5. «Батарея»: отметьте приложения и разрешите работу без ограничений.`r`n" +
-                "6. «Сервис»: GMS, реклама, автозапуск, часы, APK, root, ROM.`r`n" +
-                "7. Если что-то не так — вкладка «Откат» или «Вернуть всё».`r`n`r`n" +
+                "6. «Сервис»: GMS, реклама, автозапуск, часы, APK, ColorGoogle, CN Пуш-буст.`r`n" +
+                "7. «Вики» рядом со Справкой — простым языком про Shizuku, Root, Zygisk и обновление OTA.`r`n" +
+                "8. Если что-то не так — вкладка «Откат» или «Вернуть всё».`r`n`r`n" +
                 "Программа меняет настройки телефона на ваш страх и риск. Подробности — README.md и docs\."
         $null = Show-Msg $text, 'Краткая инструкция', 'OK', 'Information'
     })
+    Set-UiTooltip -Control $btnHelp -Text '[Безопасно] Короткая памятка из 8 шагов: с чего начать на новом телефоне и как откатить изменения.'
     $flow.Controls.Add($btnHelp)
     $script:Gui.Buttons.Add($btnHelp)
     Register-Themed -Control $btnHelp -Role 'button'
+
+    $btnWiki = New-Object System.Windows.Forms.Button
+    $btnWiki.Text = 'Вики'
+    $btnWiki.Width = (S 74)
+    $btnWiki.Height = (S 28)
+    $btnWiki.Margin = New-Object Windows.Forms.Padding(0, (S 2), (S 10), 0)
+    $btnWiki.FlatStyle = 'Flat'
+    $btnWiki.Add_Click({ Gui-WikiDialog })
+    Set-UiTooltip -Control $btnWiki -Text '[Для новичков] Понятный словарь без сложных терминов: без root vs Root, Shizuku, Zygisk (ReZygisk/KriZygisk), ARB и инструкция локального обновления ColorOS (серая кнопка).'
+    $flow.Controls.Add($btnWiki)
+    $script:Gui.Buttons.Add($btnWiki)
+    Register-Themed -Control $btnWiki -Role 'button'
 
     $badge = New-Object System.Windows.Forms.Label
     $badge.Text = 'Не проверено'
@@ -1520,6 +1539,7 @@ public class Op16Dpi {
     $badge.BackColor = $theme.Muted
     $badge.ForeColor = [Drawing.Color]::White
     $badge.Margin = New-Object Windows.Forms.Padding((S 2), (S 4), (S 10), 0)
+    Set-UiTooltip -Control $badge -Text '[Статус проверки] Показывает уровень совместимости устройства после нажатия «Анализировать».'
     $flow.Controls.Add($badge)
     $script:Gui.DeviceBadge = $badge
 
@@ -2157,11 +2177,12 @@ public class Op16Dpi {
         (New-ServiceButton 'HyperOS / MIUI / OriginOS: открыть экран автозапуска' { Gui-Run 'Автозапуск' { Invoke-Autostart } } -CapKey 'xiaomi' -Hint 'Для Xiaomi (HyperOS / MIUI) и vivo / iQOO (OriginOS / FuntouchOS): открывает экран «Автозапуск», чтобы мессенджеры и будильники не убивались в фоне. [Постоянно после включения на экране]'),
         (New-ServiceButton 'ColorOS: поиск по точкам и Breeno с кнопки' {
             Gui-Run 'Твики ColorOS' { Enable-Search; Disable-PowerAssistant; Gui-FillRestore }
-        } -CapKey 'coloros_dots' -Hint 'Только для ColorOS CN / совместимых сборок: возвращает глобальный поиск по точкам рабочего стола и отвязывает Breeno от кнопки питания. На Global OxygenOS обычно не требуется. [Постоянно]'),
+        } -CapKey 'coloros_dots' -Hint '[Без root · с откатом] Только для ColorOS CN: возвращает поиск по точкам рабочего стола и отвязывает Breeno от кнопки питания. [Постоянно]'),
+        (New-ServiceButton 'ColorOS CN: Search рабочего стола -> Gemini / Google' { Gui-ColorGoogleDialog } -CapKey 'coloros_cn_search' -Hint '[Без root · до перезагрузки] Для ColorOS 16/17 CN (OnePlus / OPPO / realme CN): кнопка Search рабочего стола начинает открывать Gemini или Google вместо китайского поиска HeyTap (joeyandu/ColorGoogle).'),
         (New-ServiceButton 'Роли Google (Звонилка / SMS / Chrome) и Circle' {
             Gui-Run 'Google' { Invoke-GoogleRoles; Show-CircleInfo }
-        } -Hint 'Назначает приложения Google по умолчанию (cmd role), добавляет Google Поиск (googlequicksearchbox) в Doze whitelist для быстрого Circle to Search и даёт гайд Key Mapper + MiCTS для CN ColorOS 16/17. [Постоянно]'),
-        (New-ServiceButton 'CN Пуш-буст (ColorOS / HyperOS / OriginOS)' { Gui-CnPushBoostDialog } -Hint 'Без установки сторонних APK: снимает Doze/фон для GMS и сторонних программ, отключает use_freezer и phantom_procs, добавляет приложения в AOD-список OriginOS и показывает чеклист. [Постоянно, проверить после OTA]')
+        } -Hint '[Без root · с откатом] Назначает приложения Google по умолчанию (cmd role), добавляет Google Поиск (googlequicksearchbox) в Doze whitelist для Circle to Search и даёт гайд Key Mapper + MiCTS. [Постоянно]'),
+        (New-ServiceButton 'CN Пуш-буст (ColorOS / HyperOS / OriginOS)' { Gui-CnPushBoostDialog } -Hint '[Без root · для пушей] Снимает заморозку кеша и фон для GMS/мессенджеров (взамен CrossProfileTestApp), добавляет AOD-список для OriginOS и показывает чеклист. [Постоянно, проверить после OTA]')
     )
 
     $gNetLocale = Gui-ServiceGroup -Title 'Сеть, часы и ввод с ПК' -Buttons @(
@@ -2229,7 +2250,7 @@ public class Op16Dpi {
             $rootBanner.MaximumSize = New-Object Drawing.Size($w, 0)
         } catch { }
     })
-    Set-GuiText -Control $rootBanner -RuText 'Нажмите «Анализировать» сверху, чтобы проверить наличие Root (su), состояние загрузчика и совместимость модулей.'
+    Set-GuiText -Control $rootBanner -RuText 'Важно для новичков: 90% очистки, уведомлений и глобализации работают БЕЗ root (на соседних вкладках). Ниже — сначала безопасные проверки (ARB, загрузчик, локальное OTA), а в правом столбце — функции для тех, кто осознанно получил Root (su).'
     $rootBannerWrap.Controls.Add($rootBanner)
     $script:Gui.RootBanner = $rootBanner
     $rootLay.Controls.Add($rootBannerWrap, 0, 0)
@@ -2242,18 +2263,11 @@ public class Op16Dpi {
     $rootQuickStrip.BackColor = $theme.Back
     Register-Themed -Control $rootQuickStrip -Role 'back'
     foreach ($rq in @(
-        @{ Text = 'Разблокировка + ARB'; W = 160; Acc = $true;  Click = { Gui-UnlockPrepDialog } },
-        @{ Text = 'Гайды Root / Temp-Root'; W = 180; Acc = $true; Click = { Gui-RootGuideDialog } },
-        @{ Text = 'Прошивки: Unlock -> ROM'; W = 180; Acc = $false; Click = { Gui-RomGuideDialog } },
-        @{ Text = 'Промпт для ИИ (Root/Unlock)'; W = 215; Acc = $false; Click = { Invoke-GuiAiPromptCopy } },
-        @{ Text = 'Поиск гайда модели (XDA)'; W = 185; Acc = $false; Click = {
-            $qParts = @('bootloader unlock')
-            if ($script:DeviceProfile) {
-                $qParts = @($script:DeviceProfile.Family, $script:DeviceProfile.Model, $script:DeviceProfile.Device, 'bootloader unlock') | Where-Object { $_ -and $_ -ne 'Другое' }
-            }
-            $url = 'https://xdaforums.com/search/?q=' + [uri]::EscapeDataString(($qParts -join ' '))
-            try { Start-Process -FilePath $url } catch { }
-        } }
+        @{ Text = 'Разблокировка + ARB'; W = 160; Acc = $true; Hint = '[Безопасно · ничего не меняет] Проверяет, заблокирован ли загрузчик, можно ли его открыть на вашей модели и какой индекс ARB у OnePlus (защита от отката).'; Click = { Gui-UnlockPrepDialog } },
+        @{ Text = 'Гайды Root / Temp-Root'; W = 180; Acc = $true; Hint = '[Инфо + ссылки] Простым языком объясняет Shizuku (без root), KernelSU/APatch/Magisk, Zygisk (ReZygisk / KriZygisk) и ссылки на официальные гайды GitHub.'; Click = { Gui-RootGuideDialog } },
+        @{ Text = 'Прошивки: Unlock -> ROM'; W = 180; Acc = $false; Hint = '[Безопасно · только справка] Ищет кастомные прошивки под вашу модель и показывает 2-шаговый маршрут (Этап 1: Unlock -> Этап 2: Установка ROM).'; Click = { Gui-RomGuideDialog } },
+        @{ Text = 'Локальное OTA + серая кнопка'; W = 195; Acc = $false; Hint = '[Инструкция] Пошагово: как установить официальный .zip прошивки через «Обновление ПО -> Установить на устройство» и оживить серую кнопку.'; Click = { Gui-LocalOtaGuideDialog } },
+        @{ Text = 'Промпт для ИИ (Root/Unlock)'; W = 205; Acc = $false; Hint = '[Безопасно] Копирует в буфер готовую подсказку с параметрами вашего телефона — вставьте в ChatGPT/Claude/Gemini и получите личную пошаговую инструкцию.'; Click = { Invoke-GuiAiPromptCopy } }
     )) {
         $rqb = New-Object System.Windows.Forms.Button
         $rqb.Text = $rq.Text
@@ -2262,6 +2276,7 @@ public class Op16Dpi {
         $rqb.Margin = New-Object Windows.Forms.Padding(0, 0, (S 6), (S 4))
         $rqb.FlatStyle = 'Flat'; $rqb.Cursor = [Windows.Forms.Cursors]::Hand
         $rqb.Add_Click($rq.Click)
+        if ($rq.Hint) { Set-UiTooltip -Control $rqb -Text $rq.Hint }
         $rootQuickStrip.Controls.Add($rqb)
         $script:Gui.Buttons.Add($rqb)
         Register-Themed -Control $rqb -Role $(if ($rq.Acc) { 'accent' } else { 'button' })
@@ -2286,12 +2301,13 @@ public class Op16Dpi {
 
     # Важно: блок Разблокировки и Гайдов ставим ПЕРВЫМ, чтобы на любом экране/DPI он был виден сразу без прокрутки вправо.
     $gRootPrep = Gui-ServiceGroup -Title 'Загрузчик, ARB, получение Root и прошивка' -Buttons @(
-        (New-ServiceButton 'Подготовка к разблокировке + ARB (все бренды)' { Gui-UnlockPrepDialog } -Accent -Hint 'Без root: проверяет состояние загрузчика, индекс ARB для OnePlus (oparb.pages.dev), Knox для Samsung, правила Xiaomi/vivo/Honor/Pixel и 12 служб Deep Testing.'),
-        (New-ServiceButton 'Прошивки: Этап 1 Unlock -> Этап 2 Установка ROM' { Gui-RomGuideDialog } -Accent -Hint 'Сначала проверяет разблокировку загрузчика именно для вашей модели и даёт гайд по unlock, а затем — пошаговую инструкцию установки кастомной прошивки (Recovery -> Format Data -> adb sideload).'),
-        (New-ServiceButton 'Получить Root / Temp-Root (гайды GitHub + XDA)' { Gui-RootGuideDialog } -Hint 'Открывает официальные гайды получения Root и временного Root на GitHub (KernelSU, APatch, Magisk, OnePlus16-Jailbreak, Shizuku) и поиск под вашу модель.'),
-        (New-ServiceButton 'Проверить совместимость ядра (GKI) и Deep Testing' { Gui-Run 'Root и Deep Testing' { Show-RootInfo; Invoke-DeepTestingPrep } } -Hint 'Без root: проверяет версию ядра GKI (android12–17), состояние bootloader и активность 12 служб OPPO/HeyTap, нужных для заявки Deep Testing.'),
-        (New-ServiceButton 'Вернуть 12 служб Deep Testing (OPPO / OnePlus)' { Gui-Run 'Deep Testing' { Invoke-DeepTestingPrep -Apply; Gui-FillRestore } } -Hint 'Без root: включает обратно отключённые системные службы OPPO/HeyTap (аккаунт, OTA, Deep Testing), чтобы подать заявку на разблокировку загрузчика. [Постоянно]'),
-        (New-ServiceButton 'Найти кастомные прошивки сейчас (ROM Watch)' { Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @(); Gui-UpdateJournal } } -Hint 'Проверяет GitHub, LineageOS Wiki и crDroid на наличие кастомных прошивок под модель и кодовое имя устройства (результаты и маршрут Unlock -> ROM выводятся в журнал справа).'),
+        (New-ServiceButton 'Подготовка к разблокировке + ARB (все бренды)' { Gui-UnlockPrepDialog } -Accent -Hint '[Без root · проверка] Проверяет состояние загрузчика, индекс ARB для OnePlus (oparb.pages.dev), Knox для Samsung, правила Xiaomi/vivo/Honor/Pixel и 12 служб Deep Testing.'),
+        (New-ServiceButton 'Прошивки: Этап 1 Unlock -> Этап 2 Установка ROM' { Gui-RomGuideDialog } -Accent -Hint '[Без root · справка] Проверяет разблокировку загрузчика именно для вашей модели и даёт 2-шаговый маршрут: Unlock -> Установка кастомной прошивки.'),
+        (New-ServiceButton 'Локальное обновление ColorOS (.zip) + фикс серой кнопки' { Gui-LocalOtaGuideDialog } -Hint '[Без root · пошаговая памятка] Инструкция установки скачанного .zip через «Обновление ПО -> Установить на устройство» и оживления неактивной (серой) кнопки через отключение сети + сброс данных Обновления ПО.'),
+        (New-ServiceButton 'Получить Root / Temp-Root (гайды GitHub + XDA + Zygisk)' { Gui-RootGuideDialog } -Hint '[Ссылки + пояснения] Показывает совместимость ядра (GKI) и официальные гайды: Shizuku (без root), KernelSU/APatch/Magisk, ReZygisk и KriZygisk (ставить строго ОДИН!).'),
+        (New-ServiceButton 'Проверить совместимость ядра (GKI) и Deep Testing' { Gui-Run 'Root и Deep Testing' { Show-RootInfo; Invoke-DeepTestingPrep } } -Hint '[Без root · только диагностика] Проверяет версию ядра GKI (android12–17), состояние bootloader и активность 12 служб OPPO/HeyTap для Deep Testing.'),
+        (New-ServiceButton 'Вернуть 12 служб Deep Testing (OPPO / OnePlus)' { Gui-Run 'Deep Testing' { Invoke-DeepTestingPrep -Apply; Gui-FillRestore } } -Hint '[Без root · с откатом] Включает обратно отключённые службы OPPO/HeyTap (аккаунт, OTA, Deep Testing), чтобы подать заявку на разблокировку загрузчика. [Постоянно]'),
+        (New-ServiceButton 'Найти кастомные прошивки сейчас (ROM Watch)' { Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @(); Gui-UpdateJournal } } -Hint '[Без root · поиск онлайн] Проверяет GitHub, LineageOS Wiki и crDroid на наличие кастомных прошивок под модель и кодовое имя устройства.'),
         (New-ServiceButton 'Автопроверка ROM: Вкл / Список найденных' {
             $ans = Show-Msg 'Включить ежедневную фоновую проверку новых прошивок (Windows Планировщик в 12:00)? Нажмите «Нет», чтобы показать уже найденные записи.', 'ROM Watch', 'YesNo', 'Question'
             if ($ans -eq 'Yes') { Gui-Run 'ROM watch' { Invoke-RomWatch -Arguments @('-Register'); Gui-UpdateJournal } }
@@ -3141,10 +3157,11 @@ function Gui-RootGuideDialog {
     $lblStat.Margin = New-Object Windows.Forms.Padding(0, 0, 0, (S 8))
     $lay.Controls.Add($lblStat, 0, 0)
 
-    $intro = (T ("Поддерживаются любые Android-устройства (OnePlus / OPPO / realme / Xiaomi / Pixel / Samsung):`r`n" +
-        "• Shizuku (без root): даёт shell-права приложениям вроде Canta / OwnDroid — установка в 1 клик ниже.`r`n" +
-        "• KernelSU / APatch / Magisk: постоянный root для устройств с разблокированным загрузчиком (GKI 5.10+ -> KernelSU).`r`n" +
-        "• Temp-Root / CVE-эксплойты (без разблокировки, до перезагрузки): проверьте совместимость ядра перед запуском."))
+    $intro = (T ("Простым языком — что и зачем (не пугайтесь терминов):`r`n" +
+        "• Shizuku (БЕЗ root и без риска): не взлом, а временные shell-права по ADB для Canta / OwnDroid. Гарантия и банки не страдают.`r`n" +
+        "• Temp-Root: права root только в памяти до перезагрузки (без разблокировки загрузчика, только для редких старых сборок с CVE).`r`n" +
+        "• KernelSU / APatch / Magisk (постоянный root): требуют разблокировки загрузчика (стирает данные) и влияют на Play Integrity / банки.`r`n" +
+        "• Zygisk (ReZygisk или KriZygisk): нужен в KernelSU/APatch, чтобы работал LSPosed. Внимание: ставьте ТОЛЬКО ОДИН Zygisk!"))
     $lblIntro = New-Object System.Windows.Forms.Label
     $lblIntro.Text = $intro
     $lblIntro.UseMnemonic = $false
@@ -3179,7 +3196,9 @@ function Gui-RootGuideDialog {
         @{ Label = 'APatch — root в ядре/Android для любых boot.img (bmax121/APatch)'; Url = 'https://github.com/bmax121/APatch' },
         @{ Label = 'Magisk — классический root для всех Android (topjohnwu/Magisk)'; Url = 'https://github.com/topjohnwu/Magisk' },
         @{ Label = 'Shizuku — расширенные права по ADB без root (RikkaApps/Shizuku)'; Url = 'https://github.com/RikkaApps/Shizuku' },
-        @{ Label = 'LSPosed / Vector — модули для root (JingMatrix/LSPosed)'; Url = 'https://github.com/JingMatrix/LSPosed' }
+        @{ Label = 'ReZygisk — рекомендуемый открытый Zygisk для KSU/APatch/Magisk (PerformanC)'; Url = 'https://github.com/PerformanC/ReZygisk' },
+        @{ Label = 'KriZygisk — форк для OnePlus, Android 16/17, SUSFS и с RU WebUI (ставить ОДИН!)'; Url = 'https://github.com/krilikd-factory/KriZygisk' },
+        @{ Label = 'LSPosed / Vector — модули для root, требует Zygisk (JingMatrix/LSPosed)'; Url = 'https://github.com/JingMatrix/LSPosed' }
     )) { $guides.Add($gBase) }
     if ($script:DeviceProfile) {
         if ($script:DeviceProfile.Model -eq 'PYB110') {
@@ -3190,10 +3209,14 @@ function Gui-RootGuideDialog {
         if ($script:DeviceProfile.IsXiaomi -or $script:DeviceProfile.Family -eq 'Xiaomi') {
             $guides.Add(@{ Label = 'HyperOS / MIUI Bootloader Bypass & Unlock (MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass)'; Url = 'https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass' })
         }
+        if ($script:DeviceProfile.IsColorOs -or ($script:DeviceProfile.Family -match 'OnePlus|OPPO|realme')) {
+            $guides.Add(@{ Label = 'OTA Pulse — скачка OTA, проверка ARB и init_boot.img (RemuruSama/OTA-Pulse)'; Url = 'https://github.com/RemuruSama/OTA-Pulse' })
+        }
         if ($script:DeviceProfile.Device) {
             $guides.Add(@{ Label = ("LineageOS Wiki — прошивки и Recovery для $($script:DeviceProfile.Device)"); Url = ('https://wiki.lineageos.org/devices/' + [uri]::EscapeDataString($script:DeviceProfile.Device) + '/') })
         }
     } else {
+        $guides.Add(@{ Label = 'OTA Pulse — скачка OTA, проверка ARB и init_boot.img (RemuruSama/OTA-Pulse)'; Url = 'https://github.com/RemuruSama/OTA-Pulse' })
         $guides.Add(@{ Label = 'HyperOS / MIUI Bootloader Bypass & Unlock (MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass)'; Url = 'https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass' })
     }
     foreach ($g in $guides) {
