@@ -11,7 +11,7 @@ function Get-CsvRows {
         $isCn = [bool]$Profile.IsCn
     }
     $map = @{}
-    foreach ($file in @('packages.csv', 'packages-xiaomi.csv')) {
+    foreach ($file in @('packages.csv', 'packages-xiaomi.csv', 'packages-vivo.csv')) {
         $path = Get-ConfigFile $file
         if (-not (Test-Path -LiteralPath $path)) { continue }
         foreach ($r in (Import-Csv -LiteralPath $path -Encoding UTF8)) {
@@ -68,6 +68,13 @@ $script:StaticKeep = @{
     'com.baidu.input_oppo'              = 'Клавиатура Baidu'
     'com.sohu.inputmethod.sogouoem'     = 'Клавиатура Sogou'
     'com.iflytek.inputmethod'           = 'Клавиатура iFlytek'
+    'com.bbk.appstore'                  = 'V-Appstore (магазин vivo)'
+    'com.bbk.cloud'                     = 'Облако vivo'
+    'com.android.BBKClock'              = 'Будильник и таймеры vivo'
+    'com.vivo.gallery'                  = 'Галерея vivo'
+    'com.vivo.backuprestore'            = 'Резервное копирование vivo'
+    'com.vivo.easyshare'                = 'EasyShare (перенос данных vivo)'
+    'com.baidu.input_vivo'              = 'Клавиатура Baidu (vivo)'
 }
 
 # Пакеты, которые нельзя трогать ни при каких условиях: телефон может не загрузиться.
@@ -268,6 +275,13 @@ function Remove-PackageSafe {
         }
     }
 
+    if ($Fallback -and $script:UninstallRestricted -and $restorable) {
+        Write-Ui '  Android 17: системные пакеты нельзя удалить без root; отключаю пакет' 'warn'
+        $out2 = Invoke-Sh ('pm disable-user --user 0 ' + $Package) -AllowFail
+        if ($out2 -notmatch 'disabled') { throw $out2 }
+        return [pscustomobject]@{ Action = 'Disable'; Result = $out2 }
+    }
+
     $out = Invoke-Sh ('pm uninstall -k --user 0 ' + $Package) -AllowFail
     if ($out -match 'Success') { return [pscustomobject]@{ Action = 'Remove'; Result = 'Success' } }
     if (-not $Fallback) { throw $out }
@@ -347,14 +361,15 @@ function Invoke-DebloatPlan {
         [switch]$Apply,
         [switch]$Yes,
         [bool]$Fallback = $true,
-        [string]$Reason = 'plan'
+        [string]$Reason = 'plan',
+        [switch]$NoSnapshot
     )
     if (-not $Steps -or $Steps.Count -eq 0) { Warn 'Нечего делать.'; return }
     Head ('План: ' + $Steps.Count + ' действий')
     foreach ($s in $Steps) {
         $label = if ($s.Package) { [string]$s.Package } else { [string]$s.Name }
         $line = ('  ' + (Format-Action $s.Action)).PadRight(20) + $label.PadRight(44) + [string]$s.Name
-        if ($s.Note) { $line += '  (' + $s.Note + ')' }
+        if ($s.Note -and $s.Note -ne [string]$s.Name) { $line += '  (' + $s.Note + ')' }
         Say $line
     }
     if (-not $Apply) {
@@ -367,22 +382,26 @@ function Invoke-DebloatPlan {
         if ($ans -ne 'yes') { Warn 'Отменено.'; return }
     }
 
+    $script:LastPlanSummary = $null
     $lock = Enter-DeviceLock
     try {
         $snap = $null
-        $snapFatal = $null
-        try {
-            $snap = New-RestorePoint -Reason $Reason -Packages @($Steps | ForEach-Object { [string]$_.Package } | Where-Object { $_ })
-        } catch {
-            $errMsg = $_.Exception.Message
-            $friendly = Format-AdbError $errMsg
-            Warn ('Не удалось сделать точку восстановления: ' + $friendly)
-            if ($errMsg -match 'adb не ответил|did not respond|offline|unauthorized|protocol fault|closed|не найден|not found') {
-                $snapFatal = $friendly
+        $snap = $null
+        if (-not $NoSnapshot) {
+            $snapFatal = $null
+            try {
+                $snap = New-RestorePoint -Reason $Reason -Packages @($Steps | ForEach-Object { [string]$_.Package } | Where-Object { $_ })
+            } catch {
+                $errMsg = $_.Exception.Message
+                $friendly = Format-AdbError $errMsg
+                Warn ('Не удалось сделать точку восстановления: ' + $friendly)
+                if ($errMsg -match 'adb не ответил|did not respond|offline|unauthorized|protocol fault|closed|не найден|not found') {
+                    $snapFatal = $friendly
+                }
             }
+            if ($snapFatal) { throw $snapFatal }
+            if ($snap) { Say ('Точка восстановления: ' + $snap.Id) }
         }
-        if ($snapFatal) { throw $snapFatal }
-        if ($snap) { Say ('Точка восстановления: ' + $snap.Id) }
 
         $installed = if ($snap -and $snap.PSObject.Properties['Installed'] -and $snap.Installed) { $snap.Installed } else { Get-PackageSet }
         $disabled  = if ($snap -and $snap.PSObject.Properties['Disabled']  -and $snap.Disabled)  { $snap.Disabled }  else { Get-PackageSet @('-d') }
@@ -423,7 +442,7 @@ function Invoke-DebloatPlan {
                         $out = Invoke-Sh ('pm disable-user --user 0 ' + $p) -AllowFail
                         if ($out -match 'disabled') {
                             $result = $out
-                        } elseif ($Fallback -and $out -match 'Cannot disable system packages|SecurityException') {
+                        } elseif ($Fallback -and (-not $script:UninstallRestricted) -and $out -match 'Cannot disable system packages|SecurityException') {
                             Write-Ui '  отключение запрещено прошивкой; пробую удалить для профиля' 'warn'
                             $r = Remove-PackageSafe -Package $p -Fallback $false
                             $s.Action = $r.Action
@@ -454,13 +473,19 @@ function Invoke-DebloatPlan {
                         $full = $parts[0] + ' ' + $parts[1]
                         $before = (Invoke-Sh ('settings get ' + $full) -AllowFail).Trim()
                         $value = [string]$s.Value
-                        if ($value -eq '' -or $value -eq 'null') {
+                        $isDelete = ($value -eq '' -or $value -eq 'null')
+                        if ($isDelete) {
                             Invoke-Sh ('settings delete ' + $full) -AllowFail | Out-Null
                         } else {
-                            Invoke-Sh ('settings put ' + $full + ' ' + $value) -AllowFail | Out-Null
+                            $safeVal = if (Get-Command -Name 'Format-ShSettingValue' -ErrorAction SilentlyContinue) { Format-ShSettingValue $value } elseif ($value -match "[;\s'""&|<>()`$]") { "'" + $value.Replace("'", "'\''") + "'" } else { $value }
+                            Invoke-Sh ('settings put ' + $full + ' ' + $safeVal) -AllowFail | Out-Null
                         }
                         $now = (Invoke-Sh ('settings get ' + $full) -AllowFail).Trim()
-                        if ($now -ne $value) { throw ('Настройка не применилась: ' + $now) }
+                        if ($isDelete) {
+                            if ($now -notin @('', 'null')) { throw ('Настройка не применилась: ' + $now) }
+                        } elseif ($now -ne $value) {
+                            throw ('Настройка не применилась: ' + $now)
+                        }
                         $result = 'ok'
                         Write-Journal 'settings' '' 'Setting' 'ok' '' $full $before $now
                     }
@@ -525,6 +550,12 @@ function Invoke-DebloatPlan {
             }
         }
         Say ''
+        $script:LastPlanSummary = [pscustomobject]@{
+            Total    = $Steps.Count
+            Verified = $verified.Count
+            Skipped  = $skipped.Count
+            Failed   = $failed.Count
+        }
         Ok ('Выполнено и проверено: ' + $verified.Count + ' из ' + $Steps.Count)
         if ($skipped.Count -gt 0) { Say ('Пропущено (уже отсутствуют): ' + $skipped.Count) }
         if ($failed.Count -gt 0) {

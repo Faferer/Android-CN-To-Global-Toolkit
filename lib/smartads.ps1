@@ -25,12 +25,17 @@ function Get-SmartAdProfile {
         foreach ($s in @('com.xiaomi.market', 'com.android.browser', 'com.android.thememanager', 'com.miui.securitycenter', 'com.miui.personalassistant', 'com.miui.videoplayer', 'com.miui.player')) { [void]$storePkgs.Add($s) }
         $uiRecipes.Add([pscustomobject]@{ Title = 'Xiaomi Security (Настройки)'; Cmd = 'am start -f 0x10008000 -n com.miui.securitycenter/com.miui.securityscan.ui.settings.SettingsActivity' })
         $uiRecipes.Add([pscustomobject]@{ Title = 'Xiaomi Minus Screen (Настройки)'; Cmd = 'am start -f 0x10008000 -n com.miui.personalassistant/.settings.PASettingActivity' })
-    } elseif ($Profile.Family -eq 'vivo / iQOO') {
+    } elseif ($Profile.IsVivo -or $Profile.Family -eq 'vivo / iQOO') {
         $flagList.Add(@{ Ns = 'system'; Key = 'vivo_ad_switch'; Val = '0' })
-        foreach ($p in @('com.vivo.abe', 'com.vivo.ad', 'com.vivo.easyshare.ad', 'com.vivo.apprecommend')) { [void]$pureAdPkgs.Add($p) }
+        $flagList.Add(@{ Ns = 'secure'; Key = 'vivo_personalized_recommend_status'; Val = '0' })
+        $flagList.Add(@{ Ns = 'secure'; Key = 'vivo_recommended_status'; Val = '0' })
+        $flagList.Add(@{ Ns = 'secure'; Key = 'vivo_smart_recommend_service_status'; Val = '0' })
+        $flagList.Add(@{ Ns = 'secure'; Key = 'vivo_favorite_personalizedSwitch_State'; Val = '0' })
+        $flagList.Add(@{ Ns = 'system'; Key = 'settings_side_dock_ai_recommend'; Val = 'close' })
+        $flagList.Add(@{ Ns = 'system'; Key = 'game_standard_promotion_mode'; Val = '0' })
+        $flagList.Add(@{ Ns = 'global'; Key = 'network_recommendations_enabled'; Val = '0' })
+        foreach ($p in @('com.vivo.ad', 'com.vivo.easyshare.ad', 'com.vivo.apprecommend')) { [void]$pureAdPkgs.Add($p) }
         foreach ($s in @('com.bbk.appstore', 'com.vivo.browser', 'com.vivo.hiboard', 'com.bbk.theme', 'com.vivo.game', 'com.android.VideoPlayer')) { [void]$storePkgs.Add($s) }
-        $uiRecipes.Add([pscustomobject]@{ Title = 'vivo OriginOS Minus Screen'; Cmd = 'am start -f 0x10008000 -n com.vivo.hiboard/.settings.AppletSettingActivity' })
-        $uiRecipes.Add([pscustomobject]@{ Title = 'vivo App Store'; Cmd = 'am start -f 0x10008000 -p com.bbk.appstore' })
     } elseif ($Profile.Family -eq 'Honor') {
         $flagList.Add(@{ Ns = 'secure'; Key = 'hw_ad_switch'; Val = '0' })
         $flagList.Add(@{ Ns = 'global'; Key = 'limit_ad_tracking'; Val = '1' })
@@ -81,13 +86,16 @@ function Invoke-SmartAdChannels {
     $dumpAll = Invoke-Sh 'dumpsys notification --noredact' -AllowFail
     $curPkg = ''
     $curUid = ''
+    $curMuted = $false
     foreach ($line in @($dumpAll -split "`r?`n")) {
         if ($line -match '^\s*AppSettings:\s+([A-Za-z0-9_.]+)\s*(?:\((\d+))?') {
             $curPkg = $matches[1]
             $curUid = if ($matches[2]) { $matches[2] } elseif ($uidMap.ContainsKey($curPkg)) { $uidMap[$curPkg] } else { '' }
+            $curMuted = ($line -match '\bimportance=NONE\b')
             continue
         }
-        if (-not $curPkg -or -not $targetSet.ContainsKey($curPkg) -or -not $pkgSet.ContainsKey($curPkg)) { continue }
+        if ($curMuted -or -not $curPkg -or -not $targetSet.ContainsKey($curPkg) -or -not $pkgSet.ContainsKey($curPkg)) { continue }
+        if ($line -match '\bmDeleted=true\b' -or $line -match '\bmImportance=0\b') { continue }
         $m = [regex]::Match($line, "NotificationChannel\{mId='([^']+)',\s*mName=([^,\}]+)")
         if ($m.Success) {
             $chId = $m.Groups[1].Value
@@ -100,13 +108,41 @@ function Invoke-SmartAdChannels {
     }
 
     if ($Apply) {
-        foreach ($c in $candidates) {
-            if (-not $c.Uid) { continue }
-            try {
-                Invoke-Sh ('cmd notification set_channel_importance ' + $c.Uid + ' ' + $c.Package + ' ' + $c.ChannelId + ' 0') -AllowFail | Out-Null
-                $muted++
-                Ok ('  [Канал рекламы заглушён] ' + $c.Package + ' :: ' + $c.ChannelId + ' (' + $c.ChannelName + ')')
-            } catch { }
+        $helpOut = Invoke-Sh 'cmd notification help' -AllowFail
+        if ($helpOut -notmatch 'set_channel_importance') {
+            if ($candidates.Count -gt 0) {
+                $prof = $null
+                try { $prof = Get-DeviceProfile } catch { }
+                if ($prof -and $prof.IsVivo) {
+                    Warn '  OriginOS не открывает отдельные каналы через shell/ADB — отключите промо-пуши в настройках самого приложения или выключите его уведомления целиком.'
+                } else {
+                    foreach ($c in $candidates) {
+                        try {
+                            Set-NotificationScreen -Package $c.Package -Channel $c.ChannelId -Mute
+                            $muted++
+                            Ok ('  [Канал рекламы заглушён через UI] ' + $c.Package + ' :: ' + $c.ChannelId + ' (' + $c.ChannelName + ')')
+                        } catch {
+                            Warn ('  [Канал не заглушён] ' + $c.Package + ' :: ' + $c.ChannelId + ' (' + $_.Exception.Message + ')')
+                        }
+                    }
+                }
+            }
+        } else {
+            foreach ($c in $candidates) {
+                if (-not $c.Uid) { continue }
+                try {
+                    $out = Invoke-Sh ('cmd notification set_channel_importance ' + $c.Uid + ' ' + $c.Package + ' ' + $c.ChannelId + ' 0') -AllowFail
+                    if ($out -match '(?i)unknown command|exception|error|usage:') {
+                        $out = Invoke-Sh ('cmd notification set_channel_importance ' + $c.Package + ' ' + $c.ChannelId + ' 0') -AllowFail
+                    }
+                    if ($out -and ($out -match '(?i)unknown command|exception|error|usage:')) {
+                        Warn ('  [Канал не заглушён] ' + $c.Package + ' :: ' + $c.ChannelId + ' (' + $out.Trim() + ')')
+                    } else {
+                        $muted++
+                        Ok ('  [Канал рекламы заглушён] ' + $c.Package + ' :: ' + $c.ChannelId + ' (' + $c.ChannelName + ')')
+                    }
+                } catch { }
+            }
         }
     }
     return [pscustomobject]@{ Candidates = $candidates.ToArray(); Muted = $muted }
@@ -165,7 +201,8 @@ function Invoke-SmartAdCleaner {
     param(
         [switch]$Apply,
         [switch]$MuteChannels,
-        [switch]$UiAuto
+        [switch]$UiAuto,
+        [switch]$Remove
     )
     Ensure-Device
     $prof = Get-DeviceProfile
@@ -179,12 +216,13 @@ function Invoke-SmartAdCleaner {
 
     $snap = $null
     if ($Apply) {
-        try { $snap = New-RestorePoint -Reason 'smart-ads' -Packages $adProf.PureAdPkgs } catch { }
-        Set-SettingsSafe $adProf.Flags
         $pkgSet = Get-PackageSet
         $toDisable = @($adProf.PureAdPkgs | Where-Object { $pkgSet.ContainsKey($_) })
+        try { $snap = New-RestorePoint -Reason 'smart-ads' -Packages $toDisable } catch { }
+        Set-SettingsSafe $adProf.Flags
         if ($toDisable.Count -gt 0) {
-            [void](Invoke-PackageToggleBatch -Packages $toDisable -Action 'Disable' -Reason 'smart-ads' -Note 'отключение рекламных SDK (магазины и браузер сохранены)')
+            $pkgAct = if ($Remove) { 'Remove' } else { 'Disable' }
+            [void](Invoke-PackageToggleBatch -Packages $toDisable -Action $pkgAct -Reason 'smart-ads' -Note 'отключение рекламных SDK (магазины и браузер сохранены)' -NoSnapshot)
         }
     }
 

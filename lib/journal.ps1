@@ -28,7 +28,28 @@ function Get-ToolSettingKeys {
         'global private_dns_mode',
         'global private_dns_specifier',
         'global wifi_scan_always_enabled',
-        'global ble_scan_always_enabled'
+        'global ble_scan_always_enabled',
+        'global settings_enable_monitor_phantom_procs',
+        'global personalized_ad_enabled',
+        'system vivo_ad_switch',
+        'secure vivo_personalized_recommend_status',
+        'secure vivo_recommended_status',
+        'secure vivo_smart_recommend_service_status',
+        'secure vivo_favorite_personalizedSwitch_State',
+        'system settings_side_dock_ai_recommend',
+        'system game_standard_promotion_mode',
+        'global network_recommendations_enabled',
+        'global vivo_screen_refresh_rate_mode',
+        'system hiboard_enabled',
+        'secure simple_hiboard_enabled',
+        'global smart_launcher',
+        'secure allow_notification_applist_v3',
+        'secure allow_notification_applist',
+        'system min_refresh_rate',
+        'system peak_refresh_rate',
+        'global window_animation_scale',
+        'global transition_animation_scale',
+        'global animator_duration_scale'
     )
 }
 
@@ -44,11 +65,75 @@ function Get-DeviceIdleWhitelist {
     return $list.ToArray()
 }
 
+function Parse-AppOpsMode {
+    param([string]$Output, [string]$Op)
+    $rxOp = [regex]::Escape($Op)
+    $lines = @($Output -split "`r?`n")
+    foreach ($line in $lines) {
+        $t = $line.Trim()
+        if ($t -match ('^' + $rxOp + ':\s*([A-Za-z_]+)(?:;|\s|$)')) { return $Matches[1].ToLowerInvariant() }
+    }
+    foreach ($line in $lines) {
+        $t = $line.Trim()
+        if ($t -match ('^Uid mode:\s*' + $rxOp + ':\s*([A-Za-z_]+)(?:;|\s|$)')) { return $Matches[1].ToLowerInvariant() }
+    }
+    foreach ($line in $lines) {
+        $t = $line.Trim()
+        if ($t -match '^Default mode:\s*([A-Za-z_]+)(?:;|\s|$)') { return $Matches[1].ToLowerInvariant() }
+    }
+    if ($Output -match '(?i)\bNo operations\.?\b') { return 'default' }
+    if ($Output -match '(?i):\s*(allow|ignore|deny|default|foreground)(?:;|\s|$)') {
+        return $Matches[1].ToLowerInvariant()
+    }
+    return ''
+}
+
 function Get-AppOpsMode {
     param([string]$Package, [string]$Op)
     $out = (Invoke-Sh ('cmd appops get ' + $Package + ' ' + $Op) -AllowFail).Trim()
-    if ($out -match ':\s*([A-Za-z_]+)') { return $Matches[1].ToLowerInvariant() }
-    return ''
+    return (Parse-AppOpsMode -Output $out -Op $Op)
+}
+
+function Get-AppOpsModesBatch {
+    param(
+        [string[]]$Packages,
+        [string[]]$Ops = @('RUN_ANY_IN_BACKGROUND', 'WAKE_LOCK')
+    )
+    $result = @{}
+    $validPkgs = @($Packages | Where-Object { $_ -and $_ -match '^[A-Za-z0-9_.]+$' } | Sort-Object -Unique)
+    $validOps = @($Ops | Where-Object { $_ -and $_ -match '^[A-Z_]+$' } | Select-Object -Unique)
+    if ($validPkgs.Count -eq 0 -or $validOps.Count -eq 0) { return $result }
+
+    for ($start = 0; $start -lt $validPkgs.Count; $start += 35) {
+        $batch = @($validPkgs[$start..([Math]::Min($start + 34, $validPkgs.Count - 1))])
+        $opLoop = ($validOps | ForEach-Object { "echo '@@OP@@$_'; cmd appops get `$p $_" }) -join '; '
+        $cmd = 'for p in ' + ($batch -join ' ') + "; do echo `"@@PKG@@`$p`"; $opLoop; done"
+        $out = Invoke-Sh $cmd -AllowFail
+        $curPkg = ''
+        $curOp = ''
+        $buf = New-Object System.Text.StringBuilder
+        $flush = {
+            if ($curPkg -and $curOp) {
+                $m = Parse-AppOpsMode -Output $buf.ToString() -Op $curOp
+                if ($m) { $result[$curPkg + '|' + $curOp] = $m }
+            }
+            $null = $buf.Clear()
+        }
+        foreach ($line in ($out -split "`r?`n")) {
+            if ($line.StartsWith('@@PKG@@')) {
+                & $flush
+                $curPkg = $line.Substring(7).Trim()
+                $curOp = ''
+            } elseif ($line.StartsWith('@@OP@@')) {
+                & $flush
+                $curOp = $line.Substring(6).Trim()
+            } else {
+                [void]$buf.AppendLine($line)
+            }
+        }
+        & $flush
+    }
+    return $result
 }
 
 function New-RestorePoint {
@@ -82,11 +167,22 @@ function New-RestorePoint {
     }
 
     $appops = [ordered]@{}
-    foreach ($p in ($Packages | Sort-Object -Unique)) {
-        if (-not $p -or $p -notmatch '^[A-Za-z0-9_.]+$') { continue }
-        foreach ($op in @('RUN_ANY_IN_BACKGROUND', 'WAKE_LOCK')) {
-            $mode = Get-AppOpsMode -Package $p -Op $op
-            if ($mode) { $appops[$p + '|' + $op] = $mode }
+    $validAppOpsPkgs = @($Packages | Where-Object { $_ -and $_ -match '^[A-Za-z0-9_.]+$' } | Sort-Object -Unique)
+    $appOpsList = @('RUN_ANY_IN_BACKGROUND', 'RUN_IN_BACKGROUND', 'WAKE_LOCK')
+    if ($validAppOpsPkgs.Count -gt 3) {
+        $batchModes = Get-AppOpsModesBatch -Packages $validAppOpsPkgs -Ops $appOpsList
+        foreach ($p in $validAppOpsPkgs) {
+            foreach ($op in $appOpsList) {
+                $k = $p + '|' + $op
+                if ($batchModes.ContainsKey($k) -and $batchModes[$k]) { $appops[$k] = $batchModes[$k] }
+            }
+        }
+    } else {
+        foreach ($p in $validAppOpsPkgs) {
+            foreach ($op in $appOpsList) {
+                $mode = Get-AppOpsMode -Package $p -Op $op
+                if ($mode) { $appops[$p + '|' + $op] = $mode }
+            }
         }
     }
 
@@ -189,6 +285,7 @@ function Get-RestorePointSteps {
         if ($parts.Count -ne 2) { continue }
         $now = (Invoke-Sh ('settings get ' + $parts[0] + ' ' + $parts[1]) -AllowFail).Trim()
         if ($now -eq $was) { continue }
+        if (($now -in @('', 'null')) -and ($was -in @('', 'null'))) { continue }
         $steps.Add([pscustomobject]@{
             Package = ''; Action = 'Setting'; Name = $key; Note = ''
             Key = $key; Value = $was
@@ -325,6 +422,18 @@ function Get-RevertSteps {
     return $steps.ToArray()
 }
 
+function Format-ShSettingValue {
+    <#
+    .SYNOPSIS
+        Экранирует значение для settings put только при наличии спецсимволов shell.
+    #>
+    param([string]$Value)
+    if ($Value -match "[;\s'""&|<>()`$]") {
+        return ("'" + $Value.Replace("'", "'\''") + "'")
+    }
+    return $Value
+}
+
 function Set-ToolSetting {
     param(
         [string]$Namespace,
@@ -335,14 +444,21 @@ function Set-ToolSetting {
     if ($Key -notmatch '^[A-Za-z0-9_.]+$') { throw 'Недопустимое имя настройки.' }
     $full = $Namespace + ' ' + $Key
     $before = (Invoke-Sh ('settings get ' + $full) -AllowFail).Trim()
+    $isDelete = ($Value -eq '' -or $Value -eq 'null')
+    if ($isDelete -and ($before -in @('', 'null'))) { return $before }
     if ($before -eq $Value) { return $before }
-    if ($Value -eq '' -or $Value -eq 'null') {
+    if ($isDelete) {
         Invoke-Sh ('settings delete ' + $full) -AllowFail | Out-Null
     } else {
-        Invoke-Sh ('settings put ' + $full + ' ' + $Value) -AllowFail | Out-Null
+        $safeVal = Format-ShSettingValue $Value
+        Invoke-Sh ('settings put ' + $full + ' ' + $safeVal) -AllowFail | Out-Null
     }
     $after = (Invoke-Sh ('settings get ' + $full) -AllowFail).Trim()
-    if ($after -ne $Value) { throw ('Настройка ' + $full + ' не применилась: ' + $after) }
+    if ($isDelete) {
+        if ($after -notin @('', 'null')) { throw ('Настройка ' + $full + ' не применилась: ' + $after) }
+    } elseif ($after -ne $Value) {
+        throw ('Настройка ' + $full + ' не применилась: ' + $after)
+    }
     Write-Journal 'settings' '' 'Setting' 'ok' '' $full $before $after
     return $after
 }
@@ -367,15 +483,27 @@ function Set-ToolAppOps {
 function Set-ToolDeviceIdle {
     param(
         [string]$Package,
-        [switch]$Remove
+        [switch]$Remove,
+        [hashtable]$KnownWhitelist = $null
     )
     if (-not (Test-PackageName $Package)) { throw 'Недопустимое имя пакета.' }
-    $before = $(if (@(Get-DeviceIdleWhitelist) -contains $Package) { 'true' } else { 'false' })
+    $already = if ($null -ne $KnownWhitelist) {
+        $KnownWhitelist.ContainsKey($Package)
+    } else {
+        @(Get-DeviceIdleWhitelist) -contains $Package
+    }
+    if (-not $Remove -and $already) { return $true }
+    if ($Remove -and -not $already) { return $false }
+
+    $before = if ($already) { 'true' } else { 'false' }
     $sign = if ($Remove) { '-' } else { '+' }
     Invoke-Sh ('cmd deviceidle whitelist ' + $sign + $Package) -AllowFail | Out-Null
     $present = (@(Get-DeviceIdleWhitelist) -contains $Package)
     if (-not $Remove -and -not $present) { throw 'Пакет не попал в белый список.' }
     if ($Remove -and $present) { throw 'Пакет не убран из белого списка.' }
+    if ($null -ne $KnownWhitelist) {
+        if ($present) { $KnownWhitelist[$Package] = $true } else { $KnownWhitelist.Remove($Package) }
+    }
     Write-Journal 'deviceidle' $Package 'DeviceIdle' 'ok' '' '' $before $(if ($present) { 'true' } else { 'false' })
     return $present
 }
