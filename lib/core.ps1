@@ -472,6 +472,10 @@ function Get-NotificationStateBundle {
             continue
         }
         if ($pkg) {
+            if ($line -match '^\S' -or $line -match '^\s*(?:Zen\s*Mode|NotificationRecord|mListeners|mNotificationAssistants|ConditionProviders|NotificationHistory|Snoozed|RankingConfig|AggregateStats|UsageStats)\b') {
+                $pkg = $null
+                continue
+            }
             if ($line -notmatch 'NotificationChannel\{' -and ($line -match '\bimportance=0\b' -or $line -match '\bbanned=true\b')) {
                 $banned[$pkg] = $true
             }

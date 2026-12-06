@@ -112,6 +112,10 @@ function Invoke-NotifyCli {
     if ($Packages -and $Packages.Count -gt 0) {
         foreach ($p in $Packages) { $targets.Add($p) }
     } elseif ($Preset) {
+        if (-not (Get-AppPresetGroupById -GroupId $Preset)) {
+            Warn ('Неизвестный шаблон приложений: ' + $Preset)
+            return
+        }
         $cands = @($rows.Values | Where-Object { $_.Installed -and -not $_.Disabled -and ($null -ne $_.Grant -or $_.Launchable) } | ForEach-Object { $_.Package })
         foreach ($p in (Get-PresetMatchedPackages -GroupId $Preset -CandidatePackages $cands)) { $targets.Add($p) }
     } elseif ($All3rd) {
@@ -165,6 +169,10 @@ function Invoke-BatteryCli {
     )
     $resolvedPackages = @($Packages | Where-Object { $_ } | Sort-Object -Unique)
     if ($Preset -and $resolvedPackages.Count -eq 0) {
+        if (-not (Get-AppPresetGroupById -GroupId $Preset)) {
+            Warn ('Неизвестный шаблон приложений: ' + $Preset)
+            return
+        }
         $rows = if ($script:ScanRows) { $script:ScanRows } else { Invoke-Scan -Quiet }
         $cands = @($rows.Values | Where-Object { $_.Installed -and -not $_.Disabled } | ForEach-Object { $_.Package })
         $resolvedPackages = @(Get-PresetMatchedPackages -GroupId $Preset -CandidatePackages $cands)
