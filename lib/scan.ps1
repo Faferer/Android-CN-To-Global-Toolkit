@@ -80,7 +80,7 @@ function Invoke-Scan {
     foreach ($p in ($all.Keys | Sort-Object)) {
         $csvRow = $csvMap[$p]
         $factoryPath = $paths[$p]
-        $preload = ($factoryPath -and $factoryPath -match '^/my_preload/del-app/')
+        $preload = ($factoryPath -and $factoryPath -match '/del-app/|/preload/|/third-?party/|/customized_apks/')
         $optional = $false
         if ($csvRow) { $optional = $true }
         if ($script:CleanPackages.ContainsKey($p)) { $optional = $true }
@@ -120,7 +120,8 @@ function Invoke-Scan {
         }
 
         $keepReason = $keep[$p]
-        if (-not $keepReason -and $optional -and $third.ContainsKey($p) -and -not $preload) {
+        $isVendorRow = ($csvRow -and $csvRow.family -and ([string]$csvRow.family -ne 'any'))
+        if (-not $keepReason -and $optional -and $third.ContainsKey($p) -and -not $preload -and -not $isVendorRow) {
             $keepReason = 'Установлено пользователем — только вручную'
         }
 

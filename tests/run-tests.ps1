@@ -1442,10 +1442,18 @@ Test-Case 'Temp-Root (Stellar/SukiSU Nova/Shark-en), парсер GKI, OEM-фи�
     $appVerOk = ($appsTxt -match 'AllowAlreadyNewer') -and ($appsTxt -match 'AlreadyNewer')
     $coreErrOk = ($coreTxt -match 'INSTALL_FAILED_VERSION_DOWNGRADE')
 
-    if (-not ($catOk -and $gkiOk -and $rootEnOk -and $wikiOk -and $rmOk -and $stOk -and $glOk -and $coreOk -and $wikiUxOk -and $enUxOk -and $icoOk -and $m1Ok -and $appVerOk -and $coreErrOk)) {
-        Write-Host ("DBGTEMP catOk=$catOk gkiOk=$gkiOk rootEnOk=$rootEnOk wikiOk=$wikiOk rmOk=$rmOk stOk=$stOk glOk=$glOk coreOk=$coreOk wikiUxOk=$wikiUxOk enUxOk=$enUxOk icoOk=$icoOk m1Ok=$m1Ok appVerOk=$appVerOk coreErrOk=$coreErrOk")
+    $scanTxt = Get-Content -LiteralPath (Join-Path $Root 'lib\scan.ps1') -Raw -Encoding UTF8
+    $scanFixOk = ($scanTxt -match '/del-app/\|/preload/') -and ($scanTxt -match 'isVendorRow')
+    $csvTxt = Get-Content -LiteralPath (Join-Path $Root 'config\packages.csv') -Raw -Encoding UTF8
+    $csvFixOk = ($csvTxt -match 'tv\.danmaku\.bili') -and ($csvTxt -match 'com\.oneplus\.bbs') -and ($csvTxt -match 'com\.oplus\.olc') -and ($csvTxt -match 'com\.oplus\.pantanal\.ums')
+    $gsList = @(Get-GlobalStockReplacements -Profile ([pscustomobject]@{ IsColorOs = $true; IsXiaomi = $false; IsVivo = $false }))
+    $gsMi = @(Get-GlobalStockReplacements -Profile ([pscustomobject]@{ IsColorOs = $false; IsXiaomi = $true; IsVivo = $false }))
+    $gsOk = ($gsList.Count -ge 10) -and (@($gsList | Where-Object { $_.Id -eq 'pack_calculator2' }).Count -eq 1) -and (@($gsMi | Where-Object { $_.Id -eq 'chrome' }).Count -eq 1)
+
+    if (-not ($catOk -and $gkiOk -and $rootEnOk -and $wikiOk -and $rmOk -and $stOk -and $glOk -and $coreOk -and $wikiUxOk -and $enUxOk -and $icoOk -and $m1Ok -and $appVerOk -and $coreErrOk -and $scanFixOk -and $csvFixOk -and $gsOk)) {
+        Write-Host ("DBGTEMP catOk=$catOk gkiOk=$gkiOk rootEnOk=$rootEnOk wikiOk=$wikiOk rmOk=$rmOk stOk=$stOk glOk=$glOk coreOk=$coreOk wikiUxOk=$wikiUxOk enUxOk=$enUxOk icoOk=$icoOk m1Ok=$m1Ok appVerOk=$appVerOk coreErrOk=$coreErrOk scanFixOk=$scanFixOk csvFixOk=$csvFixOk gsOk=$gsOk")
     }
-    return ($catOk -and $gkiOk -and $rootEnOk -and $wikiOk -and $rmOk -and $stOk -and $glOk -and $coreOk -and $wikiUxOk -and $enUxOk -and $icoOk -and $m1Ok -and $appVerOk -and $coreErrOk)
+    return ($catOk -and $gkiOk -and $rootEnOk -and $wikiOk -and $rmOk -and $stOk -and $glOk -and $coreOk -and $wikiUxOk -and $enUxOk -and $icoOk -and $m1Ok -and $appVerOk -and $coreErrOk -and $scanFixOk -and $csvFixOk -and $gsOk)
 }
 
 Write-Host ''
