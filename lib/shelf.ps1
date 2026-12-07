@@ -122,17 +122,24 @@ function Invoke-ShelfCli {
                 $suOut = if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { Invoke-SuShell ('pm uninstall -k --user 0 ' + $st.Package) } else { Invoke-Sh ('su -c "pm uninstall -k --user 0 ' + $st.Package + '"') -AllowFail }
                 if ($suOut -match 'Success') { $mode = 'u' }
             }
+            $installedOk = $false
             try {
                 $res = Install-LocalApkFile -ApkPath $apk -AllowAlreadyNewer
                 if ($res -eq 'AlreadyNewer') {
-                    Warn 'На телефоне уже стоит более новая версия — глобальный Shelf не встал.'
+                    Warn 'На телефоне уже стоит более новая системная версия (/product) — глобальный Shelf не встал (VERSION_DOWNGRADE).'
+                    Say '  Даже с Temp-Root подмена через bind-mount на CN ColorOS 17 вызывает конфликт подписи/кеша; для отключения ленты используйте shelf -Mode off.'
                 } else {
+                    $installedOk = $true
                     Ok 'Глобальный Shelf установлен'
                     if ($mode -eq 'u') { Say '  (китайская версия была удалена из профиля перед установкой)' }
                 }
             } catch {
                 Bad ('Установка глобального Shelf: ' + (Format-AdbError $_.Exception.Message))
                 if (-not $hasRoot) { Warn 'Скорее всего нужен Temp-Root: китайская версия новее глобальной.' }
+            }
+            if (-not $installedOk -and $mode -eq 'u') {
+                [void](Invoke-Sh ('pm install-existing ' + $st.Package) -AllowFail)
+                Ok 'Восстановлен штатный com.coloros.assistantscreen, чтобы не сломался выбор виджетов рабочего стола.'
             }
         }
     }
