@@ -30,13 +30,12 @@
 
 ## 3. Как убрать боковой экран («Экран -1» / Breeno Feed / Quick Glance) на ColorOS 17 и вырезать китайские карточки?
 
-На ColorOS 17 пакет `com.coloros.assistantscreen` защищён прошивкой от отключения по ADB (`state: default`), а версия китайского APK (`170000045`) выше глобального `AssistantScreen.apk` (`17000055`), поэтому без root заменить его поверх (`adb install -r`) на глобальный OnePlus Shelf нельзя — Android отклонит даунгрейд.
+На ColorOS 17 пакет `com.coloros.assistantscreen` защищён прошивкой от отключения по ADB (`state: default`) и **одновременно отвечает за выбор виджетов рабочего стола (`CardStore`) через провайдер `com.oplus.pantanal.ums`** — поэтому `pantanal.ums` удалять нельзя (иначе список виджетов покажет «Загрузка не выполнена»). А версия китайского `AssistantScreen.apk` (`170000045`) новее глобального (`17000055`) и подписана иным ключом (`159E...` vs `64AA...`), поэтому даже с Temp-Root ни `pm install -r -d` (`VERSION_DOWNGRADE`), ни bind-mount в `/product/app/AssistantScreen/` поверх `zygote` глобальный Shelf на CN ColorOS 17 не поднимает.
 
 * **Как убрать китайскую ленту без root за 5 секунд (рекомендуется):**
   1. На главном рабочем столе **зажмите палец на пустом месте экрана**.
   2. Внизу нажмите **«Ещё»** (*More* / настройки рабочего стола).
-  3. Выключите тумблер **«Экран -1»** / **Quick Glance** (*Breeno Feed*).
-* Дополнительно тулкит ставит для `assistantscreen` ограничение фона (`standby-bucket restricted`), а если вы хотите именно **глобальный OnePlus Shelf** без китайских карточек — это возможно только через **Temp-Root** (подмена APK через bind-mount в `/product/app/AssistantScreen/`).
+  3. Выключите тумблер **«Экран -1»** / **Quick Glance** (*Breeno Feed*) — или выполните `toolkit.cmd shelf -Mode off -Apply` (оставляя `pantanal.ums` нетронутым для работы виджетов!).
 
 ---
 
@@ -64,6 +63,18 @@
 4. В окне **ColorGoogle** в тулките нажмите **«Запустить агент (ADB)»** — агент работает в фоне через `app_process` **до перезагрузки телефона**.
 5. В самом приложении **ColorGoogle** откройте раздел **Desktop search** и включите тумблер **Redirect desktop search** → выберите **Gemini** или **Google Search**. *(Запросы Shizuku, если появятся, можно отклонить — агент запускается нашим ADB-мостом.)*
 6. После перезагрузки телефона просто нажмите **«Запустить агент»** в тулките (или `toolkit.cmd colorgoogle -Action start`). Для отката выключите тумблер **Redirect desktop search**.
+
+---
+
+## 4a. Gemini на кнопку Плюс (Action Button) через MacroDroid и статус Circle to Search на CN ColorOS 17
+
+* **Почему штатный `Circle to Search` не срабатывает на CN ColorOS 17 (ни на 3 кнопках, ни на жестах):**
+  * На китайских прошивках ColorOS 17 служба `ContextualSearchManagerService` выключена в `framework-res`/`services.jar` (`Can't find service: contextual_search`), в `/my_region/etc/extension/com.oplus.app-features.xml` прописано `com.android.systemui.google_assistant_supported = false`, в `com.oplus.oplus-feature.xml` включён `oplus.software.speech_assist_for_breeno`, а `assist_screenshot_enabled` / `assist_structure_enabled` выставлены в `0`.
+  * Команда `toolkit.cmd circle` автоматически выставляет флаги `assist_screenshot_enabled`, `assist_structure_enabled`, `assist_long_press_home_enabled`, `assist_touch_gesture_enabled = 1` и проверяет статус `contextual_search`. Для рабочего обхода без глобального системного сервиса используйте **Google Lens**, **ColorGoogle** (`Search` → Gemini/Google) или **Key Mapper + MiCTS / Vivid N.G.**
+* **Как повесить **Gemini** на дополнительную кнопку Плюс (Action Button) или кнопку Питания через `MacroDroid` (без root):**
+  * Штатно CN ColorOS позволяет назначить на кнопку Плюс (`oplus_action_button_switch_state`) только фиксированный набор действий (`Фонарик`, `Не беспокоить`, `Звук/Вибро`, `Камера`, `Запись`, `Перевод`, `Скриншот`, `Память/Breeno`, `Ничего`), без сторонних APK.
+  * **Вариант 1 (кнопка Плюс → перехват в MacroDroid):** в Настройках ColorOS назначьте на кнопку Плюс редкую функцию (например, *Фонарик* или *Не беспокоить*), а в **MacroDroid** создайте макрос с триггером на изменение этого состояния (или чтение события кнопки/логката) → действие **откатить переключатель + Запустить приложение `Gemini` (`com.google.android.apps.bard`)**.
+  * **Вариант 2 (удержание Питания / Помощник):** поставьте **MacroDroid** в *Приложения по умолчанию → Цифровой помощник*, в MacroDroid добавьте триггер **«Запрос помощника» (Assistant Request)** → действие **«Запустить приложение → Gemini»**.
 
 ---
 

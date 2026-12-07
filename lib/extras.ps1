@@ -369,18 +369,31 @@ function Show-CircleInfo {
     if ($disabled.ContainsKey('com.google.android.gms')) { Bad 'GMS отключён — сначала .\toolkit.ps1 gms' }
     else { Ok 'GMS активен' }
 
+    foreach ($k in @('assist_screenshot_enabled', 'assist_structure_enabled', 'assist_long_press_home_enabled', 'assist_touch_gesture_enabled')) {
+        [void](Invoke-Sh ('settings put secure ' + $k + ' 1') -AllowFail)
+    }
+    Ok 'Флаги assist_screenshot/structure/long_press_home включены'
+
+    $ctxSvc = (Invoke-Sh 'service check contextual_search' -AllowFail | Out-String)
+    if ($ctxSvc -match 'not found') {
+        Warn 'На CN-прошивке системная служба contextual_search отключена: штатное удержание Home/полосы не вызовет Circle to Search ни на 3 кнопках, ни на жестах.'
+    }
+
     Say ''
-    Say '  Способ 1 (Штатный):'
-    Say '   1. Настройки -> Приложения -> Приложения по умолчанию ->'
-    Say '      «Помощник и голосовой ввод» -> Google.'
+    Say '  Способ 1 (Штатный — работает на Global / при наличии contextual_search):'
+    Say '   1. Настройки -> Приложения -> Приложения по умолчанию -> «Помощник и голосовой ввод» -> Google.'
     Say '   2. Приложение Google -> аватар -> Настройки -> «Ассистент» -> включить.'
     Say '   3. Проверка: удержание кнопки «Домой» или полосы жестов (на CN отключите Breeno Touch).'
     Say ''
     Say '  Способ 2 (CN ColorOS 16/17 без задержки 3–5 сек: Key Mapper + MiCTS + Vivid N.G.):'
-    Say '   - COS 16/17 усыпляет Google, из-за чего MiCTS думает 3–5 сек.'
+    Say '   - COS 16/17 усыпляет Google, из-за чего MiCTS думает 3–5 сек (для MiCTS без contextual_search нужен триггер или Xposed/LSPosed).'
     Say '   - Решение: в Key Mapper создайте скрипт из 2 действий (раздел Apps):'
-    Say '     1) Launch voice assistant (будит Google)  ->  2) запуск MiCTS.'
+    Say '     1) Launch voice assistant (будит Google)  ->  2) запуск MiCTS (или Google Lens).'
     Say '   - В Vivid N.G.: Bottom Center -> Hold -> Shortcut -> Perform actions -> ваш скрипт Key Mapper.'
+    Say ''
+    Say '  Способ 3 (Gemini на кнопку Плюс / Питания на CN ColorOS через MacroDroid, без root):'
+    Say '   - На кнопке Плюс можно назначить «Фонарик» / «Не беспокоить» / «Запись», а в MacroDroid поймать это событие -> запустить Gemini (com.google.android.apps.bard).'
+    Say '   - Либо выберите MacroDroid в «Цифровой помощник» по умолчанию: триггер «Запрос помощника» (удержание питания) -> «Запуск приложения -> Gemini».'
     Invoke-Sh 'am start -a android.settings.VOICE_INPUT_SETTINGS' -AllowFail | Out-Null
     Ok 'Открыл настройки помощника на телефоне.'
 }

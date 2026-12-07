@@ -83,6 +83,7 @@ function Invoke-GlobalSearchCli {
         Say ''
         Warn 'У глобального GlobalSearch нет кнопки на рабочем столе — при его включении кнопка «Поиск» исчезнет.'
         Say '    На этой прошивке кнопку рисует китайский пакет; без него остаётся только Google (режим google) или отказ от поиска (off).'
+        Say '    Компромисс на CN ColorOS 16/17: оставить CN-поиск и включить ColorGoogle (toolkit.cmd colorgoogle -Action start) -> кнопка «Search» откроет Gemini/Google.'
     }
 
     if ($Mode -eq 'status') {
