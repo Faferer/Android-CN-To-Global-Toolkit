@@ -85,6 +85,7 @@
 "com.oplus.consumerIRApp","2","0","oplus","","ИК-пульт","","","manual",""
 "com.baidu.input_oppo","2","0","oplus","cn","Клавиатура Baidu","Клавиатура по умолчанию при первом запуске","Gboard / Яндекс Клавиатура","disable","PYB110 17.0.1.201"
 "com.sohu.inputmethod.sogouoem","2","0","oplus","cn","Клавиатура Sogou","","","manual",""
+"com.oplus.keyboard","1","0","oplus","cn","Клавиатура OPPO/Breeno — удалять только при наличии другой (Gboard)","","Gboard (com.google.android.inputmethod.latin)","uninstall",""
 "com.coloros.browser","1","1","oplus","","Браузер ColorOS","","","disable",""
 "com.coloros.music","1","1","oplus","","Музыка ColorOS","","","disable",""
 "com.coloros.video","1","1","oplus","","Видео ColorOS","","","disable",""
