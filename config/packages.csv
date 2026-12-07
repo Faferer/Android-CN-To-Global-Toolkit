@@ -59,7 +59,7 @@
 "com.iflytek.inputmethod","1","0","any","cn","Клавиатура iFlytek — только при наличии другой","","","manual",""
 "com.oppo.quicksearchbox","1","0","oplus","","Глобальный поиск — нужен для поиска по точкам","Ломает поиск по точкам на рабочем столе","Не трогать при использовании поиска","keep","PYB110 17.0.1.201"
 "com.heytap.market","1","1","oplus","","App Market — реклама и рекомендации на экране установки","Показывает блок «大家还下载» и рекомендации; Google Play остаётся","Google Play","disable","PYB110 17.0.1.201"
-"com.oplus.appdetail","1","1","oplus","","AppDetail — страница установки с рекламой","Хостит InstallFinishActivity («Installed → Done» + «大家还下载»); отключение убирает рекламный блок","","disable","PYB110 17.0.1.201"
+"com.oplus.appdetail","1","0","oplus","","AppDetail — установщик тем и APK (не удалять)","Нужен для установки «Theme Basic Service» и APK; без него установка падает. Хостит страницу «Installed/Done»; блок рекомендаций зависит от com.heytap.market","","keep","PYB110 17.0.1.201"
 "com.oplus.appplatform","1","1","oplus","","AppPlatform — рекомендации приложений","Сервис рекомендаций магазина (не нужен без App Market)","","disable","PYB110 17.0.1.201"
 "com.oplus.contentportal","1","1","oplus","","ContentPortal — лента контента","Контентные рекомендации/лента","","disable","PYB110 17.0.1.201"
 "com.android.adservices.api","2","1","any","","Google Ad Services (Privacy Sandbox)","Рекламный фреймворк Google; отключение снижает трекинг","","disable",""
