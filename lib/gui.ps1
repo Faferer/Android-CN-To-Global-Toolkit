@@ -2643,6 +2643,11 @@ public class Op16Dpi {
             Gui-Run 'Твики ColorOS' { Enable-Search; Disable-PowerAssistant; Gui-FillRestore }
         } -CapKey 'coloros_dots' -Hint '[Без root · с откатом] Только для ColorOS CN: возвращает поиск по точкам рабочего стола и отвязывает Breeno от кнопки питания. [Постоянно]'),
         (New-ServiceButton 'ColorOS CN: Search рабочего стола -> Gemini / Google' { Gui-ColorGoogleDialog } -CapKey 'coloros_cn_search' -Hint '[Без root · до перезагрузки] Для ColorOS 16/17 CN (OnePlus / OPPO / realme CN): кнопка Search рабочего стола начинает открывать Gemini или Google вместо китайского поиска HeyTap (joeyandu/ColorGoogle).'),
+        (New-ServiceButton 'Левая кнопка Плюс: Скрин / Google / Gemini' {
+            $ans = Show-Msg "Запустить обработчик левой кнопки Плюс (OnePlus Plus Key)?`r`n`r`n• Короткое нажатие -> Скриншот`r`n• Двойное нажатие -> Google (ИИ)`r`n• Длинное удержание -> Gemini`r`n`r`nДа = Запустить (до перезагрузки), Нет = Остановить / вернуть." 'Plus Key' 'YesNoCancel' 'Question'
+            if ($ans -eq 'Yes') { Gui-Run 'Plus Key' { Invoke-PlusKeyCli -Action 'start' } }
+            elseif ($ans -eq 'No') { Gui-Run 'Plus Key' { Invoke-PlusKeyCli -Action 'stop' } }
+        } -CapKey 'coloros_cn_search' -Hint '[Без root · до перезагрузки] Слушает левую кнопку Плюс (BTN_TRIGGER_HAPPY32) через ADB getevent с нулевой нагрузкой на CPU: 1x Скриншот, 2x Google, Удержание -> Gemini.'),
         (New-ServiceButton 'Роли Google (Звонилка / SMS / Chrome) и Circle' {
             Gui-Run 'Google' { Invoke-GoogleRoles; Show-CircleInfo }
         } -Hint '[Без root · с откатом] Назначает приложения Google по умолчанию (cmd role), добавляет Google Поиск (googlequicksearchbox) в Doze whitelist для Circle to Search и даёт гайд Key Mapper + MiCTS. [Постоянно]'),

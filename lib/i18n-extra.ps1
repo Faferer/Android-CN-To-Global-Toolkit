@@ -1542,5 +1542,20 @@ $script:MsgEn['     1) Launch voice assistant (будит Google)  ->  2) зап
 $script:MsgEn['  Способ 3 (Gemini на кнопку Плюс / Питания на CN ColorOS через MacroDroid, без root):'] = '  Method 3 (Gemini on Plus Key / Power hold on CN ColorOS via MacroDroid, no root):'
 $script:MsgEn['   - На кнопке Плюс можно назначить «Фонарик» / «Не беспокоить» / «Запись», а в MacroDroid поймать это событие -> запустить Gemini (com.google.android.apps.bard).'] = '   - Bind Plus Key to Flashlight / DND / Recorder, then catch that trigger in MacroDroid -> Launch Gemini (com.google.android.apps.bard).'
 $script:MsgEn['   - Либо выберите MacroDroid в «Цифровой помощник» по умолчанию: триггер «Запрос помощника» (удержание питания) -> «Запуск приложения -> Gemini».'] = '   - Or set MacroDroid as Default digital assistant: Assistant Request trigger (Power hold) -> Launch app Gemini.'
+$script:MsgEn['  toolkit.cmd pluskey [-Action status|start|stop]     OnePlus: левая кнопка Плюс -> Скрин/Google/Gemini'] = '  toolkit.cmd pluskey [-Action status|start|stop]     OnePlus: left Plus Key -> Screen/Google/Gemini'
+$script:MsgEn['Левая кнопка Плюс: Скрин / Google / Gemini'] = 'Left Plus Key: Screen / Google / Gemini'
+$script:MsgEn['Запустить обработчик левой кнопки Плюс (OnePlus Plus Key)?'] = 'Start left Plus Key handler (OnePlus Plus Key)?'
+$script:MsgEn['[Без root · до перезагрузки] Слушает левую кнопку Плюс (BTN_TRIGGER_HAPPY32) через ADB getevent с нулевой нагрузкой на CPU: 1x Скриншот, 2x Google, Удержание -> Gemini.'] = '[No root · until reboot] Listens to Plus Key (BTN_TRIGGER_HAPPY32) via ADB getevent at zero idle CPU: 1x Screenshot, 2x Google, Hold -> Gemini.'
+$script:MsgEn['Аппаратная кнопка Плюс (BTN_TRIGGER_HAPPY32) на этом устройстве не обнаружена.'] = 'Hardware Plus Key (BTN_TRIGGER_HAPPY32) was not detected on this device.'
+$script:MsgEn['Запуск обработчика левой кнопки Плюс (Plus Key -> Скриншот / Google / Gemini)'] = 'Starting Plus Key handler (Screenshot / Google / Gemini)'
+$script:MsgEn['Левая кнопка Плюс активна [До перезагрузки]: Короткое = Скриншот | Двойное = Google | Удержание = Gemini'] = 'Left Plus Key active [Until reboot]: Short = Screenshot | Double = Google | Hold = Gemini'
+$script:MsgEn['Не удалось подтвердить фоновый процесс pluskey_daemon — проверьте log выше.'] = 'Could not verify pluskey_daemon background process — check log above.'
+$script:MsgEn['Остановка обработчика кнопки Плюс'] = 'Stopping Plus Key handler'
+$script:MsgEn['Обработчик кнопки Плюс остановлен.'] = 'Plus Key handler stopped.'
+$script:MsgEn['Левая кнопка Плюс (Plus Key -> Скриншот / Google / Gemini)'] = 'Left Plus Key (Plus Key -> Screenshot / Google / Gemini)'
+$script:MsgEn['  Устройство ввода:   '] = '  Input device:     '
+$script:MsgEn['  Режим ColorOS:      '] = '  ColorOS mode:     '
+$script:MsgEn['  Статус обработчика: '] = '  Handler status:   '
+
 
 

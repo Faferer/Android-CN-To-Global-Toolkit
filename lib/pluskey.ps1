@@ -1,0 +1,162 @@
+﻿# pluskey.ps1 - переназначение левой кнопки Плюс (OnePlus Action / Plus Key) через ADB getevent без root.
+# Одно нажатие -> скриншот (KEYCODE_SYSRQ), двойное -> Google, удержание -> Gemini. Живёт до перезагрузки.
+
+function Get-PlusKeyStatus {
+    Ensure-Device
+    $dev = (Invoke-Sh 'getevent -lp 2>/dev/null | awk "/^add device/{d=\$NF} /BTN_TRIGGER_HAPPY32/{print d; exit}"' -AllowFail | Out-String).Trim()
+    $state = (Invoke-Sh 'settings get system oplus_action_button_switch_state' -AllowFail | Out-String).Trim()
+    $pidRaw = (Invoke-Sh 'cat /data/local/tmp/pluskey.pid 2>/dev/null || true' -AllowFail | Out-String).Trim()
+    $running = $false
+    if ($pidRaw -match '^\d+$') {
+        $chk = (Invoke-Sh ('ps -p ' + $pidRaw + ' -o args= 2>/dev/null || true') -AllowFail | Out-String).Trim()
+        if ($chk -match 'pluskey_daemon|sh') { $running = $true }
+    }
+    if (-not $running) {
+        $pg = (Invoke-Sh 'ps -A | grep pluskey_daemon || true' -AllowFail | Out-String).Trim()
+        if ($pg -match '(\d+)') { $running = $true }
+    }
+    return [pscustomobject]@{
+        Supported = [bool]$dev
+        InputDev  = $dev
+        SysState  = $state
+        Pid       = $(if ($running) { $pidRaw } else { '' })
+        Running   = $running
+    }
+}
+
+function Start-PlusKeyDaemon {
+    Ensure-Device
+    $st = Get-PlusKeyStatus
+    if (-not $st.Supported) {
+        Warn 'Аппаратная кнопка Плюс (BTN_TRIGGER_HAPPY32) на этом устройстве не обнаружена.'
+        return $false
+    }
+    Head 'Запуск обработчика левой кнопки Плюс (Plus Key -> Скриншот / Google / Gemini)'
+    [void](Stop-PlusKeyDaemon -Quiet)
+
+    if ($st.SysState -and $st.SysState -ne 'null' -and $st.SysState -ne 'nothing') {
+        [void](Invoke-Sh ('[ -f /data/local/tmp/pluskey_prev.txt ] || echo "' + $st.SysState + '" > /data/local/tmp/pluskey_prev.txt') -AllowFail)
+    }
+    [void](Invoke-Sh 'settings put system oplus_action_button_switch_state nothing' -AllowFail)
+
+    $daemonSh = @'
+#!/system/bin/sh
+DEV=$(getevent -lp 2>/dev/null | awk '/^add device/{d=$NF} /BTN_TRIGGER_HAPPY32/{print d; exit}')
+[ -n "$DEV" ] || { echo "NO_PLUS_KEY_DEV"; exit 1; }
+echo $$ > /data/local/tmp/pluskey.pid
+echo "READY dev=$DEV pid=$$"
+
+fire_short()  { input keyevent 120 >/dev/null 2>&1 & }
+fire_double() { am start -n com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.activity.GoogleAppActivity >/dev/null 2>&1 & }
+fire_long()   { am start -n com.google.android.apps.bard/.shellapp.BardEntryPointActivity >/dev/null 2>&1 & }
+
+getevent -l "$DEV" | {
+  while IFS= read -r line; do
+    case "$line" in
+      *BTN_TRIGGER_HAPPY32*DOWN*)
+        t_end=$(($(date +%s%3N) + 450))
+        released=0
+        while :; do
+          now=$(date +%s%3N)
+          rem=$((t_end - now))
+          [ "$rem" -le 0 ] && break
+          if [ "$rem" -lt 10 ]; then tstr="0.01"; elif [ "$rem" -lt 100 ]; then tstr="0.0$rem"; else tstr="0.$rem"; fi
+          if IFS= read -t "$tstr" -r l2; then
+            case "$l2" in
+              *BTN_TRIGGER_HAPPY32*UP*) released=1; break ;;
+            esac
+          else
+            break
+          fi
+        done
+        if [ "$released" -eq 0 ]; then
+          fire_long
+          while IFS= read -r l3; do
+            case "$l3" in
+              *BTN_TRIGGER_HAPPY32*UP*) break ;;
+            esac
+          done
+        else
+          t2_end=$(($(date +%s%3N) + 280))
+          dbl=0
+          while :; do
+            now=$(date +%s%3N)
+            rem=$((t2_end - now))
+            [ "$rem" -le 0 ] && break
+            if [ "$rem" -lt 10 ]; then tstr="0.01"; elif [ "$rem" -lt 100 ]; then tstr="0.0$rem"; else tstr="0.$rem"; fi
+            if IFS= read -t "$tstr" -r l4; then
+              case "$l4" in
+                *BTN_TRIGGER_HAPPY32*DOWN*) dbl=1; break ;;
+              esac
+            else
+              break
+            fi
+          done
+          if [ "$dbl" -eq 1 ]; then
+            fire_double
+            while IFS= read -r l5; do
+              case "$l5" in
+                *BTN_TRIGGER_HAPPY32*UP*) break ;;
+              esac
+            done
+          else
+            fire_short
+          fi
+        fi
+        ;;
+    esac
+  done
+}
+'@
+    $tmpLocal = Join-Path ([IO.Path]::GetTempPath()) ('pluskey_' + ([Guid]::NewGuid().ToString('N').Substring(0, 8)) + '.sh')
+    [IO.File]::WriteAllText($tmpLocal, ($daemonSh -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding($false)))
+    try {
+        [void](Invoke-Adb -Arguments @('-s', $script:Serial, 'push', $tmpLocal, '/data/local/tmp/pluskey_daemon.sh') -Timeout 20 -AllowFail)
+    } finally {
+        if (Test-Path -LiteralPath $tmpLocal) { Remove-Item -LiteralPath $tmpLocal -Force }
+    }
+    [void](Invoke-Sh 'chmod 0755 /data/local/tmp/pluskey_daemon.sh' -AllowFail)
+    $setsidHelp = (Invoke-Sh 'setsid --help 2>&1' -AllowFail | Out-String)
+    $launchPrefix = if ($setsidHelp -match '-d') { 'setsid -d' } elseif ($setsidHelp -match 'new session') { 'setsid' } else { 'nohup' }
+    [void](Invoke-Sh ($launchPrefix + ' /system/bin/sh /data/local/tmp/pluskey_daemon.sh </dev/null >/data/local/tmp/pluskey.log 2>&1 &') -Timeout 15 -AllowFail)
+    Start-Sleep -Milliseconds 800
+
+    $after = Get-PlusKeyStatus
+    $logOut = (Invoke-Sh 'tail -n 5 /data/local/tmp/pluskey.log 2>/dev/null || true' -AllowFail | Out-String).Trim()
+    if ($logOut) { Say ('  ' + $logOut) }
+    if ($after.Running) {
+        Ok 'Левая кнопка Плюс активна [До перезагрузки]: Короткое = Скриншот | Двойное = Google | Удержание = Gemini'
+        return $true
+    }
+    Warn 'Не удалось подтвердить фоновый процесс pluskey_daemon — проверьте log выше.'
+    return $false
+}
+
+function Stop-PlusKeyDaemon {
+    param([switch]$Quiet)
+    Ensure-Device
+    if (-not $Quiet) { Head 'Остановка обработчика кнопки Плюс' }
+    [void](Invoke-Sh 'P=$(cat /data/local/tmp/pluskey.pid 2>/dev/null || true); [ -n "$P" ] && kill "$P" 2>/dev/null || true; pkill -f "getevent -l /dev/input/event" 2>/dev/null || true; rm -f /data/local/tmp/pluskey.pid' -AllowFail)
+    $prev = (Invoke-Sh 'cat /data/local/tmp/pluskey_prev.txt 2>/dev/null || true' -AllowFail | Out-String).Trim()
+    if ($prev -and $prev -ne 'null') {
+        [void](Invoke-Sh ('settings put system oplus_action_button_switch_state ' + $prev) -AllowFail)
+    }
+    if (-not $Quiet) { Ok 'Обработчик кнопки Плюс остановлен.' }
+}
+
+function Invoke-PlusKeyCli {
+    param([string]$Action = 'status')
+    Ensure-Device
+    $act = if ($Action) { $Action.Trim().ToLowerInvariant() } else { 'status' }
+    switch ($act) {
+        'start' { [void](Start-PlusKeyDaemon) }
+        'stop'  { Stop-PlusKeyDaemon }
+        default {
+            $st = Get-PlusKeyStatus
+            Head 'Левая кнопка Плюс (Plus Key -> Скриншот / Google / Gemini)'
+            Say ('  Устройство ввода:   ' + $(if ($st.InputDev) { $st.InputDev + ' (BTN_TRIGGER_HAPPY32)' } else { 'не обнаружено' }))
+            Say ('  Режим ColorOS:      ' + $(if ($st.SysState) { $st.SysState } else { '—' }))
+            Say ('  Статус обработчика: ' + $(if ($st.Running) { 'ЗАПУЩЕН (PID ' + $st.Pid + ')' } else { 'остановлен' }))
+        }
+    }
+}
