@@ -1528,5 +1528,6 @@ $script:MsgEn['  toolkit.cmd apksources [-Import <папка>] [-Refresh]  ис�
 $script:MsgEn['  toolkit.cmd shelf [-Mode cn|global|off] [-Apply]      левый экран: китайский / Shelf / убрать'] = '  toolkit.cmd shelf [-Mode cn|global|off] [-Apply]      minus screen: Chinese / Shelf / remove'
 $script:MsgEn['  toolkit.cmd globalsearch [-Mode global|google|off] [-Apply]  поиск при свайпе вниз'] = '  toolkit.cmd globalsearch [-Mode global|google|off] [-Apply]  swipe-down search provider'
 $script:MsgEn['  toolkit.cmd leftovers [-Json]           что китайское ещё активно и чем заменить'] = '  toolkit.cmd leftovers [-Json]           what Chinese is still active and what replaces it'
+$script:MsgEn['  toolkit.cmd colorgoogle [-Action status|start|stop|on|off]  CN ColorOS: Search -> Gemini / Google'] = '  toolkit.cmd colorgoogle [-Action status|start|stop|on|off]  CN ColorOS: Search -> Gemini / Google'
 
 

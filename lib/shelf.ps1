@@ -1,5 +1,22 @@
 ﻿# shelf.ps1 - левый экран («Экран -1» / Breeno Feed / Quick Glance) в режимах cn / global / off.
 
+function Set-ShelfSpaceFlag {
+    param([bool]$Enable, [bool]$HasRoot)
+    $v = if ($Enable) { '1' } else { '0' }
+    $commands = @(
+        ('settings put global assistant_space_enable ' + $v),
+        ('settings put system key_com_coloros_assistantscreen ' + $v)
+    )
+    foreach ($c in $commands) {
+        [void](Invoke-Sh $c -AllowFail)
+        if ($HasRoot) {
+            if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { [void](Invoke-SuShell $c) }
+            else { [void](Invoke-Sh ('su -c "' + $c + '"') -AllowFail) }
+        }
+    }
+    Ok ('Флаг левого экрана: assistant_space_enable=' + $v)
+}
+
 function Get-ShelfState {
     $installed = Get-PackageSet
     $disabled = Get-PackageSet @('-d')
@@ -74,6 +91,7 @@ function Invoke-ShelfCli {
             } else {
                 Ok 'Левый экран уже отключён'
             }
+            Set-ShelfSpaceFlag -Enable $false -HasRoot $hasRoot
             if (Get-Command Invoke-BreenoCardClean -ErrorAction SilentlyContinue) {
                 [void](Invoke-BreenoCardClean -Apply)
             }
@@ -85,6 +103,7 @@ function Invoke-ShelfCli {
             } else {
                 Ok 'Левый экран уже включён (китайский)'
             }
+            Set-ShelfSpaceFlag -Enable $true -HasRoot $hasRoot
             try {
                 [void](Set-ToolDeviceIdle -Package $st.Package)
                 [void](Set-ToolAppOps -Package $st.Package -Op 'RUN_ANY_IN_BACKGROUND' -Mode 'allow')

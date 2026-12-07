@@ -635,6 +635,22 @@ function Get-ColorGoogleStatus {
     }
 }
 
+function Set-ColorGoogleToggle {
+    param([bool]$Enable)
+    $v = if ($Enable) { 'true' } else { 'false' }
+    $prefs = '/data/data/dev.evoker.homeholdcts/shared_prefs/home_hold_cts.xml'
+    $sed = 'sed -i s/name="desktop_search_google" value="[a-z]*"/name="desktop_search_google" value="' + $v + '"/ ' + $prefs
+    [void](Invoke-Sh ('am force-stop dev.evoker.homeholdcts') -AllowFail)
+    [void](Invoke-Sh $sed -AllowFail)
+    $hasRoot = $false
+    try { $hasRoot = [bool](Test-DeviceRoot) } catch { $hasRoot = $false }
+    if ($hasRoot) {
+        if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { [void](Invoke-SuShell $sed) }
+        else { [void](Invoke-Sh ('su -c "' + $sed + '"') -AllowFail) }
+    }
+    return $v
+}
+
 function Start-ColorGoogleAgent {
     param([switch]$Force)
     Ensure-Device
@@ -654,6 +670,7 @@ function Start-ColorGoogleAgent {
     }
     $apkFile = $Matches[1].Trim()
     Head 'Запуск агента ColorGoogle (Desktop Search -> Gemini / Google)'
+    [void](Set-ColorGoogleToggle -Enable $true)
     [void](Invoke-Sh 'content call --uri content://dev.evoker.homeholdcts.desktopsearch --method stop' -AllowFail)
     $setsidHelp = (Invoke-Sh 'setsid --help 2>&1' -AllowFail | Out-String)
     $launchPrefix = if ($setsidHelp -match '-d') { 'setsid -d' } elseif ($setsidHelp -match 'new session') { 'setsid' } else { 'nohup' }
@@ -691,6 +708,8 @@ function Invoke-ColorGoogleCli {
     switch ($act) {
         'start' { [void](Start-ColorGoogleAgent -Force:$Force) }
         'stop'  { Stop-ColorGoogleAgent }
+        'on'    { Ok ('Переключатель Gemini: ' + (Set-ColorGoogleToggle -Enable $true) + '. Запустите агент: colorgoogle -Action start') }
+        'off'   { Ok ('Переключатель Gemini: ' + (Set-ColorGoogleToggle -Enable $false) + '. Обычный поиск вернётся после перезапуска ColorGoogle.') }
         default {
             $st = Get-ColorGoogleStatus -Force:$Force
             Head 'ColorGoogle (Search рабочего стола -> Gemini / Google)'
