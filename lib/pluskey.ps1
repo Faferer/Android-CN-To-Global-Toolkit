@@ -24,6 +24,20 @@ function Get-PlusKeyStatus {
     }
 }
 
+function Reset-PlusKeyRuntimeFiles {
+    [void](Invoke-Sh 'rm -f /data/local/tmp/pluskey.pid /data/local/tmp/pluskey.log 2>/dev/null; true' -AllowFail)
+    $left = (Invoke-Sh '[ -f /data/local/tmp/pluskey.pid ] && echo 1 || echo 0' -AllowFail | Out-String).Trim()
+    if ($left -eq '1') {
+        try {
+            if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) {
+                [void](Invoke-SuShell 'rm -f /data/local/tmp/pluskey.pid /data/local/tmp/pluskey.log')
+            } else {
+                [void](Invoke-Sh 'su -c "rm -f /data/local/tmp/pluskey.pid /data/local/tmp/pluskey.log"' -AllowFail)
+            }
+        } catch { }
+    }
+}
+
 function Start-PlusKeyDaemon {
     Ensure-Device
     $st = Get-PlusKeyStatus
@@ -33,6 +47,7 @@ function Start-PlusKeyDaemon {
     }
     Head 'Запуск обработчика левой кнопки Плюс (Plus Key -> Скриншот / Google / Lens)'
     [void](Stop-PlusKeyDaemon -Quiet)
+    Reset-PlusKeyRuntimeFiles
 
     if ($st.SysState -and $st.SysState -ne 'null' -and $st.SysState -ne 'nothing') {
         [void](Invoke-Sh ('[ -f /data/local/tmp/pluskey_prev.txt ] || echo "' + $st.SysState + '" > /data/local/tmp/pluskey_prev.txt') -AllowFail)
@@ -50,12 +65,20 @@ if [ -f "$P" ]; then
     echo "already running pid=$OP"; exit 0
   fi
 fi
-echo $$ > "$P"
+echo $$ > "$P" 2>/dev/null || true
 echo "READY dev=$DEV pid=$$"
 
 fire_short()  { input keyevent 120 >/dev/null 2>&1 & }
 fire_double() { am start -n com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.activity.GoogleAppActivity >/dev/null 2>&1 & }
-fire_long()   { am start -n com.google.android.googlequicksearchbox/com.google.android.apps.lens.MainActivity >/dev/null 2>&1 & }
+fire_long()   {
+  am start -n com.google.android.googlequicksearchbox/com.google.android.apps.lens.MainActivity >/dev/null 2>&1 &
+  sleep 1.2
+  cur=$(dumpsys window 2>/dev/null | grep -m1 mCurrentFocus)
+  case "$cur" in
+    *googlequicksearchbox*) ;;
+    *) am start -n com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.activity.GoogleAppActivity >/dev/null 2>&1 & ;;
+  esac
+}
 
 while :; do
 getevent -l "$DEV" | {
@@ -147,6 +170,7 @@ function Stop-PlusKeyDaemon {
     Ensure-Device
     if (-not $Quiet) { Head 'Остановка обработчика кнопки Плюс' }
     [void](Invoke-Sh 'P=$(cat /data/local/tmp/pluskey.pid 2>/dev/null || true); [ -n "$P" ] && kill "$P" 2>/dev/null || true; pkill -f "getevent -l /dev/input/event" 2>/dev/null || true; rm -f /data/local/tmp/pluskey.pid' -AllowFail)
+    Reset-PlusKeyRuntimeFiles
     $prev = (Invoke-Sh 'cat /data/local/tmp/pluskey_prev.txt 2>/dev/null || true' -AllowFail | Out-String).Trim()
     if ($prev -and $prev -ne 'null') {
         [void](Invoke-Sh ('settings put system oplus_action_button_switch_state ' + $prev) -AllowFail)
@@ -192,9 +216,9 @@ cat /data/local/tmp/pluskey.pid 2>/dev/null
 Plus Key (OnePlus Action) - запуск без ПК
 =========================================
 
-1 нажатие = скриншот, 2 = Google, удержание = Google Lens.
+1 нажатие = скриншот, 2 = Google, удержание = Google Lens, а если Lens
+сразу закрылся (нет VPN/поддержки) - открывается Google.
 Простой: 0% CPU, Wake Locks = 0 (getevent спит в do_sys_poll).
-Lens требует входа в Google-аккаунт и VPN (как Gemini).
 
 Как поднять после перезагрузки БЕЗ компьютера
 ---------------------------------------------
