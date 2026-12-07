@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "user_folder",
+      "kind": "local",
+      "priority": 0,
+      "path": "data/user-apks",
+      "enabled": true,
+      "note": "APK, которые пользователь положил вручную",
+      "note_en": "APKs placed manually by the user"
+    },
+    {
+      "id": "cache",
+      "kind": "local",
+      "priority": 1,
+      "path": "data/apk-cache",
+      "enabled": true,
+      "note": "Уже скачанные APK (работает офлайн)",
+      "note_en": "Previously downloaded APKs (works offline)"
+    },
+    {
+      "id": "globalizer",
+      "kind": "global_pack",
+      "priority": 2,
+      "enabled": true,
+      "index_url": "https://raw.githubusercontent.com/Tsifrokayf/ColorOS-Globalizer/main/docs/global_apks_index.json",
+      "mirror": "https://github.com/Tsifrokayf/ColorOS-Globalizer/releases/download/v17.0.1.203",
+      "note": "Global Pack ColorOS/OnePlus (Tsifrokayf/ColorOS-Globalizer)",
+      "note_en": "Global Pack for ColorOS/OnePlus (Tsifrokayf/ColorOS-Globalizer)"
+    },
+    {
+      "id": "fdroid",
+      "kind": "fdroid",
+      "priority": 3,
+      "enabled": true,
+      "note": "F-Droid (FOSS-замены)",
+      "note_en": "F-Droid (FOSS replacements)"
+    },
+    {
+      "id": "github",
+      "kind": "github",
+      "priority": 3,
+      "enabled": true,
+      "note": "GitHub Releases (FOSS-замены)",
+      "note_en": "GitHub Releases (FOSS replacements)"
+    },
+    {
+      "id": "direct",
+      "kind": "direct",
+      "priority": 4,
+      "enabled": true,
+      "note": "Прямые ссылки из каталога",
+      "note_en": "Direct catalog URLs"
+    }
+  ]
+}

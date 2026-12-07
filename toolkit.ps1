@@ -33,6 +33,9 @@ Initialize-Paths
 . (Join-Path $script:Root 'lib\transfer.ps1')
 . (Join-Path $script:Root 'lib\analyzer.ps1')
 . (Join-Path $script:Root 'lib\smartads.ps1')
+. (Join-Path $script:Root 'lib\shelf.ps1')
+. (Join-Path $script:Root 'lib\search.ps1')
+. (Join-Path $script:Root 'lib\leftovers.ps1')
 . (Join-Path $script:Root 'lib\theme.ps1')
 . (Join-Path $script:Root 'lib\i18n.ps1')
 foreach ($dict in @('lib\i18n-dict.ps1', 'lib\i18n-extra.ps1')) {
@@ -83,6 +86,10 @@ function Show-Help {
         '  toolkit.cmd autostart                   открыть экран автозапуска Xiaomi / vivo'
         '  toolkit.cmd globalize [-Apply]          безопасная глобализация ColorOS (без root)'
         '  toolkit.cmd globalstock [-Apply]        замена CN-стока на глобальные аналоги 1:1 (без CN)'
+        '  toolkit.cmd apksources [-Import <папка>] [-Refresh]  источники APK: своя папка, кэш, Global Pack, F-Droid'
+        '  toolkit.cmd shelf [-Mode cn|global|off] [-Apply]      левый экран: китайский / Shelf / убрать'
+        '  toolkit.cmd globalsearch [-Mode global|google|off] [-Apply]  поиск при свайпе вниз'
+        '  toolkit.cmd leftovers [-Json]           что китайское ещё активно и чем заменить'
         '  toolkit.cmd apkcheck                    отключить китайскую проверку APK'
         '  toolkit.cmd nfc                         приоритет NFC-оплаты (Mir Pay / SberPay)'
         '  toolkit.cmd linkwin                     исправить работу Link to Windows'
@@ -279,6 +286,22 @@ try {
         }
         'circle' {
             Show-CircleInfo
+        }
+        'apksources' {
+            if (Has-Opt 'import') { Import-UserApkFolder -Path ([string]$Opt['import']) | Out-Null }
+            elseif (Has-Opt 'refresh') { [void](Update-GlobalPackIndex) }
+            else { Show-ApkSources }
+        }
+        'shelf' {
+            $mode = if ($Opt['mode']) { [string]$Opt['mode'] } else { 'status' }
+            Invoke-ShelfCli -Mode $mode -Apply:(Has-Opt 'apply')
+        }
+        'globalsearch' {
+            $mode = if ($Opt['mode']) { [string]$Opt['mode'] } else { 'status' }
+            Invoke-GlobalSearchCli -Mode $mode -Apply:(Has-Opt 'apply')
+        }
+        'leftovers' {
+            Invoke-LeftoversCli -AsJson:(Has-Opt 'json')
         }
         'pushboost' {
             Invoke-CnPushBoost -Apply:(Has-Opt 'apply') -GmsOnly:(Has-Opt 'gmsonly') -NoFreezer:(Has-Opt 'nofreezer') -AodWhitelist:(Has-Opt 'aodwhitelist')
