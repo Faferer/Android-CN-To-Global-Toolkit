@@ -36,6 +36,7 @@ Initialize-Paths
 . (Join-Path $script:Root 'lib\shelf.ps1')
 . (Join-Path $script:Root 'lib\search.ps1')
 . (Join-Path $script:Root 'lib\leftovers.ps1')
+. (Join-Path $script:Root 'lib\pluskey.ps1')
 . (Join-Path $script:Root 'lib\theme.ps1')
 . (Join-Path $script:Root 'lib\i18n.ps1')
 foreach ($dict in @('lib\i18n-dict.ps1', 'lib\i18n-extra.ps1')) {
@@ -107,6 +108,7 @@ function Show-Help {
         '  toolkit.cmd circle                      Circle to Search: проверка и настройки'
         '  toolkit.cmd gms                         включить сервисы Google'
         '  toolkit.cmd colorgoogle [-Action status|start|stop|on|off]  CN ColorOS: Search -> Gemini / Google'
+        '  toolkit.cmd pluskey [-Action status|start|stop|persist]     OnePlus: левая кнопка Плюс -> Скрин/Google/Circle; persist = запуск без ПК'
         '  toolkit.cmd install [-Path a.apks,b.xapk]          установить .apk / .apks / .xapk из apks\ или по пути'
         '  toolkit.cmd transfer -Export|-Import dir [-Mode rootless|rooted] [-AcceptRisk]  перенос приложений (без дублей)'
         '  toolkit.cmd preset [-Import file.json [-Apply]]     профили очистки и батареи'
@@ -287,6 +289,10 @@ try {
         }
         'circle' {
             Show-CircleInfo
+        }
+        'pluskey' {
+            $pkAct = if ($Opt['action']) { [string]$Opt['action'] } elseif ($Pos.Count -gt 0) { [string]$Pos[0] } else { 'status' }
+            Invoke-PlusKeyCli -Action $pkAct
         }
         'apksources' {
             if (Has-Opt 'import') { Import-UserApkFolder -Path ([string]$Opt['import']) | Out-Null }

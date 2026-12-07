@@ -51,7 +51,6 @@ $script:StaticKeep = @{
     'com.android.launcher'              = 'Рабочий стол'
     'com.heytap.quicksearchbox'         = 'Поиск по точкам'
     'com.oppo.quicksearchbox'           = 'Поиск по точкам'
-    'com.heytap.market'                 = 'App Market: может открывать ссылки на приложения'
     'com.heytap.cloud'                  = 'Облако OPPO'
     'com.heytap.vip'                    = 'Служба аккаунтов'
     'com.heytap.usercenter'             = 'Центр пользователя'

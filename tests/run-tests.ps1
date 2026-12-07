@@ -89,10 +89,9 @@ Test-Case 'plan исключает защищённое' {
     $out = Run @('plan')
     $hasBrowser = $out -match 'com\.heytap\.browser'
     $noPictorial = $out -notmatch 'com\.heytap\.pictorial'
-    $noMarket = $out -notmatch 'com\.heytap\.market'
     $noIme = $out -notmatch 'com\.iflytek\.inputmethod'
     $noAlipay = $out -notmatch 'Alipay'
-    return ($hasBrowser -and $noPictorial -and $noMarket -and $noIme -and $noAlipay)
+    return ($hasBrowser -and $noPictorial -and $noIme -and $noAlipay)
 }
 
 Test-Case 'debloat применяет и проверяет' {
