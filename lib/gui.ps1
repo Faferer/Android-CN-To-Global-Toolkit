@@ -2648,6 +2648,9 @@ public class Op16Dpi {
             if ($ans -eq 'Yes') { Gui-Run 'Plus Key' { Invoke-PlusKeyCli -Action 'start' } }
             elseif ($ans -eq 'No') { Gui-Run 'Plus Key' { Invoke-PlusKeyCli -Action 'stop' } }
         } -CapKey 'coloros_cn_search' -Hint '[Без root · до перезагрузки] Слушает левую кнопку Плюс (BTN_TRIGGER_HAPPY32) через ADB getevent с нулевой нагрузкой на CPU: 1x Скриншот, 2x Google, Удержание -> Gemini.'),
+        (New-ServiceButton 'Plus Key: запуск без ПК (persist)' {
+            Gui-Run 'Plus Key' { Invoke-PlusKeyCli -Action 'persist' }
+        } -CapKey 'coloros_cn_search' -Hint '[Без root] Кладёт start.sh и README в /sdcard/PlusKey и готовит запуск без компьютера: после ребута rish -c "sh /sdcard/PlusKey/start.sh" (Shizuku) или MacroDroid по Device Boot.'),
         (New-ServiceButton 'Роли Google (Звонилка / SMS / Chrome) и Circle' {
             Gui-Run 'Google' { Invoke-GoogleRoles; Show-CircleInfo }
         } -Hint '[Без root · с откатом] Назначает приложения Google по умолчанию (cmd role), добавляет Google Поиск (googlequicksearchbox) в Doze whitelist для Circle to Search и даёт гайд Key Mapper + MiCTS. [Постоянно]'),
