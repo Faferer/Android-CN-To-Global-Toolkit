@@ -220,8 +220,8 @@ function Invoke-Adb {
                 }
                 $sw.Stop()
                 $combined = ($err + ' ' + $out)
-                if ($code -ne 0 -and $attempt -lt $maxAttempts -and ($combined -match 'device offline|protocol fault|cannot connect|closed')) {
-                    Start-Sleep -Milliseconds 300
+                if ($code -ne 0 -and $attempt -lt $maxAttempts -and ($combined -match "device offline|protocol fault|cannot connect|closed|device '.*' not found|device not found")) {
+                    Start-Sleep -Milliseconds 700
                     continue
                 }
                 Write-AdbTrace -Arguments $Arguments -Code $code -Ms $sw.ElapsedMilliseconds -ErrorText $(if ($code -ne 0) { $err.Trim() } else { '' })
@@ -272,8 +272,8 @@ function Invoke-Adb {
         $p.Dispose()
         $sw.Stop()
         $combined = ($err + ' ' + $out)
-        if ($code -ne 0 -and $attempt -lt $maxAttempts -and ($combined -match 'device offline|protocol fault|cannot connect|closed')) {
-            Start-Sleep -Milliseconds 300
+        if ($code -ne 0 -and $attempt -lt $maxAttempts -and ($combined -match "device offline|protocol fault|cannot connect|closed|device '.*' not found|device not found")) {
+            Start-Sleep -Milliseconds 700
             continue
         }
         Write-AdbTrace -Arguments $Arguments -Code $code -Ms $sw.ElapsedMilliseconds -ErrorText $(if ($code -ne 0) { $err.Trim() } else { '' })
@@ -583,7 +583,7 @@ function Get-AppNames {
                     $label = $lines[$i + 1]
                     $i++
                 }
-                if ($label -and $label -notmatch '^(Error|error|Unknown|unknown|Exception|@|res/)') {
+                if ($label -and $label -notmatch '^(Error|error|Unknown|unknown|Exception|@|res/|app_name$)') {
                     $label = ($label -split ' -> ')[-1].Trim()
                     $isPackageName = ($label -match '^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$')
                     if (-not $isPackageName -and $label.Length -gt 0 -and $label.Length -lt 90) { $names[$p] = $label }
@@ -726,8 +726,11 @@ function Format-AdbError {
     if ($t -match 'INSTALL_FAILED_VERIFICATION_FAILURE') {
         return 'Проверка установки отклонена на телефоне: отключите «Проверку приложений по USB» или «Отключить проверку APK» на вкладке Сервис.'
     }
-    if ($t -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|INSTALL_FAILED_VERSION_DOWNGRADE') {
-        return 'Конфликт подписи или версии с уже установленным пакетом (удалите старую версию перед установкой).'
+    if ($t -match 'INSTALL_FAILED_VERSION_DOWNGRADE') {
+        return 'На телефоне уже установлена более новая версия этого приложения (откат невозможен без удаления — оставляем текущую).'
+    }
+    if ($t -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match') {
+        return 'Конфликт цифровой подписи: на телефоне стоит сборка от другого источника/автора (сначала удалите старую).'
     }
     if ($t -match 'INSTALL_FAILED_DEPRECATED_SDK_VERSION') {
         return 'Старый targetSdk: требуется флаг --bypass-low-target-sdk-block (Android 14+).'

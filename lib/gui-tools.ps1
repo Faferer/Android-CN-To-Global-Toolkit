@@ -430,14 +430,15 @@ function Gui-SetupWizardDialog {
 
 function Gui-TransferDialog {
     $th = $script:Gui.Theme
-    $dlg = New-ThemedModalForm -Title 'Перенос приложений и данных (Телефон -> Телефон)' -Width 960 -Height 690 -MinW 800 -MinH 540
+    $dlg = New-ThemedModalForm -Title 'Перенос приложений и данных (Телефон -> Телефон)' -Width 990 -Height 740 -MinW 820 -MinH 580
 
     $lay = New-Object System.Windows.Forms.TableLayoutPanel
     $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 10))
-    $lay.ColumnCount = 1; $lay.RowCount = 5
-    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 38))))
-    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 155))))
-    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 74))))
+    $lay.ColumnCount = 1; $lay.RowCount = 6
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 36))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 172))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 70))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 36))))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 42))))
     $dlg.Controls.Add($lay)
@@ -483,22 +484,35 @@ function Gui-TransferDialog {
     $actRow.Controls.AddRange(@($chkPlay, $chkObb, $bScanSrc, $bExport, $bCheckTarget, $bImport))
     $lay.Controls.Add($actRow, 0, 2)
 
-    # 3. Таблица приложений / результатов / ошибок
+    # 3. Панель фильтра и массового выбора перед переносом
+    $fltRow = New-Object System.Windows.Forms.FlowLayoutPanel; $fltRow.Dock = 'Fill'
+    $lblFlt = New-Object System.Windows.Forms.Label; $lblFlt.Text = (T 'Фильтр:'); $lblFlt.UseMnemonic = $false; $lblFlt.AutoSize = $true; $lblFlt.Margin = New-Object Windows.Forms.Padding(0, (S 7), (S 4), 0)
+    $txtFlt = New-Object System.Windows.Forms.TextBox; $txtFlt.Width = (S 195); $txtFlt.Margin = New-Object Windows.Forms.Padding(0, (S 4), (S 10), 0); $txtFlt.BackColor = $th.Panel; $txtFlt.ForeColor = $th.Text; $txtFlt.BorderStyle = 'FixedSingle'
+    $bAll = New-Object System.Windows.Forms.Button; Style-ModalButton $bAll 'Выбрать все' -Width 118 -Height 26
+    $bNone = New-Object System.Windows.Forms.Button; Style-ModalButton $bNone 'Снять все' -Width 105 -Height 26
+    $bCleanPick = New-Object System.Windows.Forms.Button; Style-ModalButton $bCleanPick 'Снять OEM/плагины' -Width 165 -Height 26
+    $fltRow.Controls.AddRange(@($lblFlt, $txtFlt, $bAll, $bNone, $bCleanPick))
+    $lay.Controls.Add($fltRow, 0, 3)
+
+    # 4. Таблица приложений / результатов / ошибок
     $grid = New-Object System.Windows.Forms.DataGridView
     Style-ModalGrid -Grid $grid
     $cPick = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn
-    $cPick.Name = 'Pick'; $cPick.HeaderText = ''; $cPick.FillWeight = 5
+    $cPick.Name = 'Pick'; $cPick.HeaderText = ''; $cPick.FillWeight = 4
     [void]$grid.Columns.Add($cPick)
-    foreach ($colDef in @(@('Title', 'Приложение', 22), @('Package', 'Пакет', 22), @('Source', 'Источник / Тип', 16), @('Status', 'Статус', 14), @('Details', 'Причина / Детали ошибки', 31))) {
+    $cIcon = New-Object System.Windows.Forms.DataGridViewImageColumn
+    $cIcon.Name = 'Icon'; $cIcon.HeaderText = ''; $cIcon.ImageLayout = 'Zoom'; $cIcon.FillWeight = 4; $cIcon.ReadOnly = $true
+    [void]$grid.Columns.Add($cIcon)
+    foreach ($colDef in @(@('Title', 'Приложение', 21), @('Package', 'Пакет', 21), @('Source', 'Источник / Тип', 15), @('Status', 'Статус', 13), @('Details', 'Причина / Детали ошибки', 27))) {
         $c = New-Object System.Windows.Forms.DataGridViewTextBoxColumn
         $c.Name = $colDef[0]; $c.HeaderText = (T $colDef[1]); $c.FillWeight = $colDef[2]; $c.ReadOnly = $true
         [void]$grid.Columns.Add($c)
     }
     $wrap = New-Object System.Windows.Forms.Panel; $wrap.Dock = 'Fill'; $wrap.Padding = New-Object Windows.Forms.Padding(1); $wrap.BackColor = $th.Border
     $wrap.Controls.Add((New-DarkScrollHost -Control $grid -Theme $th -BackRole 'panel'))
-    $lay.Controls.Add($wrap, 0, 3)
+    $lay.Controls.Add($wrap, 0, 4)
 
-    # 4. Низ: путь бандла + Закрыть
+    # 5. Низ: путь бандла + Закрыть
     $bot = New-Object System.Windows.Forms.TableLayoutPanel; $bot.Dock = 'Fill'; $bot.ColumnCount = 3; $bot.RowCount = 1
     [void]$bot.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Percent, 100)))
     [void]$bot.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle([Windows.Forms.SizeType]::Absolute, (S 150))))
@@ -510,7 +524,26 @@ function Gui-TransferDialog {
     $bBrowse = New-Object System.Windows.Forms.Button; Style-ModalButton $bBrowse 'Выбрать папку...' -Width 140
     $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 100; $bClose.DialogResult = 'Cancel'
     $bot.Controls.Add($lblBundle, 0, 0); $bot.Controls.Add($bBrowse, 1, 0); $bot.Controls.Add($bClose, 2, 0)
-    $lay.Controls.Add($bot, 0, 4)
+    $lay.Controls.Add($bot, 0, 5)
+
+    $txtFlt.Add_TextChanged({
+        $q = $txtFlt.Text.Trim().ToLowerInvariant()
+        foreach ($r in $grid.Rows) {
+            $t = ([string]$r.Cells['Title'].Value + ' ' + [string]$r.Cells['Package'].Value + ' ' + [string]$r.Cells['Source'].Value).ToLowerInvariant()
+            $r.Visible = (-not $q -or $t.Contains($q))
+        }
+    })
+    $bAll.Add_Click({ foreach ($r in $grid.Rows) { if ($r.Visible) { $r.Cells['Pick'].Value = $true } } })
+    $bNone.Add_Click({ foreach ($r in $grid.Rows) { if ($r.Visible) { $r.Cells['Pick'].Value = $false } } })
+    $bCleanPick.Add_Click({
+        foreach ($r in $grid.Rows) {
+            $pkg = [string]$r.Cells['Package'].Value
+            $src = [string]$r.Cells['Source'].Value
+            if (($src -match '\[OEM\]') -or ($pkg -match '\.extension\.|tachiyomi\.extension|captchapack|tiktokplugin')) {
+                $r.Cells['Pick'].Value = $false
+            }
+        }
+    })
 
     $script:RootVerified = $false
     $syncMode = {
@@ -554,7 +587,8 @@ function Gui-TransferDialog {
             $apps = @(Get-TransferCandidateApps -Serial $script:Serial -IncludePlayStore:$chkPlay.Checked)
             $grid.Rows.Clear()
             foreach ($a in $apps) {
-                $null = $grid.Rows.Add($a.Selected, $a.Title, $a.Package, (T $a.SourceText), (T 'К выгрузке'), '')
+                $ico = Get-ApkPreviewIcon -Title $a.Title -Package $a.Package -Size 22
+                $null = $grid.Rows.Add($a.Selected, $ico, $a.Title, $a.Package, (T $a.SourceText), (T 'К выгрузке'), '')
             }
             $lblBundle.Text = (T 'Найдено приложений для переноса: ') + $apps.Count
         } catch {
@@ -578,7 +612,9 @@ function Gui-TransferDialog {
             $grid.Rows.Clear()
             foreach ($a in $res.Apps) {
                 $st = if ($a.exportStatus -eq 'OK') { (T 'Выгружено') } else { (T 'Ошибка') }
-                $null = $grid.Rows.Add(($a.exportStatus -eq 'OK'), $a.title, $a.package, ($a.apkFiles.Count.ToString() + ' APK'), $st, $a.exportError)
+                $apk1 = if ($a.apkFiles.Count -gt 0) { Join-Path (Join-Path (Join-Path $res.BundleDir 'apps') $a.package) ([string]$a.apkFiles[0]) } else { '' }
+                $ico = Get-ApkPreviewIcon -Title $a.title -Package $a.package -ApkPath $apk1 -Size 22
+                $null = $grid.Rows.Add(($a.exportStatus -eq 'OK'), $ico, $a.title, $a.package, ($a.apkFiles.Count.ToString() + ' APK'), $st, $a.exportError)
             }
         } catch {
             $null = Show-Msg $_.Exception.Message, (T 'Выгрузка'), 'OK', 'Error'
@@ -594,7 +630,9 @@ function Gui-TransferDialog {
             $planObj = Get-TransferImportPlan -BundleDir $script:ActiveBundleDir -TargetSerial $script:Serial
             $grid.Rows.Clear()
             foreach ($p in $planObj.Plan) {
-                $null = $grid.Rows.Add(($p.Action -eq 'Install'), $p.Title, $p.Package, ('v' + $p.SourceVer), (T $p.Action), (T $p.Reason))
+                $apk1 = Join-Path (Join-Path (Join-Path $script:ActiveBundleDir 'apps') $p.Package) 'base.apk'
+                $ico = Get-ApkPreviewIcon -Title $p.Title -Package $p.Package -ApkPath $apk1 -Size 22
+                $null = $grid.Rows.Add(($p.Action -eq 'Install'), $ico, $p.Title, $p.Package, ('v' + $p.SourceVer), (T $p.Action), (T $p.Reason))
             }
             $lblBundle.Text = (T 'Проверен приёмник — готовых к установке: ') + (@($planObj.Plan | Where-Object { $_.Action -eq 'Install' }).Count)
         } catch {
@@ -615,7 +653,9 @@ function Gui-TransferDialog {
             foreach ($r in $imp.Results) {
                 $stTxt = (T $r.Status)
                 $rsTxt = (T $r.Reason)
-                $idx = $grid.Rows.Add($false, $r.Title, $r.Package, $r.Kind, $stTxt, $rsTxt)
+                $apk1 = Join-Path (Join-Path (Join-Path $script:ActiveBundleDir 'apps') $r.Package) 'base.apk'
+                $ico = Get-ApkPreviewIcon -Title $r.Title -Package $r.Package -ApkPath $apk1 -Size 22
+                $idx = $grid.Rows.Add($false, $ico, $r.Title, $r.Package, $r.Kind, $stTxt, $rsTxt)
                 if ($r.Status -eq 'Ошибка') { $grid.Rows[$idx].DefaultCellStyle.ForeColor = $th.Bad }
                 elseif ($r.Status -match 'Пропущено') { $grid.Rows[$idx].DefaultCellStyle.ForeColor = $th.Warn }
                 else { $grid.Rows[$idx].DefaultCellStyle.ForeColor = $th.Ok }
@@ -1211,21 +1251,27 @@ function Gui-SmartAdsDialog {
 
 function Gui-ShizukuDialog {
     $th = $script:Gui.Theme
-    $dlg = New-ThemedModalForm -Title 'Shizuku — установка и запуск по ADB без root' -Width 560 -Height 330 -MinW 480 -MinH 280
+    $dlg = New-ThemedModalForm -Title 'Shizuku / Stellar — установка и запуск по ADB без root' -Width 580 -Height 360 -MinW 500 -MinH 300
     $lay = New-Object System.Windows.Forms.TableLayoutPanel
     $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
-    $lay.ColumnCount = 1; $lay.RowCount = 3
-    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 96))))
+    $lay.ColumnCount = 1; $lay.RowCount = 4
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 34))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 86))))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 46))))
     $dlg.Controls.Add($lay)
 
+    $chkStellar = New-Object System.Windows.Forms.CheckBox
+    $chkStellar.UseMnemonic = $false; $chkStellar.AutoSize = $true; $chkStellar.Dock = 'Fill'
+    $chkStellar.Text = (T 'Режим Stellar (расширенный форк Shizuku для Shark-en Temp-Root)')
+    $lay.Controls.Add($chkStellar, 0, 0)
+
     $lbl = New-Object System.Windows.Forms.Label; $lbl.Dock = 'Fill'; $lbl.UseMnemonic = $false; $lbl.ForeColor = $th.TextDim
-    $lbl.Text = (T 'Shizuku позволяет приложениям (Canta, OwnDroid и др.) работать с системными правами ADB без root и без разблокировки загрузчика. Сброс сервера происходит только после перезагрузки телефона.')
-    $lay.Controls.Add($lbl, 0, 0)
+    $lbl.Text = (T 'Shizuku / Stellar позволяет приложениям (Canta, OwnDroid, Shark-en и др.) работать с системными правами ADB без root и без разблокировки загрузчика. Сброс сервера происходит только после перезагрузки телефона.')
+    $lay.Controls.Add($lbl, 0, 1)
 
     $lblSt = New-Object System.Windows.Forms.Label; $lblSt.Dock = 'Fill'; $lblSt.UseMnemonic = $false; $lblSt.Font = (New-UiFont -Size 10 -Style Bold)
-    $lay.Controls.Add($lblSt, 0, 1)
+    $lay.Controls.Add($lblSt, 0, 2)
 
     $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
     $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 95; $bClose.DialogResult = 'Cancel'
@@ -1233,12 +1279,12 @@ function Gui-ShizukuDialog {
     $bInst  = New-Object System.Windows.Forms.Button; Style-ModalButton $bInst 'Скачать и установить' -Width 185
     $bOpen  = New-Object System.Windows.Forms.Button; Style-ModalButton $bOpen 'Открыть' -Width 95
     $bot.Controls.AddRange(@($bClose, $bStart, $bInst, $bOpen))
-    $lay.Controls.Add($bot, 0, 2)
+    $lay.Controls.Add($bot, 0, 3)
 
     $refreshSt = {
         try {
-            $s = Get-ShizukuStatus
-            $lblSt.Text = (T 'Статус на телефоне: ') + (T $s.StatusText)
+            $s = Get-ShizukuStatus -Stellar:$chkStellar.Checked
+            $lblSt.Text = (T 'Статус на телефоне: ') + $s.Name + ' — ' + (T $s.StatusText)
             $lblSt.ForeColor = if ($s.Running) { $th.Ok } elseif ($s.Installed) { $th.Warn } else { $th.Muted }
             $bOpen.Enabled = $s.Installed
         } catch {
@@ -1246,11 +1292,12 @@ function Gui-ShizukuDialog {
             $lblSt.ForeColor = $th.Bad
         }
     }
+    $chkStellar.Add_CheckedChanged($refreshSt)
     & $refreshSt
 
-    $bInst.Add_Click({ Gui-Run 'Установка Shizuku' { [void](Invoke-ShizukuManage -Install); Gui-UpdateJournal }; & $refreshSt })
-    $bStart.Add_Click({ Gui-Run 'Запуск Shizuku' { [void](Invoke-ShizukuManage -Start); Gui-UpdateJournal }; & $refreshSt })
-    $bOpen.Add_Click({ try { [void](Invoke-ShizukuManage -Open) } catch { } })
+    $bInst.Add_Click({ $isSt = $chkStellar.Checked; Gui-Run 'Установка Shizuku / Stellar' { [void](Invoke-ShizukuManage -Install -Stellar:$isSt); Gui-UpdateJournal }; & $refreshSt })
+    $bStart.Add_Click({ $isSt = $chkStellar.Checked; Gui-Run 'Запуск Shizuku / Stellar' { [void](Invoke-ShizukuManage -Start -Stellar:$isSt); Gui-UpdateJournal }; & $refreshSt })
+    $bOpen.Add_Click({ try { [void](Invoke-ShizukuManage -Open -Stellar:$chkStellar.Checked) } catch { } })
 
     $null = $dlg.ShowDialog($script:Gui.Form)
     $dlg.Dispose()
@@ -1693,7 +1740,7 @@ function Gui-WikiDialog {
     $wikiDir = Join-Path $script:Root 'docs\wiki'
     $sections = @(
         @{
-            Title = '1. С чего начать (Без риска)'
+            Title = '1. С чего начать'
             File  = 'README.md'
             Body  = (
                 (T 'Главное, что нужно знать: 90% тулкита работает БЕЗ root и БЕЗ разблокировки загрузчика!') + "`r`n`r`n" +
@@ -1708,23 +1755,22 @@ function Gui-WikiDialog {
             )
         },
         @{
-            Title = '2. Root, Shizuku, Zygisk, ARB'
+            Title = '2. Root, Temp-Root, EDL'
             File  = '01-glossary-root-and-adb.md'
             Body  = (
                 (T 'Словарь без сложных терминов:') + "`r`n`r`n" +
-                (T '• ADB — штатный кабель-интерфейс разработчика Android. Полностью безопасен.') + "`r`n" +
-                (T '• Shizuku — «временный ADB внутри телефона до ребута» (нужен для Canta / OwnDroid, НЕ является root).') + "`r`n" +
-                (T '• Temp-Root — редкие уязвимости ядра до первой перезагрузки (без разблокировки загрузчика).') + "`r`n" +
-                (T '• Постоянный Root (KernelSU / APatch / Magisk) — требует разблокировки загрузчика (стирает данные) и влияет на банковские приложения / Play Integrity.') + "`r`n`r`n" +
-                (T '• Zygisk (для KernelSU / APatch): обязательный мост, без него не работает LSPosed.') + "`r`n" +
-                (T '  - ReZygisk (PerformanC/ReZygisk) — рекомендуемый открытый стандарт.') + "`r`n" +
-                (T '  - KriZygisk (krilikd-factory/KriZygisk) — свежий форк для OnePlus, Android 16/17, SUSFS и с русским WebUI.') + "`r`n" +
-                (T '  ! ВАЖНО: в менеджере root можно включать ТОЛЬКО ОДИН Zygisk!') + "`r`n`r`n" +
-                (T '• ARB (Anti-Rollback) — счётчик OnePlus против отката прошивки. Проверяется кнопкой «Разблокировка + ARB» до прошивки.')
+                (T '• ADB / Shizuku / Stellar — безопасный доступ без root (Stellar — расширенный форк Shizuku, нужен для Shark-en).') + "`r`n" +
+                (T '• Temp-Root в 3 шага (без unlock и без стирания данных): 1) поставить Stellar и выдать разрешения; 2) поставить SukiSU Nova (НЕ открывая!); 3) поставить Shark-en -> выбрать SukiSU Nova -> OneClick Root. Действует до полной перезагрузки (Soft Reboot в тулките сохраняет temp-root!). OTA-обновления закрывают эксплойт.') + "`r`n" +
+                (T '• Постоянный Root (KernelSU / SukiSU Nova / APatch / Magisk) — требует разблокировки загрузчика (стирает данные) и влияет на Play Integrity / банки.') + "`r`n" +
+                (T '• Zygisk: в SukiSU Nova уже встроен NyaZygisk. Для KernelSU/APatch ставьте ReZygisk или KriZygisk — строго ТОЛЬКО ОДИН Zygisk!') + "`r`n`r`n" +
+                (T '• EDL, ocdt, abl, fastboot vs fastbootD:') + "`r`n" +
+                (T '  - Сторонний EDL-анлок (ocdt/abl без DeepTest) часто лишает классического fastboot, оставляя только fastbootD (при раннем bootloop fastboot-спасения нет).') + "`r`n" +
+                (T '  - Удалённый анлок возможен, потому что живой телефон входит в EDL по ПО; жёсткий кирпич требует разбора крышки и замыкания Test Point, поэтому просят отправку телефона.') + "`r`n" +
+                (T '  - Осторожно с ARB (qfuse): при ARB > 0 даже EDL не сможет «состарить» прошивку — проверяйте ARB заранее!')
             )
         },
         @{
-            Title = '3. Локальное OTA (серая кнопка)'
+            Title = '3. Локальное OTA'
             File  = '02-local-ota-and-updates.md'
             Body  = (
                 (T 'Установка локальной прошивки .zip на ColorOS / OxygenOS:') + "`r`n`r`n" +
@@ -1737,20 +1783,45 @@ function Gui-WikiDialog {
             )
         },
         @{
-            Title = '4. ColorOS 17 и ColorGoogle'
+            Title = '4. ColorOS 17 и NFC'
             File  = '03-coloros-17-and-colorgogle.md'
             Body  = (
                 (T '• Отладка по USB + Передача файлов (MTP) — обязательны. Пункты «Мониторинг разрешений» и «Тайм-аут ADB» — опциональны (если их нет на ColorOS 17, пропустите).') + "`r`n" +
                 (T '• Ответ «new state: default» — не поломка кабеля, а защита Android 17 для системных пакетов без root (используйте Shizuku + Canta или Умную рекламорезку).') + "`r`n" +
                 (T '• Убрать «Экран -1» (Quick Glance) за 5 сек: зажмите пустое место рабочего стола -> Ещё -> выключите «Экран -1».') + "`r`n" +
-                (T '• ColorGoogle (только ColorOS CN): кнопка Search на рабочем столе открывает Gemini или Google Search (диалог доступен на вкладке Сервис).')
+                (T '• ColorGoogle (только ColorOS CN): кнопка Search на рабочем столе открывает Gemini или Google Search (диалог доступен на вкладке Сервис).') + "`r`n`r`n" +
+                (T '• NFC / SberPay / Mir Pay (в т.ч. квадратные терминалы Сбера):') + "`r`n" +
+                (T '  1) Разблокируйте экран телефона прямо перед оплатой.') + "`r`n" +
+                (T '  2) Нажмите «Фикс NFC» (отключает FinShell Wallet и UnionPay TSM).') + "`r`n" +
+                (T '  3) Настройки -> NFC -> Бесконтактная оплата -> выберите свой банк.') + "`r`n" +
+                (T '  4) Вкладка Батарея -> шаблон «Банки и финансы РФ» -> «По профилю группы» (Без ограничений) + «CN Пуш-буст».') + "`r`n`r`n" +
+                (T '• Что нажимает тулкит сам, а что — вы на экране:') + "`r`n" +
+                (T '  - Автоматически (ADB): очистка, глобализация, пуш-буст, рекламорезка, установка обычных APK, запуск Stellar/ColorGoogle.') + "`r`n" +
+                (T '  - Вручную на экране телефона: «Разрешить отладку по USB», «Установить» в Smart Shield / Install Google Services, One-click root в Shark-en.') + "`r`n" +
+                (T '  - На ColorOS 17 пакет com.oplus.appdetail НЕ отключается специально, чтобы в окне Smart Shield не пропадала кнопка «Установить».')
+            )
+        },
+        @{
+            Title = '5. Перенос и выбор Root'
+            File  = '04-migration-and-root-guide.md'
+            Body  = (
+                (T 'Нужен ли Root при переезде со старого телефона на новый?') + "`r`n" +
+                (T 'НЕТ! Для 95% задач root не нужен ни на старом, ни на новом телефоне.') + "`r`n`r`n" +
+                (T '• Почему НЕ нужен root на обоих телефонах: перенос /data/data между разными ОС (например, HyperOS -> ColorOS) часто вызывает вылеты, банки всё равно требуют перевхода из-за смены Keystore, а unlock нового телефона сотрёт данные и испортит Play Integrity.') + "`r`n" +
+                (T '• Оптимальный маршрут без root:') + "`r`n" +
+                (T '  1) На новом голом телефоне сделайте «Очистка» + «Глобализация» + «CN Пуш-буст» + «Фикс NFC».') + "`r`n" +
+                (T '  2) Фото, видео, контакты, SMS: Clone Phone (или кнопка тулкита «Бэкап медиа» на ПК).') + "`r`n" +
+                (T '  3) Приложения из Play Маркета поставьте из Google Play; остальное (RuStore, банки, Morphe, игры с OBB) перенесите через «Сервис -> Перенос (Метод 1 без root)» — это чистая переустановка APK+OBB без /data/data (логины ввести заново). Перед шагом 2 снимите галочки с ненужного/плагинов.') + "`r`n" +
+                (T '  4) На CN ColorOS 17 каждый НОВЫЙ APK через ADB запрашивает тап «Установить» (Smart Shield), а обновления (-r) проходят автоматически. Более новая версия на телефоне при установке из Каталога не перезаписывается и не ломается.') + "`r`n" +
+                (T '  5) Вручную перенесите 2FA (Aegis/Authenticator), базы паролей (.kdbx), локальные сейвы и войдите в банки/Mir Pay.') + "`r`n`r`n" +
+                (T '• Когда нужен Temp-Root (Shark-en + SukiSU Nova): если хотите Android Auto / Wear OS / Google Discover / снятие HANS через наш Конструктор Root-патча без разблокировки загрузчика.')
             )
         }
     )
 
     foreach ($sec in $sections) {
         $tb = New-Object System.Windows.Forms.Button
-        Style-ModalButton $tb $sec.Title -Width 190 -Height 32
+        Style-ModalButton $tb $sec.Title -Width 148 -Height 32
         $tb.Margin = New-Object Windows.Forms.Padding(0, 0, (S 6), 0)
         $bodyCopy = $sec.Body
         $tb.Add_Click({ $txt.Text = $bodyCopy }.GetNewClosure())

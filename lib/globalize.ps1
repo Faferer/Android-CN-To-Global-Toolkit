@@ -79,6 +79,7 @@ function Invoke-PackageToggleBatch {
             Note    = $(if ($Note) { T $Note } else { '' })
         })
     }
+    $script:LastBatchStepCount = $steps.Count
     if ($steps.Count -eq 0) { return $false }
     Invoke-DebloatPlan -Steps $steps.ToArray() -Apply -Yes -Fallback:$true -Reason $Reason -NoSnapshot:$NoSnapshot
     return ($null -ne $script:LastPlanSummary -and $script:LastPlanSummary.Verified -gt 0)
@@ -98,6 +99,8 @@ function Invoke-ApkCheckTweak {
         Ok 'На Global-прошивке китайская проверка APK ColorOS отсутствует — действие не требуется.'
         return
     }
+    $sdkInt = 0
+    [void][int]::TryParse([string]$profile.Sdk, [ref]$sdkInt)
     $snap = $null
     try { $snap = New-RestorePoint -Reason 'apkcheck' -Packages @('com.oplus.appdetail') } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
     $settingKeys = @(
@@ -115,8 +118,12 @@ function Invoke-ApkCheckTweak {
             Say ('  ' + $item.Ns + '/' + $item.Key + ' — ' + 'ограничено политикой Android или не используется на этой сборке (не критично).')
         }
     }
-    $changed = Invoke-PackageToggleBatch -Packages @('com.oplus.appdetail') -Action 'Disable' -Reason 'apkcheck' -Note 'проверка APK ColorOS'
-    if (-not $changed) { Say '  com.oplus.appdetail уже отключён или отсутствует.' }
+    if ($sdkInt -ge 37) {
+        Say '  ColorOS 17 / Android 17: оставляю com.oplus.appdetail включённым, чтобы в окне Smart Shield не пропадала кнопка «Установить» при установке APK с особыми правами.'
+    } else {
+        $changed = Invoke-PackageToggleBatch -Packages @('com.oplus.appdetail') -Action 'Disable' -Reason 'apkcheck' -Note 'проверка APK ColorOS'
+        if (-not $changed -and $script:LastBatchStepCount -eq 0) { Say '  com.oplus.appdetail уже отключён или отсутствует.' }
+    }
     if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
 
@@ -130,7 +137,7 @@ function Invoke-NfcTweak {
         @{ Ns = 'secure'; Key = 'nfc_payment_foreground'; Val = '1' }
     )
     $changed = Invoke-PackageToggleBatch -Packages $targets -Action 'Disable' -Reason 'nfc' -Note 'конфликт NFC-оплаты'
-    if (-not $changed) { Say '  FinShell Wallet и UnionPay TSM уже отключены или отсутствуют.' }
+    if (-not $changed -and $script:LastBatchStepCount -eq 0) { Say '  FinShell Wallet и UnionPay TSM уже отключены или отсутствуют.' }
     Say '  На телефоне: Настройки -> Подключение и общий доступ -> NFC -> Бесконтактная оплата -> выберите ваш банк.'
     if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
@@ -142,7 +149,7 @@ function Invoke-LinkWindowsTweak {
     $snap = $null
     try { $snap = New-RestorePoint -Reason 'linkwin' -Packages $targets } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
     $changed = Invoke-PackageToggleBatch -Packages @('com.oplus.heysynergy', 'com.oplus.synergy') -Action 'Disable' -Reason 'linkwin' -Note 'китайский перехватчик связи с ПК'
-    if (-not $changed) { Say '  HeySynergy / Synergy уже отключены или отсутствуют.' }
+    if (-not $changed -and $script:LastBatchStepCount -eq 0) { Say '  HeySynergy / Synergy уже отключены или отсутствуют.' }
 
     $installed = Get-PackageSet
     if ($installed.ContainsKey('com.microsoft.appmanager')) {
@@ -190,7 +197,7 @@ function Invoke-ColorOsAds {
     }
     $act = if ($Remove) { 'Remove' } else { 'Disable' }
     $changed = Invoke-PackageToggleBatch -Packages $script:ColorOsAdPackages -Action $act -Reason 'ads-coloros' -Note 'реклама и телеметрия ColorOS'
-    if (-not $changed) { Ok 'Рекламные и телеметрические пакеты ColorOS уже отключены или отсутствуют.' }
+    if (-not $changed -and $script:LastBatchStepCount -eq 0) { Ok 'Рекламные и телеметрические пакеты ColorOS уже отключены или отсутствуют.' }
     if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
 
@@ -645,13 +652,15 @@ function Start-ColorGoogleAgent {
         Warn 'Сначала установите APK ColorGoogle (dev.evoker.homeholdcts) из Каталога или окна ColorGoogle.'
         return $false
     }
+    $apkFile = $Matches[1].Trim()
     Head 'Запуск агента ColorGoogle (Desktop Search -> Gemini / Google)'
-    $cmd = 'content call --uri content://dev.evoker.homeholdcts.desktopsearch --method stop >/dev/null 2>&1; ' +
-           'apk=$(pm path --user 0 dev.evoker.homeholdcts | sed -n "s/^package://p" | head -n 1); ' +
-           'test -r "$apk" && CLASSPATH="$apk" nohup app_process / --nice-name=colorgoogle-search dev.evoker.homeholdcts.DesktopSearchAgent </dev/null >/data/local/tmp/colorgoogle-search.log 2>&1 & ' +
-           'sleep 2; content call --uri content://dev.evoker.homeholdcts.desktopsearch --method status; ' +
-           'tail -n 12 /data/local/tmp/colorgoogle-search.log 2>/dev/null || true'
-    $out = (Invoke-Sh $cmd -AllowFail | Out-String).Trim()
+    [void](Invoke-Sh 'content call --uri content://dev.evoker.homeholdcts.desktopsearch --method stop' -AllowFail)
+    $setsidHelp = (Invoke-Sh 'setsid --help 2>&1' -AllowFail | Out-String)
+    $launchPrefix = if ($setsidHelp -match '-d') { 'setsid -d' } elseif ($setsidHelp -match 'new session') { 'setsid' } else { 'nohup' }
+    $spawnCmd = 'CLASSPATH="' + $apkFile + '" ' + $launchPrefix + ' app_process / --nice-name=colorgoogle-search dev.evoker.homeholdcts.DesktopSearchAgent </dev/null >/data/local/tmp/colorgoogle-search.log 2>&1 &'
+    [void](Invoke-Sh $spawnCmd -Timeout 15 -AllowFail)
+    Start-Sleep -Seconds 2
+    $out = (Invoke-Sh 'content call --uri content://dev.evoker.homeholdcts.desktopsearch --method status; tail -n 12 /data/local/tmp/colorgoogle-search.log 2>/dev/null || true' -AllowFail | Out-String).Trim()
     foreach ($ln in ($out -split "`r?`n")) {
         if ($ln.Trim()) { Say ('  ' + $ln.Trim()) }
     }

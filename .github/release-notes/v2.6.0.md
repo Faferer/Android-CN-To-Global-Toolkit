@@ -1,4 +1,4 @@
-<p align="center">
+﻿<p align="center">
   <img src="https://raw.githubusercontent.com/Faferer/Android-CN-To-Global-Toolkit/main/assets/icon.svg" alt="Android CN-to-Global Toolkit" width="88">
 </p>
 

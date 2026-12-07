@@ -3499,8 +3499,12 @@ function Gui-CatalogDialog {
                         foreach ($oi in $instItems) {
                             try {
                                 $fPath = Get-CatalogFile -Item $oi
-                                [void](Install-LocalApkFile -ApkPath $fPath)
-                                Ok (([string]$oi.title) + ' установлен')
+                                $instRes = Install-LocalApkFile -ApkPath $fPath -AllowAlreadyNewer
+                                if ($instRes -eq 'AlreadyNewer') {
+                                    Ok (([string]$oi.title) + ': на телефоне уже установлена более новая версия (оставлена без изменений)')
+                                } else {
+                                    Ok (([string]$oi.title) + ' установлен / обновлён')
+                                }
                             } catch {
                                 Bad (([string]$oi.title) + ' — ' + $_.Exception.Message)
                             }
@@ -3555,7 +3559,12 @@ function Gui-RootGuideDialog {
         try { $kernOut = (Invoke-Sh 'uname -r' -AllowFail | Out-String).Trim() } catch { }
         try { $blOut = (Invoke-Sh 'getprop ro.boot.verifiedbootstate' -AllowFail | Out-String).Trim() } catch { }
         $suState = if ($suOut) { (T 'есть') + ' (' + $suOut + ')' } else { (T 'не обнаружен (сток)') }
-        $gki = if ($kernOut -match 'android(\d+)-(\d+\.\d+)') { "GKI Android $($Matches[1]) ($($Matches[2]))" } elseif ($kernOut) { (T 'классическое ядро / без GKI-тега') } else { '?' }
+        $gkiInfo = if (Get-Command -Name 'Get-GkiKernelInfo' -ErrorAction SilentlyContinue) {
+            Get-GkiKernelInfo -Kernel $kernOut
+        } else {
+            [pscustomobject]@{ IsGki = $false; ShortLabel = '' }
+        }
+        $gki = if ($gkiInfo.IsGki) { $gkiInfo.ShortLabel } elseif ($kernOut) { (T 'классическое ядро / без GKI-тега') } else { '?' }
         $blState = if ($blOut -eq 'orange') { (T 'разблокирован') } elseif ($blOut -eq 'green') { (T 'заблокирован') } else { '?' }
         if ($script:DeviceProfile) { $familyTag = [string]$script:DeviceProfile.Family }
         $famTxt = if ($familyTag) { "[$familyTag] " } else { '' }
@@ -3606,6 +3615,9 @@ function Gui-RootGuideDialog {
     }
     $guides.Add(@{ Label = 'Матрица разблокировки загрузчика 2026 по всем брендам (AdaUnlocked)'; Url = 'https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status' })
     foreach ($gBase in @(
+        @{ Label = 'Shark-en — OneClick Temp-Root без unlock (OP12-16, OPPO, realme, vivo, Xiaomi)'; Url = 'https://github.com/kpgc10kai/Shark-en' },
+        @{ Label = 'Stellar — форк Shizuku с автозапуском/правами для Shark-en (roro2239/Stellar)'; Url = 'https://github.com/roro2239/Stellar' },
+        @{ Label = 'SukiSU Nova — менеджер root в ядре + встроенный NyaZygisk и SUSFS'; Url = 'https://github.com/SukiSU-Nova/SukiSU-Nova' },
         @{ Label = 'KernelSU — официальный root в ядре для GKI Android 12–17 (tiann/KernelSU)'; Url = 'https://github.com/tiann/KernelSU' },
         @{ Label = 'KernelSU-Next — расширенный форк KernelSU (KernelSU-Next)'; Url = 'https://github.com/KernelSU-Next/KernelSU-Next' },
         @{ Label = 'APatch — root в ядре/Android для любых boot.img (bmax121/APatch)'; Url = 'https://github.com/bmax121/APatch' },

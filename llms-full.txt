@@ -1,4 +1,4 @@
-# Android CN-to-Global Toolkit — Full Technical & AI Reference (`v2.6.1`)
+﻿# Android CN-to-Global Toolkit — Full Technical & AI Reference (`v2.6.1`)
 
 Repository: `https://github.com/Faferer/Android-CN-To-Global-Toolkit`
 License: MIT
@@ -11,7 +11,8 @@ Runtime: Windows 10/11, PowerShell 5.1, WinForms, embedded platform-tools auto-d
 3. **ColorOS 17 / Android 17 quirks:** Gracefully explains `Package ... new state: default` for protected system packages, gives 5-second manual fallback for `-1 Screen` / Quick Glance (`feed_off`), and explains mandatory (`USB debugging` + `File Transfer`) vs optional Developer Options toggles.
 4. **Replacing Chinese Desktop Search with Gemini/Google on CN ColorOS 16/17 (`colorgoogle`):** Integrates `joeyandu/ColorGoogle` (`dev.evoker.homeholdcts`) and local APK install + ADB agent launch (`app_process`), gated automatically to CN ColorOS devices.
 5. **Local ColorOS/OxygenOS `.zip` OTA flashing & "greyed-out Local Install" fix:** Built-in step-by-step guide (enable Developer Options, disable Wi-Fi/mobile data, clear cache & data of System Software Update) + `OTA-Pulse` (`com.abhinav.otapulse`) for ARB checks and remote `init_boot.img` extraction.
-6. **Root & Zygisk demystified (`docs/wiki/`):** Plain-language explanations comparing rootless ADB, `Shizuku`, `Temp-Root`, `KernelSU/APatch/Magisk`, `ReZygisk` (`PerformanC/ReZygisk`), `KriZygisk` (`krilikd-factory/KriZygisk`), and `LSPosed`.
+6. **Root, Temp-Root (`Stellar` + `SukiSU Nova` + `Shark-en`), EDL & Zygisk demystified (`docs/wiki/`):** Plain-language guides comparing rootless ADB, `Shizuku`/`Stellar`, `Shark-en` OneClick Temp-Root (with `SukiSU Nova` + built-in `NyaZygisk`/`SUSFS`, preserving temp-root via toolkit `Soft Reboot`, and warning that OTA updates patch CVE-2026-98260), permanent `KernelSU/APatch/Magisk`, `ReZygisk` vs `KriZygisk`, `EDL / ocdt / abl / oplusreserve1 / fastboot vs fastbootD` (why remote EDL unlock differs from physical Test Point unbrick, and why ARB/`qfuse` blocks EDL downgrades).
+7. **Phone-to-Phone Migration & NFC Payments (`docs/wiki/04-migration-and-root-guide.md`, `transfer`):** Explains why root is NOT needed on either phone for 95% of migrations (Clone Phone + Google Play + Toolkit Method 1 APK/OBB transfer with cross-brand `[OEM]` deselection), plus SberPay / Mir Pay NFC setup tips (unlock before tap, `nfc` tweak disabling `FinShell Wallet`/`UnionPay TSM`, Unrestricted battery for `ru_banks`).
 
 ## CLI Commands (`toolkit.cmd <command>`)
 - `gui` — Open WinForms desktop application (also `AndroidToolkit.exe` / `Start.cmd`)
@@ -22,7 +23,7 @@ Runtime: Windows 10/11, PowerShell 5.1, WinForms, embedded platform-tools auto-d
 - `smartads [-Apply] [-MuteChannels] [-UiAuto]` / `ads [-Apply]`
 - `globalize [-Apply]` / `apkcheck` / `nfc` / `linkwin` / `roles` / `gms` / `search` / `power` / `circle` / `wear`
 - `colorgoogle [-Action status|start|stop] [-Force]` — CN ColorOS desktop Search -> Gemini/Google agent
-- `apps [-Install id1,id2]` / `replace` / `install [-Path bundle]` / `analyze -Path app.apk` / `shizuku [-Install] [-Start]`
+- `apps [-Install id1,id2]` / `replace` / `install [-Path bundle]` / `analyze -Path app.apk` / `shizuku [-Install] [-Start] [-Stellar]`
 - `display -Action anim05|maxhz|feed_off|wifi_adb_on`
 - `unlockprep [-AiPrompt]` / `deeptesting [-Apply]` / `romwatch [-Model m] [-Register]` / `root` / `rootpatch` / `reboot [-Soft|-Full]`
 - `mediabackup` / `transfer` / `preset` / `bg` / `type` / `screenshot` / `pair` / `locale` / `net` / `perms` / `post-ota` / `update` / `report` / `support`

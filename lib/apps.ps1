@@ -135,6 +135,63 @@ function Get-CatalogAppIcon {
     return (New-CatalogBadgeBitmap -Title ([string]$Item.title) -Group ([string]$Item.group) -Size $Size)
 }
 
+function Get-ApkPreviewIcon {
+    <#
+    .SYNOPSIS
+      Возвращает мини-иконку приложения: PNG-иконку лаунчера из локального .apk (если доступен) или цветной бейдж.
+    #>
+    param(
+        [string]$Title = '',
+        [string]$Package = '',
+        [string]$ApkPath = '',
+        [string]$Group = 'system',
+        [int]$Size = 22
+    )
+    if ($ApkPath -and (Test-Path -LiteralPath $ApkPath -PathType Leaf)) {
+        try {
+            Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+            $zip = [System.IO.Compression.ZipFile]::OpenRead($ApkPath)
+            try {
+                $best = $zip.Entries |
+                    Where-Object {
+                        ($_.FullName -match '^res/(mipmap|drawable)[^/]*/(ic_launcher(_round|_foreground)?|app_icon|icon)\.png$') -and
+                        ($_.FullName -notmatch 'background|placeholder')
+                    } |
+                    Sort-Object -Property @{ Expression = {
+                        if ($_.FullName -match 'xxxhdpi') { 5 }
+                        elseif ($_.FullName -match 'xxhdpi') { 4 }
+                        elseif ($_.FullName -match 'xhdpi') { 3 }
+                        elseif ($_.FullName -match 'hdpi') { 2 }
+                        else { 1 }
+                    }; Descending = $true }, @{ Expression = 'Length'; Descending = $true } |
+                    Select-Object -First 1
+                if ($best -and $best.Length -gt 64 -and $best.Length -lt 2097152) {
+                    $zs = $best.Open()
+                    $ms = New-Object IO.MemoryStream
+                    $zs.CopyTo($ms)
+                    $zs.Dispose()
+                    $ms.Position = 0
+                    $src = [System.Drawing.Image]::FromStream($ms)
+                    $bmp = New-Object System.Drawing.Bitmap($Size, $Size)
+                    $g = [System.Drawing.Graphics]::FromImage($bmp)
+                    $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+                    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+                    $g.DrawImage($src, 0, 0, $Size, $Size)
+                    $g.Dispose(); $src.Dispose(); $ms.Dispose()
+                    return $bmp
+                }
+            } finally {
+                $zip.Dispose()
+            }
+        } catch { }
+    }
+    $badgeTitle = if ($Title) { $Title } elseif ($Package) { $Package } else { 'A' }
+    $grpPalette = @('stores', 'vpn', 'internet', 'media', 'files', 'office', 'system', 'global')
+    $idx = ([Math]::Abs(($Package + $badgeTitle).GetHashCode())) % $grpPalette.Count
+    $pickGrp = if ($Group -and $Group -ne 'system') { $Group } else { $grpPalette[$idx] }
+    return (New-CatalogBadgeBitmap -Title $badgeTitle -Group $pickGrp -Size $Size)
+}
+
 function Get-AppCatalog {
     $list = New-Object System.Collections.Generic.List[object]
     $seen = @{}
@@ -621,27 +678,32 @@ function Get-CatalogFile {
 }
 
 function Install-LocalApkFile {
-    param([string]$ApkPath, [string]$Serial = '')
+    param([string]$ApkPath, [string]$Serial = '', [switch]$AllowAlreadyNewer)
     $targetSerial = if ($Serial) { $Serial } else { $script:Serial }
     if (-not (Test-Path -LiteralPath $ApkPath)) { throw ('Файл не найден: ' + $ApkPath) }
     $out = Invoke-Adb -Arguments @('-s', $targetSerial, 'install', '-r', '-d', $ApkPath) -Timeout 300 -AllowFail
     if ($out -match 'Success') { return $true }
+    if ($AllowAlreadyNewer -and $out -match 'INSTALL_FAILED_VERSION_DOWNGRADE') { return 'AlreadyNewer' }
     if ($out -match 'INSTALL_FAILED_DEPRECATED_SDK_VERSION') {
         $out2 = Invoke-Adb -Arguments @('-s', $targetSerial, 'install', '-r', '-d', '--bypass-low-target-sdk-block', $ApkPath) -Timeout 300 -AllowFail
         if ($out2 -match 'Success') { return $true }
         $out = $out2
     }
-    if ($out -notmatch 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|INSTALL_FAILED_USER_RESTRICTED') {
+    if ($out -notmatch 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|INSTALL_FAILED_USER_RESTRICTED|INSTALL_FAILED_VERSION_DOWNGRADE') {
         # Fallback через push в /data/local/tmp/ + pm install — обходит сбои Streamed Install на ряде CN-прошивок
         $tmpRem = '/data/local/tmp/actg_' + ([Guid]::NewGuid().ToString('N').Substring(0, 6)) + '.apk'
         try {
             Invoke-Adb -Arguments @('-s', $targetSerial, 'push', $ApkPath, $tmpRem) -Timeout 180 -AllowFail | Out-Null
             $pmOut = Invoke-Adb -Arguments @('-s', $targetSerial, 'shell', ('pm install -r -d -t "' + $tmpRem + '"')) -Timeout 300 -AllowFail
             if ($pmOut -match 'Success') { return $true }
+            if ($AllowAlreadyNewer -and $pmOut -match 'INSTALL_FAILED_VERSION_DOWNGRADE') { return 'AlreadyNewer' }
             if ($pmOut) { $out = $pmOut }
         } finally {
             try { Invoke-Adb -Arguments @('-s', $targetSerial, 'shell', ('rm -f "' + $tmpRem + '"')) -AllowFail | Out-Null } catch { }
         }
+    }
+    if ($out -match 'Timeout|INSTALL_FAILED_USER_RESTRICTED') {
+        throw ((Format-AdbError $out) + ' — проверьте экран телефона: подтвердите «Установить» / «Install Google Services», если появилось окно подтверждения.')
     }
     throw (Format-AdbError $out)
 }
@@ -672,6 +734,9 @@ function Install-LocalPackageBundle {
         foreach ($p in $apks) { $cmdArgs += $p.FullName }
         $out = Invoke-Adb -Arguments $cmdArgs -Timeout 360 -AllowFail
         if ($out -match 'Success') { return [pscustomobject]@{ Kind = 'split'; Parts = $apks.Count; Obb = 0 } }
+        if ($out -match 'Timeout|INSTALL_FAILED_USER_RESTRICTED') {
+            throw ((Format-AdbError $out) + ' — проверьте экран телефона: подтвердите «Установить» / «Install Google Services», если появилось окно подтверждения.')
+        }
         throw (Format-AdbError $out)
     }
 
@@ -915,8 +980,13 @@ function Invoke-AppsCli {
         $itChk = $map[$id]
         if ($itChk -and (-not $itChk.is_desktop) -and ($itChk.source_type -ne 'web_guide')) { $needsDevice = $true; break }
     }
-    if ($needsDevice) { Ensure-Device }
-    Head 'Установка из каталога'
+    if ($needsDevice) {
+        Ensure-Device
+        Head 'Установка из каталога'
+        Say '  Примечание: если на экране телефона появится окно «Установить», «Install Google Services» или Smart Shield — нажмите подтверждение вручную (тулкит не нажимает системные кнопки на экране сам).'
+    } else {
+        Head 'Установка из каталога'
+    }
     $failed = 0
     foreach ($id in ($Ids | Sort-Object -Unique)) {
         $item = $map[$id]
@@ -1000,8 +1070,12 @@ function Invoke-AppsCli {
                     }
                 }
             } else {
-                [void](Install-LocalApkFile -ApkPath $file)
-                Ok ($itemTitle + ' установлен')
+                $instRes = Install-LocalApkFile -ApkPath $file -AllowAlreadyNewer
+                if ($instRes -eq 'AlreadyNewer') {
+                    Ok ($itemTitle + ': на телефоне уже установлена более новая версия (оставлена без изменений)')
+                } else {
+                    Ok ($itemTitle + ' установлен / обновлён')
+                }
             }
         } catch {
             $failed++
@@ -1077,8 +1151,12 @@ function Invoke-ReplaceCli {
         if (-not $it) { $failed++; Warn ('Неизвестный id: ' + $id); continue }
         try {
             $file = Get-CatalogFile -Item $it
-            [void](Install-LocalApkFile -ApkPath $file)
-            Ok ($it.title + ' установлен')
+            $instRes = Install-LocalApkFile -ApkPath $file -AllowAlreadyNewer
+            if ($instRes -eq 'AlreadyNewer') {
+                Ok ($it.title + ': на телефоне уже установлена более новая версия (оставлена без изменений)')
+            } else {
+                Ok ($it.title + ' установлен / обновлён')
+            }
             if ($DisableCn -and $it.cn_pkg) {
                 if ($it.safe_keep_cn) {
                     Warn ('  ' + $it.cn_pkg + ' оставлен активным, чтобы не сломать системные вызовы/SMS')

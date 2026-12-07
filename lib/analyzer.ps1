@@ -607,14 +607,16 @@ function Get-GlobalizationStatus {
     }
 
     # 6. Китайская проверка APK ColorOS
+    $sdkIntCk = 0
+    [void][int]::TryParse([string]$prof.Sdk, [ref]$sdkIntCk)
     if (-not $prof.IsColorOs) {
         $items.Add((& $makeRow 'apkcheck' 'Отключить китайскую проверку установки APK' 'Система' $false $false 'NotNeeded' 'Не требуется' 'Постоянно' 'Китайская проверка безопасности APK ColorOS (appdetail) на этой прошивке отсутствует'))
     } elseif (-not $prof.IsCn -and (& $isOff 'com.oplus.appdetail')) {
         $items.Add((& $makeRow 'apkcheck' 'Отключить китайскую проверку установки APK' 'Система' $true $false 'Applied' 'Не требуется (Global)' 'Постоянно' 'На Global-прошивке com.oplus.appdetail отсутствует; Play Protect управляется на экране разработчика'))
-    } elseif (($apkV -eq '0') -and (& $isOff 'com.oplus.appdetail')) {
-        $items.Add((& $makeRow 'apkcheck' 'Отключить китайскую проверку установки APK' 'Система' $true $false 'Applied' 'Применён' 'Постоянно' 'oplus_app_install_check=0 и com.oplus.appdetail отключён'))
+    } elseif (($apkV -eq '0') -and (($sdkIntCk -ge 37) -or (& $isOff 'com.oplus.appdetail'))) {
+        $items.Add((& $makeRow 'apkcheck' 'Отключить китайскую проверку установки APK' 'Система' $true $false 'Applied' 'Применён' 'Постоянно' 'Флаги проверки APK отключены (на ColorOS 17 appdetail сохраняется для кнопки «Установить»)'))
     } else {
-        $items.Add((& $makeRow 'apkcheck' 'Отключить китайскую проверку установки APK' 'Система' $false $true 'Pending' 'Не применён' 'Постоянно' 'Отключает com.oplus.appdetail и китайский флаг проверки APK'))
+        $items.Add((& $makeRow 'apkcheck' 'Отключить китайскую проверку установки APK' 'Система' $false $true 'Pending' 'Не применён' 'Постоянно' 'Отключает китайский флаг проверки APK (и appdetail на ColorOS <= 16)'))
     }
 
     # 7. Роли Google
@@ -1166,7 +1168,12 @@ function Get-AiUnlockPrompt {
     $vb = [string]$Props['ro.boot.verifiedbootstate']
     $fl = [string]$Props['ro.boot.flash.locked']
     $knox = [string]$Props['ro.boot.warranty_bit']
-    $gki = if ($kern -match 'android(\d+)-(\d+(?:\.\d+)?)') { "GKI Android $($Matches[1]) ($($Matches[2]))" } else { if ($isEn) { 'non-GKI / unknown' } else { 'не GKI / неизвестно' } }
+    $gkiInfo = if (Get-Command -Name 'Get-GkiKernelInfo' -ErrorAction SilentlyContinue) {
+        Get-GkiKernelInfo -Kernel $kern
+    } else {
+        [pscustomobject]@{ IsGki = $false; ShortLabel = '' }
+    }
+    $gki = if ($gkiInfo.IsGki) { $gkiInfo.ShortLabel } else { if ($isEn) { 'non-GKI / unknown' } else { 'не GKI / неизвестно' } }
     $arbTxt = if ($u.Arb) { $u.Arb.StatusText } else { 'N/A' }
     $famTxt = if ($isEn -and $p.Family -eq 'Другое') { 'Generic' } else { $p.Family }
     $romFoundTxt = if ($CustomRoms -and @($CustomRoms.Items).Count -gt 0) {
@@ -1276,19 +1283,24 @@ function Invoke-QualcommEfsBandsCheck {
 }
 
 function Get-ShizukuStatus {
+    param([switch]$Stellar)
     Ensure-Device
-    $pmPath = (Invoke-Sh 'pm path moe.shizuku.privileged.api' -AllowFail).Trim()
+    $pkg = if ($Stellar) { 'roro.stellar.manager' } else { 'moe.shizuku.privileged.api' }
+    $daemon = if ($Stellar) { 'stellar_server' } else { 'shizuku_server' }
+    $pmPath = (Invoke-Sh ('pm path ' + $pkg) -AllowFail).Trim()
     $installed = ($pmPath -match 'package:(\S+)')
     $apkPath = if ($installed) { $matches[1] } else { '' }
-    $psLine = (Invoke-Sh 'ps -A | grep shizuku' -AllowFail).Trim()
+    $psLine = (Invoke-Sh ('ps -A | grep ' + $(if ($Stellar) { 'stellar' } else { 'shizuku' })) -AllowFail).Trim()
     $svcDump = ''
-    if (-not $psLine) { $svcDump = (Invoke-Sh 'dumpsys activity services moe.shizuku.privileged.api' -AllowFail).Trim() }
-    $running = ($psLine -match 'shizuku_server|moe\.shizuku') -or ($svcDump -match 'ServiceRecord')
+    if (-not $psLine) { $svcDump = (Invoke-Sh ('dumpsys activity services ' + $pkg) -AllowFail).Trim() }
+    $running = ($psLine -match ($daemon + '|' + [regex]::Escape($pkg))) -or ($svcDump -match 'ServiceRecord')
     $statusTxt = if (-not $installed) { 'Не установлен' } elseif ($running) { 'Установлен и ЗАПУЩЕН (ADB)' } else { 'Установлен, но остановлен' }
     return [pscustomobject]@{
         Installed  = $installed
         Running    = $running
         ApkPath    = $apkPath
+        Package    = $pkg
+        Name       = $(if ($Stellar) { 'Stellar' } else { 'Shizuku' })
         StatusText = $statusTxt
     }
 }
@@ -1297,43 +1309,56 @@ function Invoke-ShizukuManage {
     param(
         [switch]$Install,
         [switch]$Start,
-        [switch]$Open
+        [switch]$Open,
+        [switch]$Stellar
     )
     Ensure-Device
-    $st = Get-ShizukuStatus
-    Head 'Управление Shizuku (без root по ADB)'
+    $appName = if ($Stellar) { 'Stellar' } else { 'Shizuku' }
+    $pkg = if ($Stellar) { 'roro.stellar.manager' } else { 'moe.shizuku.privileged.api' }
+    $catId = if ($Stellar) { 'stellar' } else { 'shizuku' }
+    $libName = if ($Stellar) { 'libstellar.so' } else { 'libshizuku.so' }
+    $st = Get-ShizukuStatus -Stellar:$Stellar
+    Head ($(if ($Stellar) { 'Управление Stellar (форк Shizuku по ADB)' } else { 'Управление Shizuku (без root по ADB)' }))
     Say ('  Текущий статус: ' + (T $st.StatusText))
 
     if ($Install -or ($Start -and -not $st.Installed)) {
-        Say '  Устанавливаю Shizuku с GitHub (RikkaApps/Shizuku)...'
-        Invoke-AppsCli -Ids @('shizuku')
-        $st = Get-ShizukuStatus
+        Say ('  Устанавливаю ' + $appName + ' с GitHub...')
+        Invoke-AppsCli -Ids @($catId)
+        $st = Get-ShizukuStatus -Stellar:$Stellar
         if ($st.Installed) {
-            Invoke-Sh 'monkey -p moe.shizuku.privileged.api -c android.intent.category.LAUNCHER 1' -AllowFail | Out-Null
+            Invoke-Sh ('monkey -p ' + $pkg + ' -c android.intent.category.LAUNCHER 1') -AllowFail | Out-Null
             Start-Sleep -Milliseconds 900
         }
     }
 
     if ($Start) {
-        if (-not $st.Installed) { throw 'Shizuku не установлен.' }
-        Say '  Запускаю сервер Shizuku через ADB...'
-        $shOut = Invoke-Sh 'sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh' -AllowFail
-        if (-not $shOut -or $shOut -match 'No such file|not found') {
-            $apkDirCmd = 'P=$(pm path moe.shizuku.privileged.api | head -n 1 | cut -d: -f2); D=$(dirname "$P"); LIB=$(find "$D/lib" -name "libshizuku.so" 2>/dev/null | head -n 1); if [ -n "$LIB" ]; then "$LIB"; else echo "NO_START_SH"; fi'
+        if (-not $st.Installed) { throw ($appName + ' не установлен.') }
+        Say ('  Запускаю сервер ' + $appName + ' через ADB...')
+        $shOut = ''
+        if (-not $Stellar) {
+            $shOut = Invoke-Sh 'sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh' -AllowFail
+        }
+        if ($Stellar -or -not $shOut -or $shOut -match 'No such file|not found') {
+            $extraArg = if ($Stellar) { '--apk="$P" </dev/null >/data/local/tmp/stellar.log 2>&1' } else { '' }
+            $apkDirCmd = 'P=$(pm path ' + $pkg + ' | head -n 1 | cut -d: -f2); D=$(dirname "$P"); LIB=$(find "$D/lib" -name "' + $libName + '" 2>/dev/null | head -n 1); if [ -n "$LIB" ]; then "$LIB" ' + $extraArg + '; else echo "NO_START_SH"; fi'
             $shOut = Invoke-Sh $apkDirCmd -AllowFail
         }
         Start-Sleep -Milliseconds 600
-        $st2 = Get-ShizukuStatus
+        $st2 = Get-ShizukuStatus -Stellar:$Stellar
         if ($st2.Running -or ($shOut -and $shOut -notmatch 'NO_START_SH|No such file|Permission denied')) {
-            Ok 'Сервер Shizuku активирован через ADB! Программы (Canta, OwnDroid и др.) могут запрашивать доступ.'
+            if ($Stellar) {
+                Ok 'Сервер Stellar активирован через ADB! Программы (Shark-en, Canta и др.) могут запрашивать доступ.'
+            } else {
+                Ok 'Сервер Shizuku активирован через ADB! Программы (Canta, OwnDroid и др.) могут запрашивать доступ.'
+            }
         } else {
-            Warn 'Откройте Shizuku на экране телефона 1 раз (чтобы он создал start.sh), затем повторите запуск через ADB.'
-            Invoke-Sh 'monkey -p moe.shizuku.privileged.api -c android.intent.category.LAUNCHER 1' -AllowFail | Out-Null
+            Warn ('Откройте ' + $appName + ' на экране телефона 1 раз, затем повторите запуск через ADB.')
+            Invoke-Sh ('monkey -p ' + $pkg + ' -c android.intent.category.LAUNCHER 1') -AllowFail | Out-Null
         }
         $st = $st2
     } elseif ($Open -and $st.Installed) {
-        Invoke-Sh 'monkey -p moe.shizuku.privileged.api -c android.intent.category.LAUNCHER 1' -AllowFail | Out-Null
-        Ok 'Shizuku открыт на телефоне.'
+        Invoke-Sh ('monkey -p ' + $pkg + ' -c android.intent.category.LAUNCHER 1') -AllowFail | Out-Null
+        Ok ($appName + ' открыт на телефоне.')
     }
     return $st
 }

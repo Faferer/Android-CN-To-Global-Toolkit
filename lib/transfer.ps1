@@ -12,50 +12,47 @@ function Get-TransferMethodDescription {
     if ($isEn) {
         if ($Method -eq 'rootless') {
             return @(
-                'METHOD 1: Both phones WITHOUT ROOT (safe USB/ADB transfer)'
+                'METHOD 1: Both phones WITHOUT ROOT — reinstall APKs cleanly via USB/ADB (RECOMMENDED)'
                 ''
-                '[+] WHAT WILL BE TRANSFERRED:'
-                '  • All 3rd-party apps (APK and Split-APK: base + config.arm64/dpi) installed outside Google Play.'
-                '  • OBB game/media expansion files in Android/obb (where firmware allows access).'
-                '  • Smart duplicate protection: already-migrated or Play Store apps on the new phone are skipped safely.'
+                '[+] HOW IT WORKS & WHAT IS TRANSFERRED:'
+                '  • Extracts clean .apk / Split-APK packages (outside Google Play) + Android/obb media/game folders.'
+                '  • Installs them onto the new phone like a clean batch reinstall — no crashes across HyperOS <-> ColorOS.'
+                '  • Skips OEM system apps from the old brand ([OEM]) and Play Store duplicates already on the new phone.'
                 ''
-                '[-] WHAT CANNOT BE TRANSFERRED WITHOUT ROOT:'
-                '  • App logins, tokens, chats and private saves inside /data/data (blocked by Android 12+ without root).'
-                '  • You will simply log back into those apps once on the new phone.'
+                '[-] WHAT IS NOT TRANSFERRED (RE-LOGIN NEEDED):'
+                '  • Private app data, logins, tokens and chats inside /data/data (blocked on Android 12+ without root).'
+                '  • Tip: On CN ColorOS 17, every brand-new APK triggers Smart Shield ("Install" tap on screen), while updates (-r) pass silently. Uncheck unneeded apps/plugins before Step 2!'
             ) -join "`r`n"
         }
         return @(
             'METHOD 2: FULL TRANSFER WITH ROOT (APK + /data/data logins & app saves)'
             ''
-            '[!] SECURITY & COMPATIBILITY WARNING:'
-            '  1. Working ROOT (KernelSU / Magisk / APatch) is required on BOTH phones (old AND new).'
-            '  2. Private app data (/data/data — logins, session tokens, databases) will be saved LOCALLY on your PC in data\transfer\.'
-            '  3. Moving /data/data across very different Android versions or ROMs (e.g. HyperOS -> ColorOS) can crash individual apps — check the detailed error log.'
-            '  4. The toolkit will scan root (su) on both phones automatically and block this mode if root is missing.'
+            '[!] WHY THIS IS RISKIER (AND REQUIRES ROOT ON BOTH PHONES):'
+            '  1. Working ROOT (su via KernelSU / Magisk / APatch) is required on BOTH phones (old AND new).'
+            '  2. Private /data/data (logins, session tokens, databases) is archived locally on your PC in data\transfer\.'
+            '  3. Copying /data/data across different Android versions or ROMs (e.g. HyperOS -> ColorOS) often breaks/crashes apps; banks & Mir Pay reset Keystore tokens anyway.'
+            '  4. Prefer Method 1 unless both phones share the same ROM/Android and you specifically need offline saves.'
         ) -join "`r`n"
     }
     if ($Method -eq 'rootless') {
         return @(
-            'МЕТОД 1: Оба телефона БЕЗ ROOT (безопасный режим через USB/ADB)'
+            'МЕТОД 1: Оба телефона БЕЗ ROOT — чистый перенос APK + OBB по USB/ADB (РЕКОМЕНДУЕТСЯ)'
             ''
-            '[+] ЧТО ПЕРЕНЕСЁТСЯ:'
-            '  • Все сторонние приложения (APK и Split-APK: базы + config.arm64/dpi) не из Google Play.'
-            '  • Файлы кэша OBB (например, крупные ресурсы игр в Android/obb, если прошивка отдаёт доступ).'
-            '  • Автоматическая защита от дублей: если приложение уже перенеслось встроенным переносом или из Play Маркета — тулкит его пропустит.'
-            ''
-            '[-] ЧТО НЕ ПЕРЕНЕСЁТСЯ БЕЗ ROOT:'
-            '  • Логины, токены, переписки и сохранения внутри закрытой памяти (/data/data) — на Android 12+ система физически блокирует их чтение без root.'
-            '  • После переноса в такие приложения нужно будет войти заново.'
+            '[+] КАК ЭТО РАБОТАЕТ (С ДАННЫМИ ИЛИ «КАК ЗАНОВО»?):'
+            '  • Это переустановка приложений одним списком: переносит чистые .apk / Split-APK (не из Play) и кэш Android/obb.'
+            '  • Внутренние данные/логины (/data/data) БЕЗ root НЕ переносятся (Android 12+ блокирует доступ) — в банки и аккаунты нужно войти заново.'
+            '  • Зато работает без unlock загрузчика, без потери Play Integrity и без вылетов при переезде Xiaomi/Samsung -> OnePlus!'
+            '  • OEM-пакеты старого бренда ([OEM]) снимаются сами; дубли с нового телефона пропускаются. Совет: на CN ColorOS 17 каждый НОВЫЙ APK просит тап «Установить» на экране — снимите галочки с ненужного до Шага 2 (приложения из Play быстрее поставить через Play Маркет).'
         ) -join "`r`n"
     }
     return @(
-        'МЕТОД 2: ПОЛНЫЙ ПЕРЕНОС С ROOT-ПРАВАМИ (APK + /data/data + логины/сохранения)'
+        'МЕТОД 2: ПОЛНЫЙ ПЕРЕНОС С ROOT (APK + OBB + внутренние данные /data/data)'
         ''
-        '[!] ВНИМАНИЕ / ПРЕДУПРЕЖДЕНИЕ О БЕЗОПАСНОСТИ:'
-        '  1. Нужен рабочий ROOT (KernelSU / Magisk / APatch) НА ОБОИХ ТЕЛЕФОНАХ (старом и новом).'
-        '  2. Данные приложений (/data/data — логины, токены сессий, базы, настройки) будут временно скопированы НА ВАШ ПК в папку data\transfer\.'
-        '  3. При переносе между сильно разными версиями Android или прошивками (например, HyperOS -> ColorOS) часть программ может вылетать — на этот случай хранится детальный лог ошибок.'
-        '  4. Тулкит предварительно просканирует root (su) на обоих устройствах и заблокирует шаг, если прав нет.'
+        '[!] ВНИМАНИЕ / КОГДА И ПОЧЕМУ ОПАСНО:'
+        '  1. Нужен рабочий ROOT (su: KernelSU / Magisk / APatch) ОБЯЗАТЕЛЬНО НА ОБОИХ ТЕЛЕФОНАХ (и старом, и новом).'
+        '  2. Вместе с APK переносятся /data/data (логины, настройки, базы, сохранения) через локальный архив на ПК (data\transfer\).'
+        '  3. При переезде между РАЗНЫМИ прошивками (HyperOS -> ColorOS) перенос /data/data часто ломает приложения (разные SELinux/SDK), а банки всё равно сбросят вход из-за смены Keystore.'
+        '  4. Используйте Метод 2 только между одинаковыми прошивками/Android; для нового OnePlus 16 выбирайте Метод 1.'
     ) -join "`r`n"
 }
 
@@ -123,7 +120,7 @@ function Get-InstalledPackagesWithInfo {
             $inst = if ($matches[2]) { $matches[2].Trim() } else { 'null' }
             $kind = if ($inst -eq 'com.android.vending') {
                 'play_store'
-            } elseif ($inst -in @('ru.vk.store', 'com.huawei.appmarket', 'com.heytap.market', 'com.oppo.market', 'com.xiaomi.market', 'com.sec.android.app.samsungapps', 'com.vivo.appstore', 'com.bbk.appstore', 'com.looker.droidify', 'org.fdroid.fdroid', 'dev.imranr.obtainium')) {
+            } elseif ($inst -in @('ru.vk.store', 'com.huawei.appmarket', 'com.heytap.market', 'com.oppo.market', 'com.oplus.appmarket', 'com.xiaomi.market', 'com.xiaomi.mipicks', 'com.xiaomi.discover', 'com.sec.android.app.samsungapps', 'com.vivo.appstore', 'com.bbk.appstore', 'com.looker.droidify', 'org.fdroid.fdroid', 'dev.imranr.obtainium')) {
                 'alt_store'
             } else {
                 'sideload'
@@ -170,18 +167,22 @@ function Get-TransferCandidateApps {
             # По умолчанию включаем как sideload, так и сторонние/альтернативные магазины (все НЕ из Play Маркета),
             # если пользователь не попросил обратного; помечаем чётко!
         }
+        $isOemPkg = ($pkg -match '^(?:com\.(?:xiaomi|miui|heytap|coloros|oplus|oppo|vivo|bbk|iqoo|samsung|sec)|cn\.wps\.xiaomi)\.') -or
+                    ($pkg -eq 'com.android.soundrecorder' -and $info.Installer -in @('com.xiaomi.discover', 'com.xiaomi.mipicks'))
         $sourceLabel = switch ($info.SourceKind) {
             'play_store' { 'Google Play' }
             'alt_store'  { 'Магазин (' + $info.Installer + ')' }
             default      { $(if ($info.Installer -and $info.Installer -ne 'null') { 'APK (' + $info.Installer + ')' } else { 'APK (ручной)' }) }
         }
+        if ($isOemPkg) { $sourceLabel += ' [OEM]' }
         $list.Add([pscustomobject]@{
-            Selected   = ($info.SourceKind -ne 'play_store')
+            Selected   = (($info.SourceKind -ne 'play_store') -and (-not $isOemPkg))
             Package    = $pkg
             Title      = $(if ($names.ContainsKey($pkg) -and $names[$pkg]) { $names[$pkg] } else { $pkg })
             Installer  = $info.Installer
             SourceKind = $info.SourceKind
             SourceText = $sourceLabel
+            IsOem      = $isOemPkg
         })
     }
     return $list.ToArray()
@@ -405,6 +406,7 @@ function Import-TransferBundle {
     }
 
     Head ('Перенос на устройство ' + $TargetSerial + ' (' + $planObj.Plan.Count + ' позиций)')
+    Say '  Примечание: если на экране телефона появится окно «Установить», «Install Google Services» или Smart Shield — нажмите подтверждение вручную (тулкит не нажимает системные кнопки на экране сам).'
     $results = New-Object System.Collections.Generic.List[object]
 
     foreach ($row in $planObj.Plan) {

@@ -1389,6 +1389,65 @@ Test-Case 'GUI WinForms, EN-локализация пресетов и UTF-8 BOM
     }
 }
 
+Test-Case 'Temp-Root (Stellar/SukiSU Nova/Shark-en), парсер GKI, OEM-фильтр transfer и новая Вики' {
+    $cat = Get-Content -LiteralPath (Join-Path $Root 'config\catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $ids = @($cat.items | ForEach-Object { $_.id })
+    $catOk = ($ids -contains 'stellar') -and ($ids -contains 'sukisu_nova') -and ($ids -contains 'shark_en')
+
+    $script:Root = $Root
+    . (Join-Path $Root 'lib\i18n.ps1')
+    . (Join-Path $Root 'lib\i18n-extra.ps1')
+    . (Join-Path $Root 'lib\core.ps1'); Initialize-Paths
+    . (Join-Path $Root 'lib\device.ps1')
+    $g1 = Get-GkiKernelInfo -Kernel '6.18.21-android17-5-gf957accaf563-ab15926176-4k'
+    $g2 = Get-GkiKernelInfo -Kernel '5.15.194-android13-8-00019-gf4321180a397-ab15212794'
+    $gkiOk = $g1.IsGki -and ($g1.KernelVer -eq '6.18') -and ($g1.AndroidVer -eq '17') -and
+             $g2.IsGki -and ($g2.KernelVer -eq '5.15') -and ($g2.AndroidVer -eq '13')
+
+    Reset-Fake
+    $enRoot = With-Lang 'en' { Run @('root') }
+    $rootEnOk = ($enRoot -match 'GKI 6\.18') -and ($enRoot -match 'Stellar') -and ($enRoot -match 'SukiSU Nova') -and ($enRoot -match 'Shark-en') -and ($enRoot -notmatch '\p{IsCyrillic}')
+
+    $wikiDir = Join-Path $Root 'docs\wiki'
+    $w1 = Get-Content -LiteralPath (Join-Path $wikiDir '01-glossary-root-and-adb.md') -Raw -Encoding UTF8
+    $w3 = Get-Content -LiteralPath (Join-Path $wikiDir '03-coloros-17-and-colorgogle.md') -Raw -Encoding UTF8
+    $w4 = Get-Content -LiteralPath (Join-Path $wikiDir '04-migration-and-root-guide.md') -Raw -Encoding UTF8
+    $wikiOk = ($w1 -match 'Shark-en') -and ($w1 -match 'fastbootD') -and ($w3 -match 'SberPay') -and ($w4 -match 'Clone Phone')
+
+    $rmTxt = Get-Content -LiteralPath (Join-Path $Root 'lib\rootmod.ps1') -Raw -Encoding UTF8
+    $rmOk = ($rmTxt -match 'modules_update/android_cn_global_patch') -and ($rmTxt -match 'control_cn_gms') -and ($rmTxt -match 'projection\.gearhead')
+    $anTxt = Get-Content -LiteralPath (Join-Path $Root 'lib\analyzer.ps1') -Raw -Encoding UTF8
+    $stOk = ($anTxt -match 'roro\.stellar\.manager') -and ($anTxt -match 'libstellar\.so')
+
+    $glTxt = Get-Content -LiteralPath (Join-Path $Root 'lib\globalize.ps1') -Raw -Encoding UTF8
+    $glOk = ($glTxt -match '\$sdkInt -ge 37') -and ($glTxt -match 'setsid -d') -and ($glTxt -match 'LastBatchStepCount')
+    $coreTxt = Get-Content -LiteralPath (Join-Path $Root 'lib\core.ps1') -Raw -Encoding UTF8
+    $coreOk = ($coreTxt -match 'app_name\$') -and ($coreTxt -match 'device not found')
+    $wikiUxOk = ($w3 -match 'Install Google Services') -and ($w3 -match 'com\.oplus\.appdetail')
+    $enGuide = With-Lang 'en' { (T '• Что нажимает тулкит сам, а что — вы на экране:') + ' ' + (T '  ColorOS 17 / Android 17: оставляю com.oplus.appdetail включённым, чтобы в окне Smart Shield не пропадала кнопка «Установить» при установке APK с особыми правами.') }
+    $enUxOk = ($enGuide -match 'Install button') -and ($enGuide -notmatch '\p{IsCyrillic}')
+
+    . (Join-Path $Root 'lib\apps.ps1')
+    . (Join-Path $Root 'lib\transfer.ps1')
+    $icoTest = Get-ApkPreviewIcon -Title 'TestApp' -Package 'com.example.test' -Size 22
+    $icoOk = ($null -ne $icoTest) -and ($icoTest.Width -eq 22)
+    if ($icoTest) { $icoTest.Dispose() }
+    Set-Lang 'ru'
+    $m1Ru = Get-TransferMethodDescription -Method 'rootless'
+    Set-Lang 'en'
+    $m1En = Get-TransferMethodDescription -Method 'rootless'
+    $script:Lang = $null
+    $m1Ok = ($m1Ru -match 'переустановка') -and ($m1En -match 'reinstall') -and ($m1En -notmatch '\p{IsCyrillic}')
+    $appsTxt = Get-Content -LiteralPath (Join-Path $Root 'lib\apps.ps1') -Raw -Encoding UTF8
+    $appVerOk = ($appsTxt -match 'AllowAlreadyNewer') -and ($appsTxt -match 'AlreadyNewer')
+    $coreErrOk = ($coreTxt -match 'INSTALL_FAILED_VERSION_DOWNGRADE')
+
+    if (-not ($catOk -and $gkiOk -and $rootEnOk -and $wikiOk -and $rmOk -and $stOk -and $glOk -and $coreOk -and $wikiUxOk -and $enUxOk -and $icoOk -and $m1Ok -and $appVerOk -and $coreErrOk)) {
+        Write-Host ("DBGTEMP catOk=$catOk gkiOk=$gkiOk rootEnOk=$rootEnOk wikiOk=$wikiOk rmOk=$rmOk stOk=$stOk glOk=$glOk coreOk=$coreOk wikiUxOk=$wikiUxOk enUxOk=$enUxOk icoOk=$icoOk m1Ok=$m1Ok appVerOk=$appVerOk coreErrOk=$coreErrOk")
+    }
+    return ($catOk -and $gkiOk -and $rootEnOk -and $wikiOk -and $rmOk -and $stOk -and $glOk -and $coreOk -and $wikiUxOk -and $enUxOk -and $icoOk -and $m1Ok -and $appVerOk -and $coreErrOk)
+}
+
 Write-Host ''
 Write-Host ('Пройдено: ' + $script:Pass + ', провалено: ' + $script:Fail)
 if ($script:Fail -gt 0) { exit 1 }

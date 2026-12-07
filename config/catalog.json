@@ -1,4 +1,4 @@
-{
+﻿{
   "version": 6,
   "credits": {
     "global_pack": "Global ColorOS 17 / Google APK index & release mirror: Tsifrokayf/ColorOS-Globalizer (v17.0.1.203)",
@@ -516,6 +516,24 @@
       "icon_url": "https://raw.githubusercontent.com/RikkaApps/Shizuku/master/manager/src/main/res/mipmap-xhdpi/ic_launcher.png",
       "note": "ADB-права прямо на телефоне для Canta, OwnDroid и SAI без ПК",
       "note_en": "On-device ADB privilege bridge for Canta, OwnDroid, SAI & rootless tweaks"
+    },
+    {
+      "id": "stellar",
+      "title": "Stellar (расширенный форк Shizuku)",
+      "title_en": "Stellar (Enhanced Shizuku Fork)",
+      "category": "foss",
+      "group": "system",
+      "tags": ["adb", "shizuku", "stellar", "temp-root", "система"],
+      "package": "roro.stellar.manager",
+      "cn_pkg": "",
+      "safe_keep_cn": true,
+      "source_type": "github_release",
+      "repo": "roro2239/Stellar",
+      "asset_regex": "^stellar-.*-release\\.apk$",
+      "file": "Stellar.apk",
+      "icon_url": "",
+      "note": "Кастомный форк Shizuku (roro2239/Stellar) с автостартом, гранулярными правами и поддержкой Shark-en",
+      "note_en": "Customized Shizuku fork (roro2239/Stellar) with autostart, granular permissions & Shark-en support"
     },
     {
       "id": "canta",
@@ -1169,6 +1187,42 @@
       "icon_url": "",
       "note": "Замена китайского Car Connect (ColorOS-Globalizer v17.0.1.203)",
       "note_en": "Replaces Chinese Car Connect / OCar (ColorOS-Globalizer v17.0.1.203)"
+    },
+    {
+      "id": "sukisu_nova",
+      "title": "SukiSU Nova (менеджер Root + NyaZygisk / SUSFS)",
+      "title_en": "SukiSU Nova (KernelSU Manager + NyaZygisk / SUSFS)",
+      "category": "root_tool",
+      "group": "root",
+      "tags": ["root", "sukisu", "kernelsu", "gki", "temp-root", "susfs"],
+      "package": "com.sukisu.nova",
+      "cn_pkg": "",
+      "safe_keep_cn": true,
+      "source_type": "github_release",
+      "repo": "SukiSU-Nova/SukiSU-Nova",
+      "asset_regex": "^SukiSU_Nova_.*-arm64-v8a-release\\.apk$",
+      "file": "SukiSU-Nova.apk",
+      "icon_url": "",
+      "note": "Форк KernelSU с KPM, встроенным NyaZygisk и SUSFS; совместим с OneClick Temp-Root в Shark-en (установить, не открывая)",
+      "note_en": "KernelSU fork with KPM, built-in NyaZygisk & SUSFS; works with Shark-en OneClick Temp-Root (install without opening first)"
+    },
+    {
+      "id": "shark_en",
+      "title": "Shark-en (OneClick Temp-Root без разблокировки)",
+      "title_en": "Shark-en (OneClick Temp-Root without Unlock)",
+      "category": "root_tool",
+      "group": "root",
+      "tags": ["root", "temp-root", "shark", "oneplus", "oppo", "xiaomi", "vivo", "honor"],
+      "package": "com.shark.kty",
+      "cn_pkg": "",
+      "safe_keep_cn": true,
+      "source_type": "github_release",
+      "repo": "kpgc10kai/Shark-en",
+      "asset_regex": "^Shark-en_.*\\.apk$",
+      "file": "Shark-en.apk",
+      "icon_url": "",
+      "note": "Временный root до перезагрузки без unlock загрузчика (через Stellar/Shizuku + SukiSU Nova/KSU) для поддерживаемых ядер OnePlus 12–16, OPPO, realme, vivo, Xiaomi",
+      "note_en": "One-click temporary root until reboot without bootloader unlock (via Stellar/Shizuku + SukiSU Nova/KSU) for supported OnePlus 12–16, OPPO, realme, vivo & Xiaomi kernels"
     },
     {
       "id": "kernelsu_mgr",

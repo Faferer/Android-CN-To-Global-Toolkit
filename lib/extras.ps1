@@ -599,17 +599,25 @@ function Show-RootInfo {
     if ($su -and $su -notmatch 'none') { Ok ('su уже доступен: ' + $su) } else { Say '  su:         не обнаружен (сток)' }
     Say ''
 
-    if ($kernel -match 'android(\d+)-(\d+(?:\.\d+)?)') {
-        $gkiVer = 'Android ' + $Matches[1] + ' / GKI ' + $Matches[2]
-        Ok ('GKI-совместимое ядро (' + $gkiVer + '): после разблокировки загрузчика подходит KernelSU / KernelSU-Next / APatch / Magisk.')
+    $gkiInfo = if (Get-Command -Name 'Get-GkiKernelInfo' -ErrorAction SilentlyContinue) {
+        Get-GkiKernelInfo -Kernel $kernel
+    } else {
+        [pscustomobject]@{ IsGki = $false; Label = '' }
+    }
+    if ($gkiInfo.IsGki) {
+        Ok ('GKI-совместимое ядро (' + $gkiInfo.Label + '): после разблокировки загрузчика подходит KernelSU / KernelSU-Next / SukiSU Nova / APatch / Magisk.')
     } else {
         Warn 'GKI-тег в uname -r не обнаружен: для постоянных root-прав используйте APatch или Magisk (патч init_boot/boot после unlock).'
     }
 
     if ($profile.Model -eq 'PYB110') {
-        $expected = '6.18.21-android17-5-gf957accaf563-ab15926176-4k'
-        if ($kernel -eq $expected) { Ok 'Ядро PYB110 совпадает с проверенным Temp-Root CVE-2026-98260.' }
-        else { Warn ('Ядро PYB110 отличается от указанного в репозитории эксплойта: ' + $expected) }
+        $supportedPybKernels = @(
+            '6.18.21-android17-5-gf957accaf563-ab15926176-4k',
+            '6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k'
+        )
+        if ($supportedPybKernels -contains $kernel) { Ok 'Ядро PYB110 совпадает с проверенным Temp-Root CVE-2026-98260.' }
+        else { Warn ('Ядро PYB110 отличается от проверенных в эксплойте CVE-2026-98260: ' + $supportedPybKernels[0]) }
+        Say '  OnePlus 16 Temp-Root (3 APK):  Stellar (roro2239/Stellar) + SukiSU Nova (установить, не открывая) + Shark-en -> OneClick Root'
         Say '  OnePlus 16 Temp-Root (без ПК): https://github.com/xingranya/OnePlus16-Jailbreak'
         Say '  OnePlus 16 Temp-Root (ПК):     https://github.com/AzirX1337/CVE-2026-98260-OnePlus16-PYB110-Jailbreak'
         Say '  OnePlus 16 Jailbreak (обзор):  https://github.com/Sulisong/OnePlus16-Jailbreak'
@@ -621,12 +629,15 @@ function Show-RootInfo {
         Say '  Xiaomi / Redmi / POCO (HyperOS / MIUI): разблокируйте загрузчик (Mi Unlock / HyperOS Bypass) и прошейте KernelSU / APatch / Magisk.'
         Say '  Гайд HyperOS Bootloader: https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass'
     } elseif ($profile.Family -in @('vivo / iQOO', 'Honor')) {
-        Warn ('  ' + $profile.Family + ': официальная разблокировка загрузчика закрыта производителем — используйте ADB / Shizuku без root.')
+        Warn ('  ' + $profile.Family + ': официальная разблокировка загрузчика закрыта производителем — используйте ADB / Shizuku (или Temp-Root Shark-en для поддерживаемых ядер).')
     } else {
         Say ('  Универсальный путь для ' + $profile.Family + ': Shizuku (без root) или KernelSU / APatch / Magisk при разблокированном загрузчике.')
     }
 
     Say ''
+    Say '  • Temp-Root (без unlock): Stellar + SukiSU Nova + Shark-en (https://github.com/kpgc10kai/Shark-en)'
+    Say '  • Stellar (Shizuku-форк): https://github.com/roro2239/Stellar'
+    Say '  • SukiSU Nova (KernelSU): https://github.com/SukiSU-Nova/SukiSU-Nova'
     Say '  • KernelSU: https://github.com/tiann/KernelSU'
     Say '  • APatch:   https://github.com/bmax121/APatch'
     Say '  • Magisk:   https://github.com/topjohnwu/Magisk'

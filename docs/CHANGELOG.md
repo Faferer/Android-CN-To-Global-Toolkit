@@ -1,5 +1,22 @@
 ﻿# История версий
 
+## 2.6.2 (в разработке) — 07.12.2026
+
+* **Temp-Root (`Stellar` + `SukiSU Nova` + `Shark-en`), фикс GKI-парсера и межбрендовый фильтр `transfer`:**
+  * В `config\catalog.json`, `config\names.json`, `Show-RootInfo` и `Gui-RootGuideDialog` добавлены **`Stellar`** (`roro2239/Stellar`), **`SukiSU Nova`** (`SukiSU-Nova/SukiSU-Nova` со встроенным `NyaZygisk`/`SUSFS`) и **`Shark-en`** (`kpgc10kai/Shark-en`, OneClick Temp-Root без разблокировки загрузчика).
+  * Живая проверка **Temp-Root (`Stellar` + `SukiSU Nova` + `Shark-en`) и Root-патча на реальном OnePlus 16 (`PYB110_17.0.0.134`)**:
+    * В `lib\rootmod.ps1` исправлено несоответствие ID (`android_cn_global_patch` вместо `op16_global_patch`), добавлена поддержка `/data/adb/modules_update/` (для Temp-Root без полного ребута), исправлен подсчёт всех bind-mount-ов в `Show-RootPatchStatus`, добавлен fallback `umount -l` в `Remove-RootPatch` и включение Android Auto (`com.google.android.projection.gearhead`) при активном `$Gms`.
+    * Добавлен 1-кликовый запуск **`Stellar`** по USB ADB (`toolkit.cmd shizuku -Stellar [-Install] [-Start]` и переключатель «Режим Stellar» в окне Shizuku).
+  * Исправлен парсер GKI (`Get-GkiKernelInfo` в `lib\device.ps1`): ядра вроде `6.18.21-android17-5-...` и `5.15.194-android13-8-...` теперь отображаются как `Android 17 / GKI 6.18` и `Android 13 / GKI 5.15`, а не `GKI 5` / `GKI 8`.
+  * Проверено на двух реальных телефонах (`OnePlus 16 PYB110_17.0.0.134(CN01)` + `Xiaomi 13 Pro HyperOS 3.0 EEA`): в `lib\transfer.ps1` добавлены `com.xiaomi.mipicks`/`com.xiaomi.discover`/`com.oplus.appmarket`, а OEM-пакеты старого бренда автоматически помечаются `[OEM]` и снимаются с выбора по умолчанию.
+  * Расширена Вики (`docs\wiki\01-glossary-root-and-adb.md`, `03-coloros-17-and-colorgogle.md`, новый **`04-migration-and-root-guide.md`**), `docs\unlock.md` / `unlock.en.md` и встроенная **`Gui-WikiDialog`** (5 вкладок): добавлены инструкции по `Stellar + SukiSU Nova + Shark-en`, разбор **EDL / `ocdt` / `abl` / `fastboot` vs `fastbootD`** и ARB/`qfuse`, советы по **SberPay / Mir Pay** и полный гид по переезду без root.
+  * **Живая проверка безрутового сценария на OnePlus 16 + Xiaomi 13 Pro и UX-апгрейд:**
+    * **ColorOS 17 `Smart Shield` (`com.oplus.appdetail`):** на Android 17+ (`$sdkInt -ge 37`) пакет `com.oplus.appdetail` намеренно остаётся включённым (чтобы не исчезала кнопка «Установить» при установке APK); в Вики и консоли добавлено чёткое разделение «что тулкит нажимает по ADB сам, а где требуется ручной тап на экране телефона» (`Install Google Services`, `Smart Shield`, USB-отладка, `One-click root`).
+    * **`ColorGoogle` (`Start-ColorGoogleAgent`):** переход на `setsid -d app_process` и раздельный статус — убран 65-секундный таймаут ADB (запуск отрабатывает мгновенно).
+    * **Отказоустойчивость ADB и кэш имён (`lib\core.ps1`, `lib\globalize.ps1`):** повтор при кратковременном `device not found`, отсечка `app_name`, точный подсчёт шагов без ложных сообщений `уже отключены` после `state: default`, +`Alipay` / `Doubao AI` / `OnePlus Member` в `config\names.json`.
+    * **Каталог приложений (`lib\apps.ps1`, `lib\core.ps1`, `lib\gui.ps1`):** установка поверх устаревшей версии (`-r`) сохраняет данные, а попытка поставить версию ниже уже стоящей на телефоне (`INSTALL_FAILED_VERSION_DOWNGRADE`) не ломается и вежливо оставляет более новую версию.
+    * **Окно переноса (`Gui-TransferDialog`):** добавлены иконки приложений (PNG из локальных `.apk` + цветные бейджи), строка **Фильтр**, кнопки **«Выбрать все» / «Снять все» / «Снять OEM/плагины»** и подробное объяснение разницы между Методом 1 («чистая переустановка APK+OBB без `/data/data`») и Методом 2 (`с root`).
+
 ## 2.6.1 — 07.12.2026
 
 **Единые шаблоны приложений (РФ + мир), фильтры «Разрешено / Запрещено» (PR #3 от `@SteelFr0st`) и настройка GitHub Security**
