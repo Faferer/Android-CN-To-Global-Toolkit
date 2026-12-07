@@ -639,14 +639,14 @@ function Set-ColorGoogleToggle {
     param([bool]$Enable)
     $v = if ($Enable) { 'true' } else { 'false' }
     $prefs = '/data/data/dev.evoker.homeholdcts/shared_prefs/home_hold_cts.xml'
-    $sed = 'sed -i s/name="desktop_search_google" value="[a-z]*"/name="desktop_search_google" value="' + $v + '"/ ' + $prefs
+    $shCmd = 'sed -i ''s/name="desktop_search_google" value="[a-z]*"/name="desktop_search_google" value="' + $v + '"/g'' ' + $prefs + ' && restorecon -F ' + $prefs + ' 2>/dev/null || true'
     [void](Invoke-Sh ('am force-stop dev.evoker.homeholdcts') -AllowFail)
-    [void](Invoke-Sh $sed -AllowFail)
+    [void](Invoke-Sh $shCmd -AllowFail)
     $hasRoot = $false
     try { $hasRoot = [bool](Test-DeviceRoot) } catch { $hasRoot = $false }
     if ($hasRoot) {
-        if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { [void](Invoke-SuShell $sed) }
-        else { [void](Invoke-Sh ('su -c "' + $sed + '"') -AllowFail) }
+        if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { [void](Invoke-SuShell $shCmd) }
+        else { [void](Invoke-Sh ('su -c "' + $shCmd.Replace('"', '\"') + '"') -AllowFail) }
     }
     return $v
 }

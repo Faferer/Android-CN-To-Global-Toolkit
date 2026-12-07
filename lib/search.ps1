@@ -134,6 +134,7 @@ function Invoke-GlobalSearchCli {
                     $res = Install-LocalApkFile -ApkPath $apk -AllowAlreadyNewer
                     if ($res -eq 'AlreadyNewer') { Warn 'На телефоне уже более новая версия GlobalSearch' }
                     else { Ok 'Глобальный GlobalSearch установлен' }
+                    [void](Invoke-Sh 'settings put secure search_global_search_activity com.oppo.quicksearchbox/com.oplus.globalsearch.ui.SearchActivity' -AllowFail)
                 } catch {
                     Bad ('Установка GlobalSearch: ' + (Format-AdbError $_.Exception.Message))
                 }

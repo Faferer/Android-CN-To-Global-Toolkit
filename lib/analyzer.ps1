@@ -1402,6 +1402,10 @@ function Invoke-ShizukuManage {
 
     if ($Start) {
         if (-not $st.Installed) { throw ($appName + ' не установлен.') }
+        [void](Invoke-Sh ('appops set ' + $pkg + ' ACCESS_RESTRICTED_SETTINGS allow') -AllowFail)
+        [void](Invoke-Sh ('appops set ' + $pkg + ' SYSTEM_ALERT_WINDOW allow') -AllowFail)
+        [void](Invoke-Sh ('appops set ' + $pkg + ' RUN_ANY_IN_BACKGROUND allow') -AllowFail)
+        [void](Invoke-Sh ('dumpsys deviceidle whitelist +' + $pkg) -AllowFail)
         Say ('  Запускаю сервер ' + $appName + ' через ADB...')
         $shOut = ''
         if (-not $Stellar) {
