@@ -35,14 +35,16 @@ function Get-SmartAdProfile {
         $flagList.Add(@{ Ns = 'system'; Key = 'game_standard_promotion_mode'; Val = '0' })
         $flagList.Add(@{ Ns = 'global'; Key = 'network_recommendations_enabled'; Val = '0' })
         foreach ($p in @('com.vivo.ad', 'com.vivo.easyshare.ad', 'com.vivo.apprecommend')) { [void]$pureAdPkgs.Add($p) }
-        foreach ($s in @('com.bbk.appstore', 'com.vivo.browser', 'com.vivo.hiboard', 'com.bbk.theme', 'com.vivo.game', 'com.android.VideoPlayer')) { [void]$storePkgs.Add($s) }
+        foreach ($s in @('com.bbk.appstore', 'com.vivo.browser', 'com.vivo.hiboard', 'com.bbk.theme', 'com.vivo.game', 'com.android.VideoPlayer', 'com.vivo.weather', 'com.vivo.magazine', 'com.vivo.globalsearch', 'com.vivo.Tips')) { [void]$storePkgs.Add($s) }
+        $uiRecipes.Add([pscustomobject]@{ Title = 'V-Appstore (Настройки)'; Cmd = 'am start -f 0x10008000 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.bbk.appstore' })
+        $uiRecipes.Add([pscustomobject]@{ Title = 'Браузер vivo (Настройки)'; Cmd = 'am start -f 0x10008000 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.vivo.browser' })
     } elseif ($Profile.Family -eq 'Honor') {
         $flagList.Add(@{ Ns = 'secure'; Key = 'hw_ad_switch'; Val = '0' })
         $flagList.Add(@{ Ns = 'global'; Key = 'limit_ad_tracking'; Val = '1' })
         foreach ($p in @('com.hihonor.ads', 'com.huawei.hianalytics', 'com.hihonor.awareness')) { [void]$pureAdPkgs.Add($p) }
         foreach ($s in @('com.hihonor.appmarket', 'com.hihonor.baidu.browser', 'com.hihonor.browser', 'com.hihonor.themestore', 'com.hihonor.gamebox')) { [void]$storePkgs.Add($s) }
-        $uiRecipes.Add([pscustomobject]@{ Title = 'Honor App Market'; Cmd = 'am start -f 0x10008000 -p com.hihonor.appmarket' })
-        $uiRecipes.Add([pscustomobject]@{ Title = 'Honor Browser'; Cmd = 'am start -f 0x10008000 -p com.hihonor.baidu.browser' })
+        $uiRecipes.Add([pscustomobject]@{ Title = 'Honor App Market'; Cmd = 'am start -f 0x10008000 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.hihonor.appmarket' })
+        $uiRecipes.Add([pscustomobject]@{ Title = 'Honor Browser'; Cmd = 'am start -f 0x10008000 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.hihonor.baidu.browser' })
     } else {
         $flagList.Add(@{ Ns = 'global'; Key = 'limit_ad_tracking'; Val = '1' })
         if ($Profile.Family -eq 'Samsung' -or $Profile.RomFamily -eq 'oneui') {
@@ -293,7 +295,8 @@ function Invoke-SmartAdCleaner {
         [switch]$Apply,
         [switch]$MuteChannels,
         [switch]$UiAuto,
-        [switch]$Remove
+        [switch]$Remove,
+        [switch]$NoSnapshot
     )
     Ensure-Device
     $prof = Get-DeviceProfile
@@ -315,7 +318,9 @@ function Invoke-SmartAdCleaner {
     if ($Apply) {
         $pkgSet = Get-PackageSet
         $toDisable = @($adProf.PureAdPkgs | Where-Object { $pkgSet.ContainsKey($_) })
-        try { $snap = New-RestorePoint -Reason 'smart-ads' -Packages $toDisable } catch { }
+        if (-not $NoSnapshot) {
+            try { $snap = New-RestorePoint -Reason 'smart-ads' -Packages $toDisable } catch { }
+        }
         Set-SettingsSafe $adProf.Flags
         if ($toDisable.Count -gt 0) {
             $pkgAct = if ($Remove) { 'Remove' } else { 'Disable' }

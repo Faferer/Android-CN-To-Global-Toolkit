@@ -231,7 +231,25 @@ function Enable-Gms {
             Bad ($g + ' отсутствует в системе')
         }
     }
-    if ($steps.Count -gt 0) { Invoke-DebloatPlan -Steps $steps -Apply -Yes -Reason 'gms' }
+    if ($steps.Count -gt 0) {
+        Invoke-DebloatPlan -Steps $steps -Apply -Yes -Reason 'gms'
+        $installed = Get-PackageSet
+        $disabled = Get-PackageSet @('-d')
+    }
+    if ($profile.IsColorOs -and $profile.IsCn) {
+        try {
+            $null = Set-ToolSetting -Namespace 'global' -Key 'oplus_gms_enable' -Value '1'
+            Ok '  global/oplus_gms_enable = 1'
+        } catch { }
+    }
+    foreach ($gp in @('com.google.android.gms', 'com.android.vending')) {
+        if ($installed.ContainsKey($gp) -and -not $disabled.ContainsKey($gp)) {
+            try {
+                [void](Set-ToolDeviceIdle -Package $gp)
+                Ok ($gp + ' — добавлен в белый список Doze')
+            } catch { }
+        }
+    }
     if (-not $installed.ContainsKey('com.android.vending')) {
         Warn 'Play Store не установлен'
         Say '  Поставьте APK: .\toolkit.ps1 install  (файлы в apks\)'
@@ -286,30 +304,38 @@ function Install-Apks {
 
 function Show-WearInfo {
     Ensure-Device
+    $profile = Get-DeviceProfile
     $installed = Get-PackageSet
     $disabled = Get-PackageSet @('-d')
-    Head 'Часы'
+    Head 'Часы, браслеты и наушники'
     $huawei = @('com.huawei.health', 'com.huawei.hwid')
     $wearOs = @('com.google.android.apps.wearables.maestro.companion', 'com.google.android.wearable.app')
-    $oppo = @('com.heytap.health', 'com.oplus.health')
+    $oppo = @('com.heytap.health', 'com.oplus.health', 'com.realme.link')
+    $vivoWear = @('com.vivo.health', 'com.vivo.healthservice', 'com.android.vivo.tws.vivotws')
+    $xiaomiWear = @('com.xiaomi.wearable', 'com.mi.health', 'com.xiaomi.hm.health', 'com.huami.watch.hmwatchmanager')
+    $samsungWear = @('com.samsung.android.app.watchmanager', 'com.sec.android.app.shealth')
+    $sportWear = @('com.garmin.android.apps.connectmobile', 'com.hihonor.health', 'fi.polar.polarflow', 'com.stt.android.suunto', 'com.yf.smart.coros.tsport', 'com.whoop.android', 'com.oceanwing.soundcore')
+    $allWear = $huawei + $wearOs + $oppo + $vivoWear + $xiaomiWear + $samsungWear + $sportWear
     $present = @()
-    foreach ($p in ($huawei + $wearOs + $oppo)) {
+    foreach ($p in $allWear) {
         if ($installed.ContainsKey($p)) { Ok ($p + ' установлен'); $present += $p }
     }
-    if ($present.Count -eq 0) { Warn 'Huawei Health, Wear OS и OHealth не найдены.' }
+    if ($present.Count -eq 0) { Warn 'Приложения часов и фитнеса (Huawei, Xiaomi/Zepp, Garmin, Wear OS, vivo Health, OHealth) не найдены.' }
 
     $apply = $false
-    if ($script:GuiActive) {
-        $ans = [Windows.Forms.MessageBox]::Show(
-            ('Найдено приложений: ' + $present.Count + '. Снять ограничения батареи и добавить в белый список?'),
-            'Часы', 'YesNo', 'Question')
-        $apply = ($ans -eq 'Yes')
-    } else {
-        $ans = Read-Host 'Снять ограничения батареи для найденных приложений? Введите yes'
-        $apply = ($ans -eq 'yes')
+    if ($present.Count -gt 0) {
+        if ($script:GuiActive) {
+            $ans = [Windows.Forms.MessageBox]::Show(
+                ('Найдено приложений: ' + $present.Count + '. Снять ограничения батареи и добавить в белый список?'),
+                'Часы', 'YesNo', 'Question')
+            $apply = ($ans -eq 'Yes')
+        } else {
+            $ans = Read-Host 'Снять ограничения батареи для найденных приложений? Введите yes'
+            $apply = ($ans -eq 'yes')
+        }
     }
 
-    if ($apply) {
+    if ($apply -and $present.Count -gt 0) {
         $snap = $null
         try { $snap = New-RestorePoint -Reason 'wear' -Packages $present } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
         foreach ($p in $present) {
@@ -323,18 +349,32 @@ function Show-WearInfo {
             }
         }
         if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
-    } else {
+    } elseif ($present.Count -gt 0) {
         Say 'Ограничения батареи не менялись.'
     }
 
     if ($present | Where-Object { $_ -like 'com.huawei.*' }) {
         Say ''
-        Say '  Huawei (GT 5 и другие):'
+        Say '  Huawei (GT / Watch / Band):'
         Say '   - Нужны Huawei Health + HMS Core (com.huawei.hwid).'
         Say '   - Настройки -> Уведомления -> Доступ к уведомлениям -> Huawei Health вкл.'
-        Say '   - Huawei Health -> Батарея -> «Без ограничений» + автозапуск.'
+        Say '   - Huawei Health и HMS Core -> Батарея -> «Без ограничений» + автозапуск.'
         Say '   - Разрешения: «Устройства поблизости», «Местоположение — всегда», Bluetooth.'
-        Say '   - HMS Core тоже не ограничивать по батарее.'
+    }
+    if ($present | Where-Object { $_ -in $xiaomiWear }) {
+        Say ''
+        Say '  Xiaomi / Amazfit (Mi Fitness / Zepp / Zepp Life):'
+        Say '   - Дайте «Доступ к уведомлениям», «Устройства поблизости», Автозапуск и «Без ограничений» в батарее.'
+    }
+    if ($present | Where-Object { $_ -in $samsungWear }) {
+        Say ''
+        Say '  Samsung Galaxy Watch:'
+        Say '   - Отключите оптимизацию батареи для Galaxy Wearable, Samsung Health и плагина часов + дайте доступ к уведомлениям.'
+    }
+    if ($present | Where-Object { $_ -in $sportWear }) {
+        Say ''
+        Say '  Garmin / Honor / Polar / Suunto / COROS / WHOOP:'
+        Say '   - Включите Автозапуск, Доступ к уведомлениям, «Устройства поблизости» и фон без ограничений.'
     }
     if ($present | Where-Object { $_ -like 'com.google.android*' }) {
         if ($disabled.ContainsKey('com.google.android.gms')) { Bad 'GMS отключён — Wear OS не будет работать' }
@@ -342,9 +382,15 @@ function Show-WearInfo {
         Say ''
         Say '  Wear OS: нужны GMS, «Устройства поблизости» и отключённая экономия батареи.'
     }
-    if ($present | Where-Object { $_ -like 'com.heytap.health' -or $_ -like 'com.oplus.health' }) {
+    if ($present | Where-Object { $_ -in $oppo }) {
         Say ''
-        Say '  Часы OPPO/OnePlus: привязка штатная, нужен автозапуск и «Без ограничений».'
+        Say '  Часы OPPO/OnePlus/realme: привязка штатная, нужен автозапуск и «Без ограничений».'
+    }
+    if ($profile -and $profile.IsVivo) {
+        Say ''
+        Say '  Дополнительно для vivo OriginOS (чтобы часы не отваливались):'
+        Say '   - Включите Автозапуск и Связанный запуск для приложения часов (.\toolkit.ps1 vivo -Action autostart).'
+        Say '   - Выключите «Оптимизацию режима ожидания во сне» (.\toolkit.ps1 vivo -Action battery) и повесьте замочек в недавних.'
     }
 }
 
@@ -394,8 +440,87 @@ function Show-CircleInfo {
     Say '  Способ 3 (Gemini на кнопку Плюс / Питания на CN ColorOS через MacroDroid, без root):'
     Say '   - На кнопке Плюс можно назначить «Фонарик» / «Не беспокоить» / «Запись», а в MacroDroid поймать это событие -> запустить Gemini (com.google.android.apps.bard).'
     Say '   - Либо выберите MacroDroid в «Цифровой помощник» по умолчанию: триггер «Запрос помощника» (удержание питания) -> «Запуск приложения -> Gemini».'
+    Say ''
+    Say '  Для vivo OriginOS:'
+    Say '   - Удерживайте полосу жестов или назначьте жест в Key Mapper + MiCTS; при перехвате BlueLM отключите жест помощника в Настройках Jovi/BlueLM.'
     Invoke-Sh 'am start -a android.settings.VOICE_INPUT_SETTINGS' -AllowFail | Out-Null
     Ok 'Открыл настройки помощника на телефоне.'
+}
+
+function Test-AmStartOk {
+    param([string]$Output)
+    return ($Output -match 'Status:\s*ok' -and $Output -notmatch '(?i)Error:|Exception|Permission Denial|unable to resolve')
+}
+
+function Invoke-VivoQuickScreen {
+    param(
+        [ValidateSet('autostart', 'battery', 'nfc', 'defaults', 'aod', 'setedit')][string]$Action = 'autostart'
+    )
+    Ensure-Device
+    switch ($Action) {
+        'autostart' {
+            Invoke-Autostart
+        }
+        'battery' {
+            Head 'Питание и режим ожидания во сне (vivo OriginOS)'
+            $out = Invoke-Adb -Arguments @('-s', $script:Serial, 'shell', 'am', 'start', '-W', '-f', '0x10008000', '-n', 'com.iqoo.powersaving/.PowerSavingManagerActivity') -AllowFail
+            if (-not (Test-AmStartOk $out)) {
+                $out = Invoke-Adb -Arguments @('-s', $script:Serial, 'shell', 'am', 'start', '-W', '-f', '0x10008000', '-a', 'android.settings.BATTERY_SAVER_SETTINGS') -AllowFail
+            }
+            if (-not (Test-AmStartOk $out)) {
+                $out = Invoke-Adb -Arguments @('-s', $script:Serial, 'shell', 'am', 'start', '-W', '-f', '0x10008000', '-a', 'android.intent.action.POWER_USAGE_SUMMARY') -AllowFail
+            }
+            if (Test-AmStartOk $out) {
+                Ok 'Экран управления батареей открыт.'
+            } else {
+                Warn 'Не удалось автоматически открыть экран батареи — откройте вручную в Настройках.'
+            }
+            Say '  Проверьте: Управление энергосбережением -> выкл. «Оптимизация режима ожидания во сне».'
+        }
+        'nfc' {
+            Head 'Настройки NFC-оплаты (vivo OriginOS)'
+            $out = Invoke-Adb -Arguments @('-s', $script:Serial, 'shell', 'am', 'start', '-W', '-f', '0x10008000', '-a', 'android.settings.NFC_PAYMENT_SETTINGS') -AllowFail
+            if (-not (Test-AmStartOk $out)) {
+                $out = Invoke-Adb -Arguments @('-s', $script:Serial, 'shell', 'am', 'start', '-W', '-f', '0x10008000', '-a', 'android.settings.NFC_SETTINGS') -AllowFail
+            }
+            if (Test-AmStartOk $out) {
+                Ok 'Экран NFC-оплаты открыт. Выберите Mir Pay / SberPay / T-Pay.'
+            } else {
+                Warn 'Не удалось открыть экран NFC — откройте: Настройки -> Другие сети и подключения -> NFC.'
+            }
+        }
+        'defaults' {
+            Head 'Приложения по умолчанию (vivo OriginOS)'
+            $out = Invoke-Adb -Arguments @('-s', $script:Serial, 'shell', 'am', 'start', '-W', '-f', '0x10008000', '-a', 'android.settings.MANAGE_DEFAULT_APPS_SETTINGS') -AllowFail
+            if (Test-AmStartOk $out) { Ok 'Экран приложений по умолчанию открыт.' }
+            else { Warn 'Не удалось открыть экран приложений по умолчанию.' }
+        }
+        'aod' {
+            Head 'Настройки экрана и AOD (vivo OriginOS)'
+            $out = Invoke-Adb -Arguments @('-s', $script:Serial, 'shell', 'am', 'start', '-W', '-f', '0x10008000', '-a', 'android.settings.DISPLAY_SETTINGS') -AllowFail
+            if (Test-AmStartOk $out) { Ok 'Экран настроек дисплея открыт.' }
+            else { Warn 'Не удалось открыть настройки дисплея.' }
+            Say '  Путь на OriginOS: Экран блокировки и обои -> AOD -> Уведомления на выключенном экране.'
+        }
+        'setedit' {
+            Head 'Разрешение WRITE_SECURE_SETTINGS для SetEdit'
+            $installed = Get-PackageSet
+            $pkg = 'io.github.muntashirakon.setedit'
+            if (-not $installed.ContainsKey($pkg)) {
+                $pkg = 'by4a.setedit22'
+            }
+            if (-not $installed.ContainsKey($pkg)) {
+                Warn 'SetEdit не установлен на телефоне (установите io.github.muntashirakon.setedit из Каталога / GitHub).'
+                return
+            }
+            $grantOut = (Invoke-Sh ('pm grant ' + $pkg + ' android.permission.WRITE_SECURE_SETTINGS') -AllowFail).Trim()
+            if ($grantOut -match '(?i)Exception|Error|SecurityException|Operation not allowed') {
+                Warn ('Не удалось выдать разрешение SetEdit: ' + (Format-AdbError $grantOut))
+            } else {
+                Ok ('Разрешение WRITE_SECURE_SETTINGS выдано: ' + $pkg)
+            }
+        }
+    }
 }
 
 function Invoke-Ads {
@@ -458,11 +583,11 @@ function Invoke-Autostart {
         Say '  Откройте список на телефоне и включите «Автозапуск» и «Связанный запуск» для нужных программ.'
         $out = Invoke-Adb -Arguments @('-s', $script:Serial, 'shell', 'am', 'start', '-W', '-f', '0x10008000', '-n',
             'com.vivo.permissionmanager/.activity.BgStartUpManagerActivity') -AllowFail
-        if ($out -match 'Status: ok|Starting: Intent') {
+        if (Test-AmStartOk $out) {
             Ok 'Экран автозапуска vivo открыт на телефоне.'
         } else {
-            $out2 = Invoke-Adb -Arguments @('-s', $script:Serial, 'shell', 'am', 'start', '-W', '-f', '0x10008000', '-p', 'com.iqoo.secure') -AllowFail
-            if ($out2 -match 'Status: ok|Starting: Intent') {
+            $out2 = Invoke-Adb -Arguments @('-s', $script:Serial, 'shell', 'am', 'start', '-W', '-f', '0x10008000', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-p', 'com.iqoo.secure') -AllowFail
+            if (Test-AmStartOk $out2) {
                 Ok 'Открыт iManager (выберите Управление приложениями -> Автозапуск).'
             } else {
                 Warn 'Не удалось открыть экран автозапуска.'
@@ -483,9 +608,9 @@ function Invoke-Autostart {
     Head 'Автозапуск'
     Say '  Xiaomi не даёт выдать автозапуск через adb: этим управляет приложение «Безопасность».'
     Say '  Откройте список на телефоне и включите нужные приложения вручную.'
-    $out = Invoke-Adb -Arguments @('-s', $script:Serial, 'shell', 'am', 'start', '-n',
+    $out = Invoke-Adb -Arguments @('-s', $script:Serial, 'shell', 'am', 'start', '-W', '-n',
         'com.miui.securitycenter/com.miui.permcenter.autostart.AutoStartManagementActivity') -AllowFail
-    if ($out -match 'Status: ok|Starting: Intent') {
+    if (Test-AmStartOk $out) {
         Ok 'Экран автозапуска открыт на телефоне.'
     } else {
         Warn 'Не удалось открыть экран автозапуска.'

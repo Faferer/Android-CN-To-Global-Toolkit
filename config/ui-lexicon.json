@@ -6,15 +6,20 @@
   "sound": ["Звонить", "Звук", "Звук уведомлений", "Sound", "响铃", "声音"],
   "vibrate": ["Вибрировать", "Вибрация", "Vibrate", "振动", "震动"],
   "lock": ["Уведомления на экране блокировки", "Экран блокировки", "Lock screen notifications", "Lock screen", "锁屏通知"],
-  "banner": ["Всплывающие уведомления", "Плавающие уведомления", "Баннеры", "Floating notifications", "Banners", "悬浮通知", "横幅通知"],
-  "aod": ["Уведомления AOD", "AOD notifications", "息屏通知"],
+  "banner": ["Всплывающие уведомления", "Плавающие уведомления", "Баннеры", "Всплывающие окна", "Плавающее окно", "Floating notifications", "Banners", "悬浮通知", "横幅通知"],
+  "aod": ["Уведомления AOD", "Уведомления на выключенном экране", "AOD notifications", "Notifications on off screen", "息屏通知", "息屏显示通知"],
   "system_default": ["Как в системе", "System default", "跟随系统"],
   "battery_row": [
     "Разрешить использование в фоновом режиме",
+    "Управление фоновым энергопотреблением",
+    "Потребление энергии в фоновом режиме",
     "Allow background usage",
     "Allow background activity",
+    "Background power consumption management",
+    "Background power usage",
     "允许后台使用",
     "允许后台活动",
+    "后台耗电管理",
     "Использование батареи",
     "Battery usage",
     "电池使用情况",
@@ -26,8 +31,12 @@
     "Unrestricted",
     "无限制",
     "Высокое фоновое энергопотребление",
+    "Высокое энергопотребление в фоновом режиме",
     "Разрешить высокое фоновое энергопотребление",
+    "Разрешить фоновое энергопотребление",
     "High background power usage",
-    "允许高后台耗电"
+    "Allow high background power consumption",
+    "允许高后台耗电",
+    "允许后台高耗电"
   ]
 }

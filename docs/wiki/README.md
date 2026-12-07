@@ -1,6 +1,6 @@
 ﻿# 📖 Вики для новичков — Android CN-to-Global Toolkit
 
-[← Вернуться к README](../../README.md) · [Словарь (ADB, Shizuku, Temp-Root, EDL, Zygisk)](01-glossary-root-and-adb.md) · [Локальное OTA + серая кнопка](02-local-ota-and-updates.md) · [ColorOS 17, NFC/SberPay и ColorGoogle](03-coloros-17-and-colorgogle.md) · [Перенос данных и нужен ли Root](04-migration-and-root-guide.md)
+[← Вернуться к README](../../README.md) · [Словарь (ADB, Shizuku, Temp-Root, EDL, Zygisk)](01-glossary-root-and-adb.md) · [Локальное OTA + серая кнопка](02-local-ota-and-updates.md) · [ColorOS 17, NFC/SberPay и ColorGoogle](03-coloros-17-and-colorgogle.md) · [Перенос данных и нужен ли Root](04-migration-and-root-guide.md) · [vivo OriginOS (Пуши / AOD / NFC)](05-vivo-originos-guide.md)
 
 ---
 
@@ -35,3 +35,4 @@
 2. **[Локальное обновление ColorOS / OxygenOS и фикс серой кнопки](02-local-ota-and-updates.md)** — пошаговая инструкция установки локальной прошивки `.zip` через «Обновление ПО» и что делать, если кнопка **«Установить на устройство»** неактивна.
 3. **[ColorOS 17, «Экран -1», NFC/SberPay и ColorGoogle](03-coloros-17-and-colorgogle.md)** — почему некоторые пакеты возвращают `new state: default`, как убрать боковой экран за 5 секунд, как настроить **SberPay / Mir Pay** (в т.ч. на квадратных терминалах Сбера) и переназначить кнопку **Search** на **Gemini / Google**.
 4. **[Перенос данных со старого телефона на новый и нужен ли Root](04-migration-and-root-guide.md)** — пошаговый маршрут переезда (например, Xiaomi HyperOS → OnePlus ColorOS), почему для переноса не нужен root на обоих телефонах и когда вообще стоит получать Temp-Root или постоянный Root.
+5. **[vivo / iQOO (OriginOS 5 / 6 / 7 CN) без root](05-vivo-originos-guide.md)** — 5-шаговый чеклист стабильных уведомлений, иконки AOD (`allow_notification_applist_v3`), фикс NFC (Mir Pay / SberPay), быстрые экраны и ограничения Android 17.

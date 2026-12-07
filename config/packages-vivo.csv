@@ -47,3 +47,31 @@ com.vivo.numbermark,2,0,vivo,cn,Китайский определитель но
 com.vivo.devicereg,2,0,vivo,cn,Авторегистрация устройства у китайского оператора
 com.bbk.iqoo.logsystem,2,0,vivo,,Сбор системных логов vivo
 com.android.bbklog,2,0,vivo,,Отладочный логгер BBK
+com.vivo.customtool,1,1,vivo,cn,Сервисный инструмент кастомизации vivo (CN)
+com.vivo.ai.copilot.shortcut.component,2,0,vivo,cn,Ярлыки ИИ-помощника BlueLM
+com.vivo.ai.widget.component,2,0,vivo,cn,Виджеты ИИ BlueLM
+com.vivo.ai.widget.generate,2,0,vivo,cn,Генератор ИИ-виджетов OriginOS
+com.vivo.screenagent,2,0,vivo,cn,Экранный ИИ-агент BlueLM
+com.vivo.translator.base,2,0,vivo,cn,Встроенный переводчик vivo
+com.vivo.smartanswer,2,0,vivo,cn,Умный автоответчик (CN)
+com.vivo.smartLife,2,0,vivo,cn,Умная жизнь (Smart Life CN)
+com.vivo.SmartKey,2,0,vivo,cn,Умная кнопка (SmartKey CN)
+com.vivo.musicmixcard,2,0,vivo,cn,Виджет музыкальных карточек OriginOS
+com.vivo.musicwidgetmix,2,0,vivo,cn,Музыкальный микс-виджет OriginOS
+com.vivo.countdownwidget,2,0,vivo,,Виджет обратного отсчёта vivo
+com.vivo.timerwidget,2,0,vivo,,Виджет таймера vivo
+com.vivo.widget.cleanspeed,2,0,vivo,,Виджет ускорения и очистки памяти
+com.vivo.widget.healthcare,2,0,vivo,,Виджет здоровья vivo
+com.vivo.widget.timemanager,2,0,vivo,,Виджет экранного времени vivo
+com.bbk.photoframewidget,2,0,vivo,,Виджет фоторамки vivo
+com.vivo.healthwidget,2,0,vivo,,Виджет шагов и здоровья vivo
+com.vivo.gamekit,2,0,vivo,,Игровой модуль GameKit vivo
+com.vivo.gametrain,2,0,vivo,cn,Игровой ассистент vivo
+com.vivo.gamewatch,2,0,vivo,cn,Игровой трекер vivo
+com.vivo.dr,2,0,vivo,cn,Дополнительный сервис рекомендаций vivo
+com.vivo.vdfs,2,0,vivo,cn,Распределённая файловая служба vivo (для экосистемы ПК vivo)
+com.vivo.remoteassistant,2,0,vivo,cn,Удалённый помощник vivo
+com.vivo.livewallpaper.behavior,2,0,vivo,,Поведенческие живые обои vivo
+com.vivo.livewallpaper.behaviorcity,2,0,vivo,,Живые обои «Город» vivo
+com.vivo.livewallpaper.behaviormountain,2,0,vivo,,Живые обои «Горы» vivo
+com.vivo.livewallpaper.behaviorskylight,2,0,vivo,,Живые обои «Небо» vivo

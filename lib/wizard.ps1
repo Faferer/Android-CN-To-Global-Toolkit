@@ -123,7 +123,7 @@ function Import-UserPreset {
 
     Head ('Применение профиля: ' + $summary.Name)
     if ($matched.Count -gt 0) {
-        $act = if ($RemovePackages) { 'Uninstall' } else { 'Disable' }
+        $act = if ($RemovePackages) { 'Remove' } else { 'Disable' }
         [void](Invoke-PackageToggleBatch -Packages @($matched) -Action $act -Reason 'preset' -Note $summary.Name)
     }
     foreach ($p in $matchedUnres) {
@@ -341,10 +341,18 @@ function Get-SetupWizardSummary {
     Ensure-Device
     $prof = Get-DeviceProfile
     $pkgs = Get-PackageSet
-    $allRows = @(Get-ScanRows)
-    $tier1 = @($allRows | Where-Object { $_.Tier -eq '1' -and $_.State -eq 'Включён' })
-    $tier2 = @($allRows | Where-Object { $_.Tier -eq '2' -and $_.State -eq 'Включён' })
-    $msgCandidates = @($pkgs.Keys | Where-Object { $_ -match 'whatsapp|telegram|viber|vk|discord|signal|slack|teams|gmail|thunderbird|max\.ru|ru\.oneme' } | Sort-Object)
+    $scanMap = if ($script:ScanRows) { $script:ScanRows } else { Invoke-Scan -Quiet }
+    $allRows = @($scanMap.Values)
+    $tier1 = @($allRows | Where-Object { $_.Tier -eq '1' -and $_.Installed -and -not $_.Disabled -and -not $_.HardBlock -and -not $_.Keep })
+    $tier2 = @($allRows | Where-Object { $_.Tier -eq '2' -and $_.Installed -and -not $_.Disabled -and -not $_.HardBlock -and -not $_.Keep })
+    $cands = @($pkgs.Keys)
+    if (Get-Command -Name 'Get-PresetMatchedPackages' -ErrorAction SilentlyContinue) {
+        $m1 = @(Get-PresetMatchedPackages -GroupId 'messengers' -CandidatePackages $cands)
+        $m2 = @(Get-PresetMatchedPackages -GroupId 'vk_max_eco' -CandidatePackages $cands)
+        $msgCandidates = @($m1 + $m2 | Sort-Object -Unique)
+    } else {
+        $msgCandidates = @($cands | Where-Object { $_ -match 'whatsapp|telegram|viber|vk|discord|signal|slack|teams|gmail|thunderbird|max\.ru|ru\.oneme' } | Sort-Object)
+    }
     return [pscustomobject]@{
         Profile          = $prof
         Tier1Count       = $tier1.Count
