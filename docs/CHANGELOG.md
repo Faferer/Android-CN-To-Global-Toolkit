@@ -1,5 +1,15 @@
 ﻿# История версий
 
+## 2.7.2 — 08.12.2026
+
+* **Plus Key: второй метод — MacroDroid (переживает перезагрузку).** Теперь `pluskey` — это выбор из двух режимов:
+  * `-Mode getevent` (по умолчанию) — наш ADB-демон: 0% CPU, `Wake Locks size=0`, до перезагрузки.
+  * `-Mode macrodroid` — MacroDroid стартует сам после ребута, поэтому кнопка работает без Shizuku и ПК. Тулкит проверяет MacroDroid и `READ_LOGS`, выдаёт право через root (если Temp-Root активен) и кладёт пошаговую инструкцию в `/sdcard/PlusKey/MacroDroid.txt`.
+  * Команды: `pluskey -Mode macrodroid -Action status|prep|guide`. Кнопка в GUI: «Plus Key: метод MacroDroid (переживает ребут)».
+  * Для пользователей без root: `READ_LOGS` выдаётся через aShell + Shizuku (как в известном гайде), но тулкит дополнительно подсказывает **вернуть** тумблер «Disable system optimization» после выдачи — в исходном гайде это не сделано.
+* **Уточнение ограничений:** Android 17 блокирует `pm grant READ_LOGS` из обычного ADB (`Neither user 2000 nor current process has GRANT_RUNTIME_PERMISSIONS`), поэтому без root нужен aShell/Shizuku, а с Temp-Root тулкит выдаёт право сам.
+* **Проверка:** 83/83 тестов, архив 2.7.2.
+
 ## 2.7.1 — 08.12.2026
 
 * **Левый экран, поиск, ColorGoogle и ColorfulEngine — исправлено по живой проверке на OnePlus 16:**

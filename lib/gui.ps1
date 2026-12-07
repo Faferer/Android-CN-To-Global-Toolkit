@@ -2659,6 +2659,9 @@ public class Op16Dpi {
         (New-ServiceButton 'Plus Key: запуск без ПК (persist)' {
             Gui-Run 'Plus Key' { Invoke-PlusKeyCli -Action 'persist' }
         } -CapKey 'coloros_cn_search' -Hint '[Без root] Кладёт start.sh и README в /sdcard/PlusKey и готовит запуск без компьютера: после ребута rish -c "sh /sdcard/PlusKey/start.sh" (Shizuku) или MacroDroid по Device Boot.'),
+        (New-ServiceButton 'Plus Key: метод MacroDroid (переживает ребут)' {
+            Gui-Run 'Plus Key' { Invoke-PlusKeyCli -Action 'prep' -Mode 'macrodroid' }
+        } -CapKey 'coloros_cn_search' -Hint '[MacroDroid · переживает перезагрузку] Проверяет MacroDroid и READ_LOGS (выдаёт через root, если Temp-Root активен) и кладёт пошаговую инструкцию в /sdcard/PlusKey/MacroDroid.txt. Демон после ребута не нужен.'),
         (New-ServiceButton 'Роли Google (Звонилка / SMS / Chrome) и Circle' {
             Gui-Run 'Google' { Invoke-GoogleRoles; Show-CircleInfo }
         } -Hint '[Без root · с откатом] Назначает приложения Google по умолчанию (cmd role), добавляет Google Поиск (googlequicksearchbox) в Doze whitelist для Circle to Search и даёт гайд Key Mapper + MiCTS. [Постоянно]'),

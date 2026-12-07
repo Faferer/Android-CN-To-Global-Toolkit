@@ -263,15 +263,113 @@ toolkit.cmd pluskey -Action start
     return $true
 }
 
+function Get-PlusKeyMacroDroidGuide {
+    return @'
+Plus Key через MacroDroid — пошагово
+====================================
+
+Зачем: MacroDroid — обычное приложение с постоянным READ_LOGS. Оно стартует
+после перезагрузки само, поэтому кнопка работает без Shizuku и без ПК.
+Наш ADB-демон (pluskey -Mode getevent) проще и с нулевым CPU, но умирает
+после перезагрузки.
+
+Что даёт этот режим:
+  • Короткое нажатие  -> голосовой поиск Google (VoiceSearchActivity)
+  • Удержание (>0.5 c) -> Ассистент/Gemini (или Circle to Search, вариант B)
+
+Шаг 1. Установите MacroDroid (Play Маркет или https://macrodroid.com).
+Шаг 2. Выдайте READ_LOGS:
+  • через наш тулкит (нужен Temp-Root): pluskey -Mode macrodroid -Action prep
+  • без root: aShell + Shizuku -> pm grant com.arlosoft.macrodroid android.permission.READ_LOGS
+    (для aShell в Developer options включите "Disable system optimization",
+     а после выдачи READ_LOGS верните тумблер обратно)
+Шаг 3. Разрешения MacroDroid: Спец. возможности (скачанные приложения),
+       "Поверх других окон", "Разрешить ограниченные настройки".
+Шаг 4. Макрос "Кнопка вызова":
+  Триггер: События устройства -> LogCat; буферы Main + System;
+    компонент: KEYLOG_PhoneWindowManagerExtImpl
+    текст:     *ACTION_DOWN*KEYCODE_ACTION_BUTTON_CLICK*
+  Действия (строго в этом порядке):
+    1) Установить глобальную переменную Отпущена = Ложь
+    2) Задержка 500 мс
+    3) ЕСЛИ Отпущена = Истина
+    4)     Запустить активность: Google -> VoiceSearchActivity
+    5) ИНАЧЕ
+    6)     Запустить Ассистент
+    7) Конец условия
+Шаг 5. Макрос "Отпускание кнопки":
+  Триггер: LogCat, буферы Main + System;
+    компонент: KEYLOG_PhoneWindowManagerExtImpl
+    текст:     *ACTION_UP*KEYCODE_ACTION_BUTTON_CLICK*
+  Действие: Установить глобальную переменную Отпущена = Истина
+Шаг 6. Закрепите MacroDroid в недавних (замок) и включите "Разрешить фоновую активность".
+Шаг 7. Проверка: pluskey -Mode macrodroid -Action status
+
+Вариант B (Circle to Search вместо Gemini):
+  В ветке ИНАЧЕ вместо "Запустить Ассистент" выберите "Запустить активность"
+  com.parallelc.micts/.ui.activity.MainActivity (MiCTS).
+'@
+}
+
+function Install-PlusKeyMacroDroid {
+    Ensure-Device
+    $pkg = 'com.arlosoft.macrodroid'
+    Head 'Plus Key: метод MacroDroid (переживает перезагрузку)'
+    $installed = ((Invoke-Sh ('pm list packages ' + $pkg) -AllowFail | Out-String) -match [regex]::Escape($pkg))
+    if (-not $installed) {
+        Warn 'MacroDroid не установлен. Установите с https://macrodroid.com или из Play Маркета и повторите.'
+    } else {
+        $rooted = $false
+        try { $rooted = ((Invoke-Sh 'su -c id' -AllowFail | Out-String) -match 'uid=0') } catch { }
+        if ($rooted) {
+            [void](Invoke-Sh ('su -c "pm grant ' + $pkg + ' android.permission.READ_LOGS"') -AllowFail)
+            $ok = ((Invoke-Sh ('dumpsys package ' + $pkg + ' | grep -m1 READ_LOGS') -AllowFail | Out-String) -match 'granted=true')
+            if ($ok) { Ok 'READ_LOGS выдан через root и подтверждён.' }
+            else { Warn 'READ_LOGS не подтвердился. Проверьте в MacroDroid: Настройки -> Системный журнал.' }
+        } else {
+            Warn 'Без root Android 17 блокирует выдачу READ_LOGS из ADB. Используйте aShell + Shizuku: pm grant com.arlosoft.macrodroid android.permission.READ_LOGS'
+        }
+    }
+
+    $guide = Get-PlusKeyMacroDroidGuide
+    $dir = Join-Path ([IO.Path]::GetTempPath()) ('pluskeymd_' + ([Guid]::NewGuid().ToString('N').Substring(0, 8)))
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    try {
+        $f = Join-Path $dir 'MacroDroid.txt'
+        [IO.File]::WriteAllText($f, ($guide -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding($false)))
+        [void](Invoke-Sh 'mkdir -p /sdcard/PlusKey' -AllowFail)
+        [void](Invoke-Adb -Arguments @('-s', $script:Serial, 'push', $f, '/sdcard/PlusKey/MacroDroid.txt') -Timeout 20 -AllowFail)
+    } finally {
+        if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
+    }
+    Ok 'Инструкция: /sdcard/PlusKey/MacroDroid.txt'
+    Say $guide
+    return $true
+}
+
 function Invoke-PlusKeyCli {
-    param([string]$Action = 'status')
+    param([string]$Action = 'status', [string]$Mode = 'getevent')
     Ensure-Device
     $act = if ($Action) { $Action.Trim().ToLowerInvariant() } else { 'status' }
+    $md = if ($Mode -and $Mode.Trim().ToLowerInvariant() -eq 'macrodroid') { 'macrodroid' } else { 'getevent' }
+    if ($md -eq 'macrodroid' -and $act -in @('prep', 'start')) { [void](Install-PlusKeyMacroDroid); return }
     switch ($act) {
         'start' { [void](Start-PlusKeyDaemon) }
         'stop'  { Stop-PlusKeyDaemon }
         'persist' { [void](Install-PlusKeyPersistence) }
+        'guide' { Say (Get-PlusKeyMacroDroidGuide) }
         default {
+            if ($md -eq 'macrodroid') {
+                $pkg = 'com.arlosoft.macrodroid'
+                $installed = ((Invoke-Sh ('pm list packages ' + $pkg) -AllowFail | Out-String) -match [regex]::Escape($pkg))
+                $granted = $false
+                if ($installed) { $granted = ((Invoke-Sh ('dumpsys package ' + $pkg + ' | grep -m1 READ_LOGS') -AllowFail | Out-String) -match 'granted=true') }
+                Head 'Plus Key: метод MacroDroid (переживает перезагрузку)'
+                Say ('  MacroDroid:   ' + $(if ($installed) { 'установлен' } else { 'не установлен' }))
+                Say ('  READ_LOGS:    ' + $(if ($granted) { 'выдан' } else { 'не выдан (pluskey -Mode macrodroid -Action prep)' }))
+                Say '  Инструкция:   pluskey -Mode macrodroid -Action guide'
+                return
+            }
             $st = Get-PlusKeyStatus
             $persist = ((Invoke-Sh '[ -f /sdcard/PlusKey/start.sh ] && echo 1 || echo 0' -AllowFail | Out-String).Trim() -eq '1')
             $shiz = Test-ShizukuServer
