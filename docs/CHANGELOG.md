@@ -1,5 +1,16 @@
 ﻿# История версий
 
+## 2.7.1 — 08.12.2026
+
+* **Левый экран, поиск, ColorGoogle и ColorfulEngine — исправлено по живой проверке на OnePlus 16:**
+  * **Левый экран теперь реально включается.** Причина пустого экрана: `assistant_space_enable=0` + `key_com_coloros_assistantscreen=0` (тулкит сам их выключал, добивая Breeno). `shelf -Mode cn`/`off` теперь пишут эти флаги через `Set-ShelfSpaceFlag`. Проверено: свайп вправо с первой страницы открывает рабочий экран на русском («Мои сервисы», «Добавление виджетов»).
+  * **Глобальный Shelf не ставится и это не лечится root'ом.** `pm install -r -d AssistantScreen.apk` даёт `INSTALL_FAILED_VERSION_DOWNGRADE`: китайская версия `170000045` новее глобальной `17000055` и система не даёт откатить системный образ даже с `su`. Тулкит говорит это прямо.
+  * **Поиск при свайпе вниз.** Причина китайского: `com.heytap.quicksearchbox` имеет `priority=1`, глобальный — `0`. Настройки ленты (`key_online_search_items_all_closed`, `featured_info`, `promotion`) и отключение `WebActivity`/`MultiSearchHomeActivity` **не убирают** блок Discover — он рисуется внутри `SearchHomeActivity`. Рабочее решение: отключить CN-пакет; тогда свайп открывает Google на русском. Проверено вживую. Но кнопка «Поиск» на рабочем столе принадлежит CN-пакету, поэтому вместе с ним исчезает — это компромисс, и тулкит его озвучивает.
+  * **ColorGoogle.** `start` теперь сам выставляет `desktop_search_google=true` в `home_hold_cts.xml` (иначе агент поднимается с `enabled=false`). Проверено: агент `pid`, `enabled=true`, `redirects` растёт. Добавлены `-Action on|off`. Для работы нужен Google app (Velvet): без него агент пишет `unable to resolve GLOBAL_SEARCH pkg=com.google.android.googlequicksearchbox`.
+  * **Google app / Gemini / Lens.** `GoogleVelvet_CTS.apk` (316 МБ), `GoogleGemini.apk`, `GoogleLens.apk`, `ColorfulEngine.apk` ставятся из Global Pack. Google app назначен `android.app.role.ASSISTANT` и добавлен в Doze whitelist (`circle`).
+  * **ColorfulEngine** — это движок виджетов и живых обоев ColorOS (`com.heytap.widgetengine.*`, `CwpAidlService`), а не темы значков. Включён обратно; значки меняет тема/лаунчер, не он.
+  * **Проверка:** 80/80 тестов, `tools\pack.ps1` зелёный, архив 2.7.1.
+
 ## 2.7.0 — 07.12.2026
 
 * **Независимость от одного GitHub-репозитория, выбор левого экрана/поиска и честный отчёт по остаткам:**
