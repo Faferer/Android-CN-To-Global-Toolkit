@@ -166,7 +166,7 @@
 "com.google.android.accessibility.switchaccess","2","0","any","","Switch Access","","","manual",""
 "com.oppo.ctautoregist","2","1","oplus","","Авторегистрация OPPO","Телеметрия/авторегистрация CN","","disable",""
 "com.heytap.mcs","2","1","oplus","","Push-служба HeyTap CN","Системные сообщения с трекерами (UAD: Recommended)","","disable","PYB110 17.0.0.134"
-"com.heytap.openid","2","1","oplus","","HeyTap OpenID (рекламный ID)","Логотипы устройств и реклама; чистится без ошибок облака (UAD: Recommended)","","disable","PYB110 17.0.0.134"
+"com.heytap.openid","2","0","oplus","","HeyTap OpenID (OAID) — нужен для тем/обоев","Без него Theme Store не может установить «Theme Basic Service» и обои не работают; рекламный ID, но необходим системе","","keep","PYB110 17.0.1.201"
 "com.oplus.onetrace","2","1","oplus","","OneTrace — сбор логов","Телеметрия для встроенной сбора логов (UAD: Recommended)","","disable","PYB110 17.0.0.134"
 "com.oplus.obrain","2","1","oplus","","OBrain — логи MIDAS","Сборщик логов для сервиса MIDAS (UAD: Recommended)","","disable","PYB110 17.0.0.134"
 "com.oplus.lfeh","2","1","oplus","","LFEH — сбор логов","Часть комплекса логирования (UAD: Recommended)","","disable","PYB110 17.0.0.134"
