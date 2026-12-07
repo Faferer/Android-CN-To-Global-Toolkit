@@ -40,6 +40,27 @@ you start: the waiting time you spend cannot be recovered.
 * Do not use unofficial tools that promise to bypass verification. Best case
   they do not work; worst case you get a brick.
 
+## Warning: third-party EDL unlock (`ocdt` + engineering `abl`) & the "EDL downgrade" myth
+
+You may see paid "remote EDL 9008 unlock" offers (temporarily flashing a donor
+`ocdt` / engineering `abl`, unlocking, and flashing stock images back):
+
+* **Classic `fastboot` is often lost:** without an official Deep Testing token
+  in `oplusreserve1`, the stock CN `abl` often blocks bootloader `fastboot`,
+  leaving only userspace `fastbootD`. If a bad `init_boot` or module causes an
+  early bootloop before `fastbootD` loads, you have no `fastboot` rescue and
+  need EDL 9008 again.
+* **Why remote unlock exists while unbricking often requires mail-in:** both use
+  the same Qualcomm EDL 9008 interface and paid server Auth, but a booting phone
+  can enter EDL over software/USB without opening the chassis, whereas a hard
+  brick often requires **removing the back glass and shorting motherboard Test
+  Points**, stable direct USB handling, and protecting paid Auth credits.
+* **The "EDL can always downgrade firmware" myth is dangerous:** modern
+  OnePlus/OPPO/realme builds burn an **ARB (`qfuse`)** anti-rollback counter.
+  Once `ARB > 0`, **even EDL 9008 cannot downgrade to an older build** — the
+  SoC rejects older signed loaders at hardware level (permanent hard brick).
+  Always check `ARB` before flashing!
+
 ## If you do not need unlocking
 
 Unlocking is **not required** for installing Google, removing Chinese apps,

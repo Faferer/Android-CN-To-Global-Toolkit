@@ -377,6 +377,30 @@ function Get-OplusFeatureXml {
     return ''
 }
 
+function Get-GkiKernelInfo {
+    param([string]$Kernel)
+    $k = [string]$Kernel
+    if ($k -match '^(\d+\.\d+)(?:\.\d+)?-android(\d+)') {
+        return [pscustomobject]@{
+            IsGki      = $true
+            AndroidVer = $Matches[2]
+            KernelVer  = $Matches[1]
+            Label      = ('Android ' + $Matches[2] + ' / GKI ' + $Matches[1])
+            ShortLabel = ('GKI Android ' + $Matches[2] + ' (' + $Matches[1] + ')')
+        }
+    }
+    if ($k -match 'android(\d+)-(\d+\.\d+)') {
+        return [pscustomobject]@{
+            IsGki      = $true
+            AndroidVer = $Matches[1]
+            KernelVer  = $Matches[2]
+            Label      = ('Android ' + $Matches[1] + ' / GKI ' + $Matches[2])
+            ShortLabel = ('GKI Android ' + $Matches[1] + ' (' + $Matches[2] + ')')
+        }
+    }
+    return [pscustomobject]@{ IsGki = $false; AndroidVer = ''; KernelVer = ''; Label = ''; ShortLabel = '' }
+}
+
 function Write-DeviceProfile {
     param($Profile)
     if (-not $Profile) { return }

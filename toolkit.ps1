@@ -379,7 +379,7 @@ try {
             [void](Invoke-SmartAdCleaner -Apply:(Has-Opt 'apply') -MuteChannels:((Has-Opt 'mutechannels') -or (Has-Opt 'apply')) -UiAuto:(Has-Opt 'uiauto'))
         }
         'shizuku' {
-            [void](Invoke-ShizukuManage -Install:(Has-Opt 'install') -Start:(Has-Opt 'start'))
+            [void](Invoke-ShizukuManage -Install:(Has-Opt 'install') -Start:(Has-Opt 'start') -Open:(Has-Opt 'open') -Stellar:(Has-Opt 'stellar'))
         }
         'unused' {
             $daysLim = if ($Opt['days']) { [int]$Opt['days'] } else { 0 }

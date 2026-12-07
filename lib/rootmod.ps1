@@ -160,6 +160,9 @@ function Build-GlobalRootPatchZip {
         $apply.Add('bind_one "$MODDIR/files/sys_gms_download_app_whitelist.xml" "/my_product/etc/config/sys_gms_download_app_whitelist.xml"')
         $apply.Add('setprop persist.sys.oplus.gservicesRestricted 0 2>/dev/null || true')
         $apply.Add('command -v resetprop >/dev/null 2>&1 && resetprop persist.sys.oplus.gservicesRestricted 0 2>/dev/null || true')
+        if ($Gms) {
+            $apply.Add('pm enable com.google.android.projection.gearhead 2>/dev/null || true')
+        }
         $apply.Add('')
         $apply.Add('# Multi-partition unlock-cn-gms (strips cn.google.services / services_updater cleanly via sed)')
         $apply.Add('idx=0')
@@ -326,12 +329,12 @@ function Show-RootPatchStatus {
     $hasRoot = Test-DeviceRoot
     if ($hasRoot) { Ok 'Root (su) активен' } else { Warn 'Root (su) не найден — доступна только сборка ZIP без прошивки' }
     if ($hasRoot) {
-        $modDir = (Invoke-SuShell '[ -d /data/adb/modules/op16_global_patch ] && echo YES || echo NO').Trim()
-        $mounts = (Invoke-SuShell 'grep -E "cn\.google\.services|oplus_google_cn_gms|app-features|deviceidle_whitelist" /proc/1/mounts 2>/dev/null | wc -l').Trim()
+        $modDir = (Invoke-SuShell 'if [ -d /data/adb/modules/android_cn_global_patch ] || [ -d /data/adb/modules_update/android_cn_global_patch ] || [ -d /data/adb/modules/op16_global_patch ]; then echo YES; else echo NO; fi').Trim()
+        $mounts = (Invoke-SuShell 'grep -E "cn\.google\.services|oplus_google_cn_gms|control_cn_gms|sys_gms_download_app_whitelist|app-features|deviceidle_whitelist|oplusfeature\.region_cn\.com\.oplus\.battery|features_allnet_android|oplus_google_lens_config" /proc/1/mounts 2>/dev/null | wc -l').Trim()
         $wearSvc = (Invoke-SuShell 'pm list packages -d 2>/dev/null | grep -q com.google.android.gms || echo ACTIVE').Trim()
-        Say ('  Модуль op16_global_patch: ' + $(if ($modDir -match 'YES') { 'установлен' } else { 'не установлен' }))
-        Say ('  Активных bind-mount:      ' + $mounts)
-        Say ('  GMS:                      ' + $wearSvc)
+        Say ('  Модуль android_cn_global_patch: ' + $(if ($modDir -match 'YES') { 'установлен' } else { 'не установлен' }))
+        Say ('  Активных bind-mount:            ' + $mounts)
+        Say ('  GMS:                            ' + $wearSvc)
     }
 }
 
@@ -339,7 +342,8 @@ function Remove-RootPatch {
     Ensure-Device
     if (-not (Test-DeviceRoot)) { throw 'Root (su) не обнаружен.' }
     Head 'Удаление Root-патча'
-    $cmd = 'MOD=/data/adb/modules/op16_global_patch; [ -f "$MOD/uninstall.sh" ] && sh "$MOD/uninstall.sh"; rm -rf "$MOD"; echo REMOVED'
+    $umountList = '/my_bigball/etc/permissions/oplus_google_cn_gms_features.xml /my_product/etc/permissions/oplus_google_cn_gms_features.xml /my_heytap/etc/permissions/my_heytap_cn_gms_features.xml /my_heytap/etc/permissions/my_heytap_cn_features.xml /my_product/etc/permissions/oplus.feature.control_cn_gms.xml /my_product/etc/permissions/oplusfeature.region_cn.com.oplus.battery.xml /my_product/etc/config/sys_gms_download_app_whitelist.xml /my_product/etc/permissions/com.oppo.features_allnet_android.xml /my_product/etc/permissions/oplus_google_lens_config.xml /product/etc/permissions/cn.google.services.xml /product/etc/permissions/services.cn.google.xml /vendor/etc/permissions/services.cn.google.xml /system/etc/permissions/services.cn.google.xml /system/etc/permissions/com.oppo.features.cn_google.xml /system_ext/etc/permissions/cn.google.services.xml /my_product/etc/permissions/cn.google.services.xml /my_region/etc/extension/com.oplus.app-features.xml /my_region/etc/battery/sys_deviceidle_whitelist.xml'
+    $cmd = 'for ID in android_cn_global_patch op16_global_patch; do for BASE in /data/adb/modules /data/adb/modules_update; do MOD="$BASE/$ID"; if [ -d "$MOD" ]; then [ -f "$MOD/uninstall.sh" ] && sh "$MOD/uninstall.sh"; rm -rf "$MOD"; fi; done; done; for u in ' + $umountList + '; do umount -l "$u" 2>/dev/null || umount "$u" 2>/dev/null || true; done; echo REMOVED'
     $out = Invoke-SuShell $cmd
     if ($out -match 'REMOVED') {
         Ok 'Root-патч размонтирован и удалён. Сделайте Soft Reboot для применения.'
