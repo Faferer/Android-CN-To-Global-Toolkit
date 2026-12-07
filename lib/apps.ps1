@@ -1,10 +1,131 @@
 ﻿# apps.ps1 - каталог приложений, динамическая загрузка без хардкода и замена CN -> Global.
 
-$script:GlobalPackMirror = 'https://github.com/Tsifrokayf/ColorOS-Globalizer/releases/download/v17.0.1.203'
-$script:GlobalPackIndexUrl = 'https://raw.githubusercontent.com/Tsifrokayf/ColorOS-Globalizer/main/docs/global_apks_index.json'
+function Get-ApkSources {
+    $default = @(
+        [pscustomobject]@{ id = 'user_folder'; kind = 'local'; priority = 0; enabled = $true; path = 'data/user-apks' }
+        [pscustomobject]@{ id = 'cache'; kind = 'local'; priority = 1; enabled = $true; path = 'data/apk-cache' }
+        [pscustomobject]@{ id = 'globalizer'; kind = 'global_pack'; priority = 2; enabled = $true; index_url = 'https://raw.githubusercontent.com/Tsifrokayf/ColorOS-Globalizer/main/docs/global_apks_index.json'; mirror = 'https://github.com/Tsifrokayf/ColorOS-Globalizer/releases/download/v17.0.1.203' }
+        [pscustomobject]@{ id = 'fdroid'; kind = 'fdroid'; priority = 3; enabled = $true }
+        [pscustomobject]@{ id = 'github'; kind = 'github'; priority = 3; enabled = $true }
+        [pscustomobject]@{ id = 'direct'; kind = 'direct'; priority = 4; enabled = $true }
+    )
+    $file = Get-ConfigFile 'apk-sources.json'
+    if (-not (Test-Path -LiteralPath $file)) { return $default }
+    try {
+        $j = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
+        $list = New-Object System.Collections.Generic.List[object]
+        foreach ($s in @($j.sources)) {
+            if (-not $s.id) { continue }
+            $list.Add($s)
+        }
+        if ($list.Count -eq 0) { return $default }
+        return @($list | Sort-Object priority)
+    } catch {
+        Warn ('Не удалось прочитать apk-sources.json: ' + $_.Exception.Message)
+        return $default
+    }
+}
+
+function Get-ApkSource([string]$Id) {
+    foreach ($s in (Get-ApkSources)) { if ([string]$s.id -eq $Id) { return $s } }
+    return $null
+}
+
+function Get-GlobalPackSource {
+    $s = Get-ApkSource 'globalizer'
+    if ($s) { return $s }
+    foreach ($x in (Get-ApkSources)) { if ([string]$x.kind -eq 'global_pack') { return $x } }
+    return $null
+}
+
+function Get-ApkCacheIndexPath {
+    return (Join-Path $script:DataDir 'apk-cache.json')
+}
+
+function Get-ApkCacheIndex {
+    $file = Get-ApkCacheIndexPath
+    $map = @{}
+    if (-not (Test-Path -LiteralPath $file)) { return $map }
+    try {
+        $j = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($p in $j.PSObject.Properties) { $map[$p.Name] = [string]$p.Value }
+    } catch { }
+    return $map
+}
+
+function Save-ApkCacheIndex([hashtable]$Map) {
+    $file = Get-ApkCacheIndexPath
+    try {
+        $obj = [ordered]@{}
+        foreach ($k in ($Map.Keys | Sort-Object)) { $obj[$k] = [string]$Map[$k] }
+        ($obj | ConvertTo-Json -Depth 3) | Set-Content -LiteralPath $file -Encoding UTF8
+    } catch { }
+}
+
+function Get-SourceLocalDir {
+    param($Source)
+    $rel = [string]$Source.path
+    if (-not $rel) { return $null }
+    $dir = if ([IO.Path]::IsPathRooted($rel)) { $rel } else { Join-Path $script:Root $rel }
+    return $dir
+}
+
+function Find-ApkInFolder {
+    param([string]$Dir, [string]$Package)
+    if (-not $Dir -or -not (Test-Path -LiteralPath $Dir)) { return $null }
+    if (-not $Package) { return $null }
+    foreach ($f in @(Get-ChildItem -LiteralPath $Dir -Filter '*.apk' -File -Recurse -ErrorAction SilentlyContinue)) {
+        if ($f.Name -like ('*' + $Package + '*')) { return $f.FullName }
+    }
+    return $null
+}
+
+function Import-UserApkFolder {
+    param([string]$Path)
+    if (-not $Path) { throw 'Укажите папку с APK.' }
+    if (-not (Test-Path -LiteralPath $Path)) { throw ('Папка не найдена: ' + $Path) }
+    $cacheDir = Join-Path $script:Root 'data\apk-cache'
+    if (-not (Test-Path -LiteralPath $cacheDir)) { New-Item -ItemType Directory -Path $cacheDir -Force | Out-Null }
+    $map = Get-ApkCacheIndex
+    $copied = 0
+    foreach ($f in @(Get-ChildItem -LiteralPath $Path -Filter '*.apk' -File -Recurse -ErrorAction SilentlyContinue)) {
+        $dst = Join-Path $cacheDir $f.Name
+        if (-not (Test-Path -LiteralPath $dst)) {
+            Copy-Item -LiteralPath $f.FullName -Destination $dst -Force
+            $copied++
+        }
+        $key = $f.BaseName
+        $map[$key] = $dst
+    }
+    Save-ApkCacheIndex $map
+    Ok ('Импортировано APK: ' + $copied + '; всего в кэше: ' + $map.Count)
+    return $map
+}
+
+function Get-LocalApkPath {
+    param([string]$Package, [string]$FileName)
+    foreach ($id in @('user_folder', 'cache')) {
+        $src = Get-ApkSource $id
+        if (-not $src -or -not [bool]$src.enabled) { continue }
+        $dir = Get-SourceLocalDir $src
+        if ($FileName) {
+            $direct = Join-Path $dir $FileName
+            if ((Test-Path -LiteralPath $direct) -and (Get-Item -LiteralPath $direct).Length -gt 1024) { return $direct }
+        }
+        $hit = Find-ApkInFolder -Dir $dir -Package $Package
+        if ($hit) { return $hit }
+    }
+    return $null
+}
 
 function Get-DownloadsDir {
     $dir = Join-Path $script:DataDir 'downloads'
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    return $dir
+}
+
+function Get-ApkCacheDir {
+    $dir = Join-Path $script:Root 'data\apk-cache'
     if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
     return $dir
 }
@@ -575,23 +696,86 @@ function Search-OnlineAppStores {
     return @($results | Sort-Object Score -Descending)
 }
 
+function Get-ApkIndexStatusPath {
+    return (Join-Path $script:DataDir 'apk-index-status.json')
+}
+
 function Update-GlobalPackIndex {
+    $src = Get-GlobalPackSource
     $dest = Join-Path $script:DataDir 'global-pack-index.json'
     $tmp = $dest + '.part'
     Head 'Обновление индекса Global APK'
-    Say ('  Источник: ' + $script:GlobalPackIndexUrl)
+    if (-not $src -or -not $src.index_url) {
+        Warn 'Источник Global Pack не настроен — замена 1:1 недоступна, останутся FOSS/Google-аналоги и локальные APK.'
+        return $false
+    }
+    $url = [string]$src.index_url
+    Say ('  Источник: ' + $url)
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        Invoke-WebRequest -Uri $script:GlobalPackIndexUrl -OutFile $tmp -UseBasicParsing -TimeoutSec 30 -Headers @{ 'User-Agent' = 'OnePlus16-Toolkit' }
+        Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing -TimeoutSec 30 -Headers @{ 'User-Agent' = 'OnePlus16-Toolkit' }
         $raw = Get-Content -LiteralPath $tmp -Raw -Encoding UTF8
         $arr = $raw | ConvertFrom-Json
         if (-not $arr -or @($arr).Count -eq 0) { throw 'Индекс пуст.' }
         Move-Item -LiteralPath $tmp -Destination $dest -Force
-        Ok ('Индекс обновлён: ' + @($arr).Count + ' Global APK (источник: Tsifrokayf/ColorOS-Globalizer)')
+        try {
+            [ordered]@{
+                updated    = (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss')
+                source     = [string]$src.id
+                url        = $url
+                count      = @($arr).Count
+                available  = $true
+            } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Get-ApkIndexStatusPath) -Encoding UTF8
+        } catch { }
+        Ok ('Индекс обновлён: ' + @($arr).Count + ' Global APK (источник: ' + [string]$src.id + ')')
+        return $true
     } catch {
         if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
-        throw ('Не удалось скачать индекс Global APK: ' + $_.Exception.Message)
+        try {
+            [ordered]@{
+                updated   = (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss')
+                source    = [string]$src.id
+                url       = $url
+                available = $false
+                error     = $_.Exception.Message
+            } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Get-ApkIndexStatusPath) -Encoding UTF8
+        } catch { }
+        Warn ('Индекс Global Pack недоступен: ' + $_.Exception.Message)
+        Warn 'Замена 1:1 будет пропущена, но локальные и FOSS/Google-источники продолжат работать.'
+        return $false
     }
+}
+
+function Show-ApkSources {
+    Head 'Источники APK'
+    $null = Get-ApkSources
+    foreach ($s in (Get-ApkSources)) {
+        $flag = if ([bool]$s.enabled) { '[✓]' } else { '[ ]' }
+        $detail = ''
+        switch ([string]$s.kind) {
+            'local' {
+                $dir = Get-SourceLocalDir $s
+                $n = 0
+                if ($dir -and (Test-Path -LiteralPath $dir)) { $n = @(Get-ChildItem -LiteralPath $dir -Filter '*.apk' -File -Recurse -ErrorAction SilentlyContinue).Count }
+                $detail = ('папка: ' + $dir + '  (APK: ' + $n + ')')
+            }
+            'global_pack' {
+                $idx = Join-Path $script:DataDir 'global-pack-index.json'
+                $detail = if (Test-Path -LiteralPath $idx) { 'индекс в кэше' } else { 'индекс не скачан' }
+            }
+            default { $detail = 'онлайн' }
+        }
+        Say ('  ' + $flag + ' ' + ([string]$s.id).PadRight(12) + ' ' + [string]$s.kind + '  ' + $detail)
+    }
+    $st = Get-ApkIndexStatusPath
+    if (Test-Path -LiteralPath $st) {
+        try {
+            $j = Get-Content -LiteralPath $st -Raw -Encoding UTF8 | ConvertFrom-Json
+            Say ('  Последнее обновление индекса: ' + $j.updated + ' (' + $j.source + ', доступен: ' + $j.available + ')')
+        } catch { }
+    }
+    Say ''
+    Say '  Импорт своей папки с APK: .\toolkit.ps1 apksources -Import "D:\apk"'
 }
 
 function Resolve-CatalogDownloadUrl {
@@ -606,7 +790,10 @@ function Resolve-CatalogDownloadUrl {
         }
         'globalizer_pack' {
             $safeName = [IO.Path]::GetFileName([string]$Item.file)
-            return ($script:GlobalPackMirror + '/' + [uri]::EscapeDataString($safeName))
+            $src = Get-GlobalPackSource
+            $mirror = if ($src -and $src.mirror) { [string]$src.mirror } else { '' }
+            if (-not $mirror) { throw 'Источник Global Pack не настроен (config/apk-sources.json).' }
+            return ($mirror + '/' + [uri]::EscapeDataString($safeName))
         }
         'fdroid_api' {
             $pkg = [string]$Item.package
@@ -644,9 +831,15 @@ function Get-CatalogFile {
         $Item,
         [switch]$ForceDownload
     )
-    $dir = Get-DownloadsDir
     $safeName = [IO.Path]::GetFileName([string]$Item.file)
     if (-not $safeName) { $safeName = [string]$Item.id + '.apk' }
+
+    if (-not $ForceDownload) {
+        $local = Get-LocalApkPath -Package ([string]$Item.package) -FileName $safeName
+        if ($local) { return $local }
+    }
+
+    $dir = Get-DownloadsDir
     $local = Join-Path $dir $safeName
     if (-not $ForceDownload -and (Test-Path -LiteralPath $local)) {
         if ((Get-Item -LiteralPath $local).Length -gt 1024) {
@@ -669,6 +862,8 @@ function Get-CatalogFile {
             throw 'Скачанный файл пустой или повреждён.'
         }
         Move-Item -LiteralPath $tmp -Destination $local -Force
+        $cache = Get-ApkCacheDir
+        try { Copy-Item -LiteralPath $local -Destination (Join-Path $cache $safeName) -Force } catch { }
         Ok ('  Сохранён: ' + $local)
         return $local
     } catch {

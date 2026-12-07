@@ -2589,6 +2589,30 @@ public class Op16Dpi {
             $ans = Show-Msg 'Установить глобальные стоковые аналоги 1:1 без китайского языка (для ColorOS: Калькулятор, Часы, Погода, Файлы, Диктофон, Компас, Панель, Заметки + Chrome/Календарь; для Xiaomi/vivo: Google/FOSS-замены и Chrome)? Более новые версии на телефоне не затираются.', 'Глобальные аналоги 1:1', 'YesNo', 'Question'
             if ($ans -eq 'Yes') { Gui-Run 'Глобальные аналоги 1:1' { Invoke-GlobalStockReplace -Apply; Gui-Scan; Gui-FillRestore; Gui-UpdateJournal } }
         } -Accent -Hint 'На ColorOS 16/17 ставит 1:1 глобальные версии OxygenOS/ColorOS из Global Pack (обновления -r с тем же ключом проходят без root), а также Chrome/Календарь; для HyperOS и OriginOS ставит глобальные аналоги и отключает CN-браузер. [Постоянно / без root]'),
+        (New-ServiceButton 'Левый экран: китайский / Shelf / убрать' {
+            $pick = 'off'
+            if ((Show-Msg 'Оставить китайский левый экран (Экран -1 / Breeno Feed)? Да = оставить китайский, Нет = убрать/заменить.' 'Левый экран' 'YesNo' 'Question') -eq 'Yes') {
+                $pick = 'cn'
+            } elseif ((Show-Msg 'Поставить глобальный OnePlus Shelf вместо китайского? Для этого нужен Temp-Root (китайская версия новее глобальной). Да = Shelf, Нет = просто убрать.' 'Левый экран' 'YesNo' 'Question') -eq 'Yes') {
+                $pick = 'global'
+            }
+            Gui-Run 'Левый экран' { Invoke-ShelfCli -Mode $pick -Apply; Gui-Scan; Gui-FillRestore }
+        } -Hint 'Режим левого экрана: оставить китайский, заменить на глобальный OnePlus Shelf (AssistantScreen, требует root из-за VERSION_DOWNGRADE) или убрать совсем. [Постоянно]'),
+        (New-ServiceButton 'Поиск при свайпе вниз: Global / Google / off' {
+            $pick = 'off'
+            if ((Show-Msg 'Поставить глобальный GlobalSearch вместо китайского поиска? Да = поставить (тулкит сам проверит, останется ли кнопка «Поиск»), Нет = выбрать Google/выключить.' 'Поиск' 'YesNo' 'Question') -eq 'Yes') {
+                $pick = 'global'
+            } elseif ((Show-Msg 'Поставить Google вместо китайского поиска? Да = Google, Нет = выключить поиск совсем (кнопка «Поиск» исчезнет).' 'Поиск' 'YesNo' 'Question') -eq 'Yes') {
+                $pick = 'google'
+            }
+            Gui-Run 'Поиск' { Invoke-GlobalSearchCli -Mode $pick -Apply; Gui-Scan; Gui-FillRestore }
+        } -Hint 'Кнопка «Поиск» и свайп вниз: китайский HeyTap GlobalSearch меняется на глобальный или Google. Если у глобального пакета нет кнопки, тулкит не станет ломать рабочий стол. [Постоянно]'),
+        (New-ServiceButton 'Что китайское ещё осталось' {
+            Gui-Run 'Остатки' { Invoke-LeftoversCli | Write-Host; Gui-UpdateJournal }
+        } -Hint 'Показывает активные китайские пакеты, где пользователь их видит и чем заменить. Список замен — config\cn-alternatives.json.'),
+        (New-ServiceButton 'Источники APK' {
+            Gui-Run 'Источники APK' { Show-ApkSources | Write-Host }
+        } -Hint 'Показывает цепочку источников APK (своя папка, кэш, Global Pack, F-Droid, GitHub). Работает офлайн при наличии локальных APK.'),
         (New-ServiceButton 'Отключить рекламные пакеты (ads -Apply)' { Gui-Run 'Реклама' { Invoke-Ads -Apply; Gui-FillRestore } } -CapKey 'ads_sys' -Hint 'Отключает рекламные пакеты и флаги ColorOS, HyperOS / MIUI, vivo (OriginOS / FuntouchOS) и Samsung с точкой восстановления. Для остальных оболочек используйте Умную рекламорезку или AdGuard DNS. [Постоянно]'),
         (New-ServiceButton 'Твики экрана, герцовки, анимаций и сети' { Gui-DisplayTweaksDialog } -Hint 'Автоматически определяет частоты матрицы (60/90/120/144 Гц), ускоряет анимации до 0.5x [Постоянно], убирает боковой экран и включает Wi-Fi ADB TCP/5555 [До перезагрузки].'),
         (New-ServiceButton 'Включить GMS и проверить Play Маркет' { Gui-Run 'GMS' { Enable-Gms } } -Hint 'Включает Google Mobile Services (oplus_gms_enable=1), добавляет GMS/Play Store/Android Auto в белый список Doze и проверяет наличие Play Маркета. [Постоянно]')
