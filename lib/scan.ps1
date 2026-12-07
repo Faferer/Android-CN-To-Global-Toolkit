@@ -44,12 +44,13 @@ function Invoke-Scan {
     [void][int]::TryParse([string]$props['ro.build.version.sdk'], [ref]$sdk)
     $hasRootScan = $false
     try { $hasRootScan = [bool](Test-DeviceRoot) } catch { $hasRootScan = $false }
+    $script:HasRoot = $hasRootScan
     $script:UninstallRestricted = ($sdk -ge 37)
     if ($script:UninstallRestricted -and -not $Quiet) {
         if ($hasRootScan) {
-            Write-Ui 'Root (su) активен: защищённые системные пакеты Android 17 отключаются насовсем (переживает перезагрузку).' 'ok'
+            Write-Ui 'Android 17 + root (su): системные пакеты удаляются из профиля (pm uninstall --user 0), восстановление через install-existing / копию APK.' 'ok'
         } else {
-            Write-Ui 'Android 17 без root: часть рекламы/Quick Glance может вернуть state: default — для 100% вырезки используйте Temp-Root (вкладка Root).' 'warn'
+            Write-Ui 'Android 17 без root: системные пакеты только отключаются (state: default может вернуться). Для полного удаления используйте Temp-Root (вкладка Root).' 'warn'
         }
     }
 

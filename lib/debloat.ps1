@@ -111,6 +111,25 @@ function Get-KeepMap {
     try {
         foreach ($kv in (Get-CommunityMap -Kind 'keep').GetEnumerator()) { $keep[$kv.Key] = $kv.Value }
     } catch { }
+
+    if (Get-Command Get-GlobalStockReplacements -ErrorAction SilentlyContinue) {
+        try {
+            foreach ($x in (Get-GlobalStockReplacements -Profile $profile)) {
+                if (-not $x.CnPkg) { continue }
+                if ($x.SamePkg) {
+                    $keep[[string]$x.CnPkg] = 'Обновляется глобальной версией 1:1 (globalstock) — не удалять и не отключать'
+                }
+            }
+        } catch { }
+    } elseif ($profile.IsColorOs) {
+        foreach ($p in @(
+            'com.coloros.calculator', 'com.coloros.compass2', 'com.coloros.smartsidebar',
+            'com.coloros.alarmclock', 'com.coloros.weather2', 'com.coloros.filemanager',
+            'com.coloros.soundrecorder', 'com.coloros.note', 'com.coloros.assistantscreen'
+        )) {
+            $keep[$p] = 'Обновляется глобальной версией 1:1 (globalstock) — не удалять и не отключать'
+        }
+    }
     return $keep
 }
 
@@ -141,11 +160,17 @@ function Get-HardBlockMap {
     return $hard
 }
 
+function Test-UninstallAllowed {
+    if (-not $script:UninstallRestricted) { return $true }
+    return [bool]$script:HasRoot
+}
+
 function Get-Eligibility {
     param(
         $Row,
         [switch]$Force
     )
+    $canRemove = (Test-UninstallAllowed)
     $actions = New-Object System.Collections.Generic.List[string]
     if ($Row.HardBlock) { return @() }
     if ($Row.Keep -and -not $Force) { return @() }
@@ -155,16 +180,16 @@ function Get-Eligibility {
     }
     if ($Row.Disabled) {
         $actions.Add('Restore')
-        if ($Row.Optional -and -not $script:UninstallRestricted) { $actions.Add('Remove') }
+        if ($Row.Optional -and $canRemove) { $actions.Add('Remove') }
         return $actions.ToArray()
     }
     if (-not $Row.Optional) { return @() }
     if ($Row.Preload) {
-        if (-not $script:UninstallRestricted) { $actions.Add('Remove') }
+        if ($canRemove) { $actions.Add('Remove') }
         $actions.Add('Disable')
     } elseif ($Row.System) {
         $actions.Add('Disable')
-        if (-not $script:UninstallRestricted) { $actions.Add('Remove') }
+        if ($canRemove) { $actions.Add('Remove') }
     } else {
         $actions.Add('Disable')
         $actions.Add('Remove')
@@ -178,7 +203,7 @@ function Get-DefaultAction {
     if (-not $Row.Installed) { return 'Restore' }
     if ($Row.Disabled) { return 'Restore' }
     if ($Row.Preload) {
-        if ($script:UninstallRestricted) { return 'Disable' }
+        if (-not (Test-UninstallAllowed)) { return 'Disable' }
         return 'Remove'
     }
     return 'Disable'
@@ -275,9 +300,12 @@ function Remove-PackageSafe {
         }
     }
 
-    if ($Fallback -and $script:UninstallRestricted -and $restorable) {
+    if ($script:UninstallRestricted -and $restorable) {
         if ($script:CurrentPlanHasRoot) {
-            Write-Ui '  Android 17: отключаю защищённый системный пакет через root (su — сохраняется после перезагрузки)' 'info'
+            Write-Ui '  Android 17 + root: удаляю пакет из профиля через su (pm uninstall --user 0)' 'info'
+            $suOut = if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { Invoke-SuShell ('pm uninstall -k --user 0 ' + $Package) } else { Invoke-Sh ('su -c "pm uninstall -k --user 0 ' + $Package + '"') -AllowFail }
+            if ($suOut -match 'Success') { return [pscustomobject]@{ Action = 'Remove'; Result = 'Success (root)' } }
+            Write-Ui ('  удаление через su отклонено (' + (Format-AdbError $suOut) + '); отключаю пакет') 'warn'
             $suDis = if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { Invoke-SuShell ('pm disable-user --user 0 ' + $Package) } else { Invoke-Sh ('su -c "pm disable-user --user 0 ' + $Package + '"') -AllowFail }
             if ($suDis -match 'disabled') { return [pscustomobject]@{ Action = 'Disable'; Result = $suDis } }
             $suDis2 = if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { Invoke-SuShell ('pm disable ' + $Package) } else { Invoke-Sh ('su -c "pm disable ' + $Package + '"') -AllowFail }
@@ -331,7 +359,7 @@ function Get-PlanSteps {
         foreach ($row in $rows.Values) {
             if (-not $row.Optional) { continue }
             if (-not $row.Installed) { continue }
-            if ($row.Disabled) { continue }
+            if ($row.Disabled -and -not $Remove -and -not (Test-UninstallAllowed)) { continue }
             if ($Tiers -and $Tiers.Count -gt 0 -and ($Tiers -notcontains $row.Tier)) { continue }
             if (-not $All -and $row.Recommend -ne '1') { continue }
             $targets.Add($row.Package)
@@ -347,12 +375,15 @@ function Get-PlanSteps {
         $action = Get-DefaultAction $row
         if ($Freeze -and ($elig -contains 'Disable')) { $action = 'Disable' }
         elseif ($Remove -and ($elig -contains 'Remove')) { $action = 'Remove' }
+        elseif ($row.Disabled -and ($elig -contains 'Remove')) { $action = 'Remove' }
         if ($action -notin $elig) { $action = $elig[0] }
         $note = [string]$row.Note
         if ($script:UninstallRestricted -and ($row.System -or $row.Preload) -and $action -eq 'Disable') {
-            $note = 'Android 17: системные пакеты можно только отключить'
+            $note = 'Android 17 без root: системные пакеты можно только отключить'
         } elseif ($action -eq 'Remove' -and -not ($row.System -or $row.Preload)) {
             $note = 'перед удалением сохранится копия APK'
+        } elseif ($action -eq 'Remove' -and $row.Disabled) {
+            $note = 'уже отключён — удаляю из профиля'
         } elseif ($profile.IsXiaomi -and $row.System -and $action -eq 'Disable') {
             $note = 'HyperOS может запретить отключение — тогда пакет будет удалён для профиля'
         }
