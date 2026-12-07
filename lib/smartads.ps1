@@ -197,6 +197,97 @@ function Invoke-SmartAdUiSwitches {
     return $tappedTotal
 }
 
+function Invoke-BreenoCardClean {
+    <#
+    .SYNOPSIS
+      Убирает карточку «Рекомендации Breeno» и китайский виджет погоды с рабочего стола ColorOS.
+    .DESCRIPTION
+      Breeno-карточка рисуется не из launcher.db, а из shared_prefs GroupCardSharedPreferences.xml
+      (BREENO_ADVICE_SWITCH_STATUS / METIS_ENHANCE_STATUS) и кэша app_card/com.nearme.quickapp.weather.
+      Требует root (su), так как это данные другого приложения.
+    #>
+    param([switch]$Apply)
+    $hasRoot = $false
+    try { $hasRoot = [bool](Test-DeviceRoot) } catch { $hasRoot = $false }
+    if (-not $hasRoot) {
+        Warn 'Breeno-карточка: нужен root (su) — без него рабочий стол не почистить.'
+        return $false
+    }
+    $sp = '/data/user_de/0/com.android.launcher/shared_prefs'
+    $db = '/data/user_de/0/com.android.launcher/databases/launcher.db'
+    $card = '/data/user_de/0/com.android.launcher/app_card'
+    if (-not $Apply) {
+        Say '  Breeno-карточка и CN-виджет погоды: будут вычищены из рабочего стола (shared_prefs + кэш карточек).'
+        return $true
+    }
+    $script = @'
+SP=/data/user_de/0/com.android.launcher/shared_prefs
+DB=/data/user_de/0/com.android.launcher/databases/launcher.db
+CARD=/data/user_de/0/com.android.launcher/app_card
+BK=/data/local/tmp/launcher-clean-$(date +%Y%m%d-%H%M%S)
+mkdir -p "$BK"
+cp -a "$SP" "$BK/" 2>/dev/null
+cp -a "$DB" "$BK/" 2>/dev/null
+cp -a "$CARD" "$BK/" 2>/dev/null
+am force-stop com.android.launcher
+sleep 2
+cat > "$SP/GroupCardSharedPreferences.xml" <<'EOF'
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="BREENO_ADVICE_PRIVACY_STATUS" value="false" />
+    <boolean name="METIS_ENHANCE_STATUS" value="false" />
+    <boolean name="DEEP_THINKER_ENHANCE_STATUS" value="false" />
+    <boolean name="BREENO_ADVICE_SWITCH_STATUS" value="false" />
+    <boolean name="BREENO_ADVICE_PERMISSION_GUIDE_STATUS" value="false" />
+</map>
+EOF
+cat > "$SP/LocalCardUIData.xml" <<'EOF'
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+</map>
+EOF
+chown u0_a257:u0_a257 "$SP/GroupCardSharedPreferences.xml" "$SP/LocalCardUIData.xml"
+chmod 660 "$SP/GroupCardSharedPreferences.xml" "$SP/LocalCardUIData.xml"
+restorecon "$SP/GroupCardSharedPreferences.xml" "$SP/LocalCardUIData.xml" 2>/dev/null
+U="$SP/com.android.launcher_unique_shared_prefs.xml"
+if [ -f "$U" ]; then
+  sed -i 's|<boolean name="card_added" value="true" />|<boolean name="card_added" value="false" />|g' "$U"
+  sed -i 's|<boolean name="breeno_us_card_added" value="true" />|<boolean name="breeno_us_card_added" value="false" />|g' "$U"
+  chown u0_a257:u0_a257 "$U"
+  chmod 660 "$U"
+  restorecon "$U" 2>/dev/null
+fi
+rm -rf "$CARD/com.nearme.quickapp.weather" "$CARD/com.oplus.tipscard.osrecommendcard" "$CARD/com.oppoopen.apptipcard"
+settings put global breenoSwitch 0
+settings put global assistant_space_enable 0
+settings put secure setting_enhance_switch_key_breeno 0
+settings put secure settings_personalize_recommendations 0
+settings put secure app_recommend_channel 0
+settings put secure key_recommend_service 0
+settings put system oplus_intelligent_recommend_show 0
+settings put global network_recommendations_enabled 0
+settings put secure qs_scene_recommendation_enable 0
+am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1
+echo "BACKUP=$BK"
+'@
+    $remote = '/data/local/tmp/breeno_clean.sh'
+    $tmp = Join-Path $env:TEMP ('breeno_clean_' + [Guid]::NewGuid().ToString('N').Substring(0, 6) + '.sh')
+    [IO.File]::WriteAllText($tmp, ($script -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding($false)))
+    try {
+        Invoke-Adb -Arguments @('-s', $script:Serial, 'push', $tmp, $remote) -Timeout 60 | Out-Null
+        $out = Invoke-SuShell ('sh ' + $remote)
+        Invoke-Sh ('rm -f ' + $remote) -AllowFail | Out-Null
+        $bk = ($out | Select-String -Pattern 'BACKUP=' | ForEach-Object { $_.Line }) -join ''
+        Ok ('Рабочий стол: Breeno-карточка и CN-виджет погоды вычищены.' + $(if ($bk) { ' Резервная копия: ' + ($bk -replace 'BACKUP=', '') } else { '' }))
+        return $true
+    } catch {
+        Warn ('Не удалось вычистить Breeno-карточку: ' + $_.Exception.Message)
+        return $false
+    } finally {
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+    }
+}
+
 function Invoke-SmartAdCleaner {
     param(
         [switch]$Apply,
@@ -213,6 +304,12 @@ function Invoke-SmartAdCleaner {
     Say ('  Чистых рекламных демонов:   ' + $adProf.PureAdPkgs.Count)
     Say ('  Целевых программ для пушей: ' + $adProf.StorePkgs.Count)
     Say ('  UI-экранов настроек:        ' + $adProf.UiRecipes.Count)
+    $breenoCleaned = $false
+    $launcherPresent = $false
+    try { $launcherPresent = @(Get-PackageSet).ContainsKey('com.android.launcher') } catch { $launcherPresent = $false }
+    if ($launcherPresent -and $prof.IsColorOs) {
+        $breenoCleaned = Invoke-BreenoCardClean -Apply:$Apply
+    }
 
     $snap = $null
     if ($Apply) {
@@ -239,7 +336,8 @@ function Invoke-SmartAdCleaner {
         }
         Say '  Запуск: .\toolkit.ps1 smartads -Apply [-MuteChannels] [-UiAuto]'
     } else {
-        Ok ('Готово: системные флаги и рекламные SDK отключены, каналов рекламы заглушено: ' + $chRes.Muted + ', тумблеров на экране выключено: ' + $tapped)
+        $breenoNote = if ($breenoCleaned) { ', Breeno-карточка убрана' } else { '' }
+        Ok ('Готово: системные флаги и рекламные SDK отключены, каналов рекламы заглушено: ' + $chRes.Muted + ', тумблеров на экране выключено: ' + $tapped + $breenoNote)
         if ($snap) { Say ('  Точка восстановления: ' + $snap.Id) }
     }
 
@@ -249,5 +347,6 @@ function Invoke-SmartAdCleaner {
         ChannelHits  = $chRes.Candidates.Count
         ChannelsMuted = $chRes.Muted
         UiTapped     = $tapped
+        BreenoCleaned = $breenoCleaned
     }
 }
