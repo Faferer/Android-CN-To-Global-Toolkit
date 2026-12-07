@@ -11,6 +11,7 @@
   * **ColorfulEngine** — это движок виджетов и живых обоев ColorOS (`com.heytap.widgetengine.*`, `CwpAidlService`), а не темы значков. Включён обратно; значки меняет тема/лаунчер, не он.
   * **Проверка:** 80/80 тестов, `tools\pack.ps1` зелёный, архив 2.7.1.
   * **Выбор виджетов («Загрузка не выполнена») — исправлено.** Шторка «Виджеты» — это `com.coloros.assistantscreen`/CardStoreActivity, и ей обязателен `com.oplus.pantanal.ums` (провайдер `cardservice`). Теперь `pantanal.ums` помечен `keep`, `assistantscreen` — не рекомендуется к удалению. Восстановление: `pm install-existing com.oplus.pantanal.ums`. Проверено: список виджетов снова грузится.
+  * **Plus Key: удержание → Google Lens.** Удержание левой кнопки теперь открывает Lens (`com.google.android.googlequicksearchbox/com.google.android.apps.lens.MainActivity`) вместо Gemini. Lens требует VPN и вход в Google; без них активность сразу закрывается. Обновлены демон, README на телефоне, GUI и справка.
   * **Plus Key: запуск без ПК (`pluskey -Action persist`).** Демон теперь перезапускает `getevent` при падении и не допускает дублей. `persist` кладёт `/sdcard/PlusKey/start.sh` + `README.txt` и копию демона; после ребута кнопка поднимается без компьютера: `rish -c "sh /sdcard/PlusKey/start.sh"` (Shizuku) или MacroDroid по `Device Boot`. Проверено на OnePlus 16: остановили демон, подняли через `start.sh` от shell — один экземпляр, повторный вызов идемпотентен, `getevent` сам восстанавливается после `kill -9`. Нагрузка в простое: 0.0% CPU, Wake Locks `size=0`, ~8 МБ RAM.
 
 ## 2.7.0 — 07.12.2026
