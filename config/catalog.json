@@ -1456,6 +1456,25 @@
       "icon_url": "https://raw.githubusercontent.com/MorpheApp/morphe-branding/main/morphe/logo/morphe_logo.png",
       "note": "Скачивает .jar патчера Morphe для ПК (RuStore без слежки, YouTube и др.) — запуск через Java 21+ (java -jar)",
       "note_en": "Downloads Morphe Desktop .jar patcher for PC (requires Java JRE 21+; launches via java -jar)"
+    },
+    {
+      "id": "autosystemboost",
+      "title": "AutoSystemBoost (ASB — Root-тюнинг OnePlus)",
+      "title_en": "AutoSystemBoost (ASB — Rooted OnePlus Tuner)",
+      "category": "root_tool",
+      "group": "root",
+      "tags": ["root", "module", "oneplus", "battery", "performance"],
+      "package": "",
+      "cn_pkg": "",
+      "safe_keep_cn": true,
+      "is_module": true,
+      "source_type": "github_release",
+      "repo": "krilikd-factory/AutoSystemBoost",
+      "asset_regex": "^ASB.*\\.zip$|\\.zip$",
+      "file": "AutoSystemBoost.zip",
+      "icon_url": "",
+      "note": "Magisk/KernelSU root-модуль от krilikd-factory для OnePlus: адаптивные профили (Smart/Balanced/Battery), governor, нагрев, Doze, DSP звука, WebUI на 13 языках. Для деблоата не нужен.",
+      "note_en": "Magisk/KernelSU tuning module for rooted OnePlus (adaptive profiles, governor, thermals, Doze, DSP, WebUI). Optional — not for rootless debloat."
     }
   ]
 }

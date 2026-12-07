@@ -821,13 +821,15 @@ Test-Case 'v2.5.0: вердикт разблокировки загрузчик�
     $uCn   = Run @('unlockprep')
     $vOk = ($uVivo -match 'Вердикт:\s+ЗАКРЫТО') -and ($uLin -match 'Официально разблокируем') -and ($uCn -match 'Deep Testing')
     $aiRu = Run @('unlockprep', '-AiPrompt')
-    $aiOk = ($aiRu -match 'PYB110') -and ($aiRu -match '6\.18\.21') -and ($aiRu -match 'init_boot\.img')
+    $aiRootRu = Run @('root', '-AiPrompt')
+    $aiOk = ($aiRu -match 'PYB110') -and ($aiRu -match '6\.18\.21') -and ($aiRu -match 'Bootloader') -and ($aiRootRu -match 'init_boot\.img')
 
     $env:OP16_LANG = 'en'
     $enUl = With-Device 'vivo' { Run @('unlockprep') }
     $aiEn = Run @('unlockprep', '-AiPrompt')
+    $aiRootEn = Run @('root', '-AiPrompt')
     $env:OP16_LANG = 'ru'
-    $enOk = ($enUl -match 'Verdict:\s+(?:CLOSED|LOCKED)') -and ($aiEn -match 'init_boot\.img') -and (($enUl + $aiEn) -notmatch '\p{IsCyrillic}')
+    $enOk = ($enUl -match 'Verdict:\s+(?:CLOSED|LOCKED)') -and ($aiEn -match 'Bootloader') -and ($aiRootEn -match 'init_boot\.img') -and (($enUl + $aiEn + $aiRootEn) -notmatch '\p{IsCyrillic}')
 
     if (-not ($vOk -and $aiOk -and $enOk)) {
         Write-Host ("DBG25 vOk=$vOk aiOk=$aiOk enOk=$enOk`nUVIVO=$uVivo`nULIN=$uLin`nUCN=$uCn`nAIRU=$aiRu`nENUL=$enUl")
@@ -1448,12 +1450,19 @@ Test-Case 'Temp-Root (Stellar/SukiSU Nova/Shark-en), парсер GKI, OEM-фи�
     $csvFixOk = ($csvTxt -match 'tv\.danmaku\.bili') -and ($csvTxt -match 'com\.oneplus\.bbs') -and ($csvTxt -match 'com\.oplus\.olc') -and ($csvTxt -match 'com\.oplus\.pantanal\.ums')
     $gsList = @(Get-GlobalStockReplacements -Profile ([pscustomobject]@{ IsColorOs = $true; IsXiaomi = $false; IsVivo = $false }))
     $gsMi = @(Get-GlobalStockReplacements -Profile ([pscustomobject]@{ IsColorOs = $false; IsXiaomi = $true; IsVivo = $false }))
-    $gsOk = ($gsList.Count -ge 10) -and (@($gsList | Where-Object { $_.Id -eq 'pack_calculator2' }).Count -eq 1) -and (@($gsMi | Where-Object { $_.Id -eq 'chrome' }).Count -eq 1)
+    $triIdx = $gsList.IndexOf(($gsList | Where-Object { $_.Id -eq 'pack_trichromelibrary64' } | Select-Object -First 1))
+    $chrIdx = $gsList.IndexOf(($gsList | Where-Object { $_.Id -eq 'chrome' } | Select-Object -First 1))
+    $gsOk = ($gsList.Count -ge 11) -and ($triIdx -ge 0) -and ($chrIdx -gt $triIdx) -and (@($gsList | Where-Object { $_.Id -eq 'pack_calculator2' }).Count -eq 1) -and (@($gsMi | Where-Object { $_.Id -eq 'chrome' }).Count -eq 1)
+    $debTxt = Get-Content -LiteralPath (Join-Path $Root 'lib\debloat.ps1') -Raw -Encoding UTF8
+    $debSuOk = ($debTxt -match 'CurrentPlanHasRoot') -and ($debTxt -match 'pm disable-user --user 0 ')
+    $asbOk = ($ids -contains 'autosystemboost') -and ($anTxt -match 'function Get-AiRootPrompt')
+    $enRootPrompt = With-Lang 'en' { Run @('root', '-AiPrompt') }
+    $enAiRootOk = ($enRootPrompt -match 'Temp-Root') -and ($enRootPrompt -notmatch '\p{IsCyrillic}')
 
-    if (-not ($catOk -and $gkiOk -and $rootEnOk -and $wikiOk -and $rmOk -and $stOk -and $glOk -and $coreOk -and $wikiUxOk -and $enUxOk -and $icoOk -and $m1Ok -and $appVerOk -and $coreErrOk -and $scanFixOk -and $csvFixOk -and $gsOk)) {
-        Write-Host ("DBGTEMP catOk=$catOk gkiOk=$gkiOk rootEnOk=$rootEnOk wikiOk=$wikiOk rmOk=$rmOk stOk=$stOk glOk=$glOk coreOk=$coreOk wikiUxOk=$wikiUxOk enUxOk=$enUxOk icoOk=$icoOk m1Ok=$m1Ok appVerOk=$appVerOk coreErrOk=$coreErrOk scanFixOk=$scanFixOk csvFixOk=$csvFixOk gsOk=$gsOk")
+    if (-not ($catOk -and $gkiOk -and $rootEnOk -and $wikiOk -and $rmOk -and $stOk -and $glOk -and $coreOk -and $wikiUxOk -and $enUxOk -and $icoOk -and $m1Ok -and $appVerOk -and $coreErrOk -and $scanFixOk -and $csvFixOk -and $gsOk -and $debSuOk -and $asbOk -and $enAiRootOk)) {
+        Write-Host ("DBGTEMP catOk=$catOk gkiOk=$gkiOk rootEnOk=$rootEnOk wikiOk=$wikiOk rmOk=$rmOk stOk=$stOk glOk=$glOk coreOk=$coreOk wikiUxOk=$wikiUxOk enUxOk=$enUxOk icoOk=$icoOk m1Ok=$m1Ok appVerOk=$appVerOk coreErrOk=$coreErrOk scanFixOk=$scanFixOk csvFixOk=$csvFixOk gsOk=$gsOk debSuOk=$debSuOk asbOk=$asbOk enAiRootOk=$enAiRootOk")
     }
-    return ($catOk -and $gkiOk -and $rootEnOk -and $wikiOk -and $rmOk -and $stOk -and $glOk -and $coreOk -and $wikiUxOk -and $enUxOk -and $icoOk -and $m1Ok -and $appVerOk -and $coreErrOk -and $scanFixOk -and $csvFixOk -and $gsOk)
+    return ($catOk -and $gkiOk -and $rootEnOk -and $wikiOk -and $rmOk -and $stOk -and $glOk -and $coreOk -and $wikiUxOk -and $enUxOk -and $icoOk -and $m1Ok -and $appVerOk -and $coreErrOk -and $scanFixOk -and $csvFixOk -and $gsOk -and $debSuOk -and $asbOk -and $enAiRootOk)
 }
 
 Write-Host ''

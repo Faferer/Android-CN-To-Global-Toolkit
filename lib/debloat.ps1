@@ -276,6 +276,13 @@ function Remove-PackageSafe {
     }
 
     if ($Fallback -and $script:UninstallRestricted -and $restorable) {
+        if ($script:CurrentPlanHasRoot) {
+            Write-Ui '  Android 17: отключаю защищённый системный пакет через root (su — сохраняется после перезагрузки)' 'info'
+            $suDis = if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { Invoke-SuShell ('pm disable-user --user 0 ' + $Package) } else { Invoke-Sh ('su -c "pm disable-user --user 0 ' + $Package + '"') -AllowFail }
+            if ($suDis -match 'disabled') { return [pscustomobject]@{ Action = 'Disable'; Result = $suDis } }
+            $suDis2 = if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { Invoke-SuShell ('pm disable ' + $Package) } else { Invoke-Sh ('su -c "pm disable ' + $Package + '"') -AllowFail }
+            if ($suDis2 -match 'disabled') { return [pscustomobject]@{ Action = 'Disable'; Result = $suDis2 } }
+        }
         Write-Ui '  Android 17: системные пакеты нельзя удалить без root; отключаю пакет' 'warn'
         $out2 = Invoke-Sh ('pm disable-user --user 0 ' + $Package) -AllowFail
         if ($out2 -notmatch 'disabled') { throw $out2 }
@@ -284,6 +291,10 @@ function Remove-PackageSafe {
 
     $out = Invoke-Sh ('pm uninstall -k --user 0 ' + $Package) -AllowFail
     if ($out -match 'Success') { return [pscustomobject]@{ Action = 'Remove'; Result = 'Success' } }
+    if ($script:CurrentPlanHasRoot) {
+        $suOut = if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { Invoke-SuShell ('pm uninstall -k --user 0 ' + $Package) } else { Invoke-Sh ('su -c "pm uninstall -k --user 0 ' + $Package + '"') -AllowFail }
+        if ($suOut -match 'Success') { return [pscustomobject]@{ Action = 'Remove'; Result = 'Success (root)' } }
+    }
     if (-not $Fallback) { throw $out }
     Write-Ui ('  удаление отклонено: ' + (Format-AdbError $out) + '; пробую отключить') 'warn'
     $out2 = Invoke-Sh ('pm disable-user --user 0 ' + $Package) -AllowFail
@@ -403,6 +414,8 @@ function Invoke-DebloatPlan {
             if ($snap) { Say ('Точка восстановления: ' + $snap.Id) }
         }
 
+        $script:CurrentPlanHasRoot = $false
+        try { $script:CurrentPlanHasRoot = [bool](Test-DeviceRoot) } catch { $script:CurrentPlanHasRoot = $false }
         $installed = if ($snap -and $snap.PSObject.Properties['Installed'] -and $snap.Installed) { $snap.Installed } else { Get-PackageSet }
         $disabled  = if ($snap -and $snap.PSObject.Properties['Disabled']  -and $snap.Disabled)  { $snap.Disabled }  else { Get-PackageSet @('-d') }
         $done    = New-Object System.Collections.Generic.List[object]
@@ -442,6 +455,14 @@ function Invoke-DebloatPlan {
                         $out = Invoke-Sh ('pm disable-user --user 0 ' + $p) -AllowFail
                         if ($out -match 'disabled') {
                             $result = $out
+                        } elseif ($script:CurrentPlanHasRoot) {
+                            Write-Ui '  обычный ADB заблокирован (state: default) — применяю через root (su, сохранится и после перезагрузки)' 'info'
+                            $suOut = if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { Invoke-SuShell ('pm disable-user --user 0 ' + $p) } else { Invoke-Sh ('su -c "pm disable-user --user 0 ' + $p + '"') -AllowFail }
+                            if ($suOut -notmatch 'disabled') {
+                                $suOut = if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { Invoke-SuShell ('pm disable ' + $p) } else { Invoke-Sh ('su -c "pm disable ' + $p + '"') -AllowFail }
+                            }
+                            if ($suOut -match 'disabled') { $result = $suOut }
+                            else { throw $(if ($suOut) { $suOut } else { $out }) }
                         } elseif ($Fallback -and (-not $script:UninstallRestricted) -and $out -match 'Cannot disable system packages|SecurityException') {
                             Write-Ui '  отключение запрещено прошивкой; пробую удалить для профиля' 'warn'
                             $r = Remove-PackageSafe -Package $p -Fallback $false
@@ -455,6 +476,9 @@ function Invoke-DebloatPlan {
                     'Restore' {
                         if (-not $installed.ContainsKey($p)) {
                             $out = Invoke-Sh ('cmd package install-existing --user 0 ' + $p) -AllowFail
+                            if ($out -notmatch 'installed for user' -and $script:CurrentPlanHasRoot) {
+                                $out = if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { Invoke-SuShell ('cmd package install-existing --user 0 ' + $p) } else { Invoke-Sh ('su -c "cmd package install-existing --user 0 ' + $p + '"') -AllowFail }
+                            }
                             if ($out -notmatch 'installed for user') {
                                 if (Restore-PackageApk -Package $p) {
                                     Write-Ui '  восстановлено из сохранённой копии APK' 'info'
@@ -464,6 +488,9 @@ function Invoke-DebloatPlan {
                             }
                         }
                         $out = Invoke-Sh ('pm enable --user 0 ' + $p) -AllowFail
+                        if (($out -match 'unknown package|Exception|Error|default') -and $script:CurrentPlanHasRoot) {
+                            $out = if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { Invoke-SuShell ('pm enable --user 0 ' + $p) } else { Invoke-Sh ('su -c "pm enable --user 0 ' + $p + '"') -AllowFail }
+                        }
                         if ($out -match 'unknown package|Exception|Error') { throw $out }
                         $result = 'Restored'
                     }

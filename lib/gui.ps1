@@ -59,6 +59,28 @@ function Invoke-GuiAiPromptCopy {
     }
 }
 
+function Invoke-GuiAiRootPromptCopy {
+    Gui-Run 'Промпт для ИИ (Root / Temp-Root)' {
+        Sync-SelectedDeviceFromBox
+        $pr = Get-AiRootPrompt
+        if (-not (Copy-TextToClipboard -Text $pr)) {
+            throw (T 'Не удалось записать промпт в буфер обмена Windows. Закройте менеджер буфера обмена или повторите ещё раз.')
+        }
+        Ok 'Промпт ИИ для поиска Root / Temp-Root под ваше ядро скопирован в буфер обмена! Вставьте его (Ctrl+V) в ChatGPT / Gemini / Claude / DeepSeek.'
+        $null = Show-Msg (T 'Промпт ИИ для поиска Root / Temp-Root под ваше ядро скопирован в буфер обмена! Вставьте его (Ctrl+V) в ChatGPT / Gemini / Claude / DeepSeek.'), (T 'Промпт ИИ (Root / Temp-Root)'), 'OK', 'Information'
+        if ($script:GuiActive -and $script:Gui -and $script:Gui.LogBox) {
+            try {
+                $box = $script:Gui.LogBox
+                $box.SelectionStart = $box.TextLength
+                $box.SelectionLength = 0
+                $box.SelectionColor = $script:Gui.Theme.Text
+                $box.AppendText("`r`n" + $pr + "`r`n")
+                $box.ScrollToCaret()
+            } catch { }
+        }
+    }
+}
+
 function New-BorderWrap {
     param($Control, [int]$InnerPadding = 0, [int]$Width = 0, [int]$Height = 0, $Margin = $null)
     $theme = $script:Gui.Theme
@@ -2685,7 +2707,8 @@ public class Op16Dpi {
         @{ Text = 'Гайды Root / Temp-Root'; W = 180; Acc = $true; Hint = '[Инфо + ссылки] Простым языком объясняет Shizuku (без root), KernelSU/APatch/Magisk, Zygisk (ReZygisk / KriZygisk) и ссылки на официальные гайды GitHub.'; Click = { Gui-RootGuideDialog } },
         @{ Text = 'Прошивки: Unlock -> ROM'; W = 180; Acc = $false; Hint = '[Безопасно · только справка] Ищет кастомные прошивки под вашу модель и показывает 2-шаговый маршрут (Этап 1: Unlock -> Этап 2: Установка ROM).'; Click = { Gui-RomGuideDialog } },
         @{ Text = 'Локальное OTA + серая кнопка'; W = 195; Acc = $false; Hint = '[Инструкция] Пошагово: как установить официальный .zip прошивки через «Обновление ПО -> Установить на устройство» и оживить серую кнопку.'; Click = { Gui-LocalOtaGuideDialog } },
-        @{ Text = 'Промпт для ИИ (Root/Unlock)'; W = 205; Acc = $false; Hint = '[Безопасно] Копирует в буфер готовую подсказку с параметрами вашего телефона — вставьте в ChatGPT/Claude/Gemini и получите личную пошаговую инструкцию.'; Click = { Invoke-GuiAiPromptCopy } }
+        @{ Text = 'ИИ-промпт: Unlock и ROM'; W = 185; Acc = $false; Hint = '[Безопасно] Копирует в буфер промпт строго про разблокировку загрузчика, ARB, EDL и переход на Global/Custom ROM (без смешивания с Temp-Root).'; Click = { Invoke-GuiAiPromptCopy } },
+        @{ Text = 'ИИ-промпт: Root / Temp-Root'; W = 200; Acc = $true; Hint = '[Безопасно] Копирует отдельный промпт с точной версией вашего ядра и патча — ИИ найдёт актуальный Temp-Root (типа Shark-en) или метод root под вашу сборку.'; Click = { Invoke-GuiAiRootPromptCopy } }
     )) {
         $rqb = New-Object System.Windows.Forms.Button
         $rqb.Text = $rq.Text
@@ -3585,11 +3608,11 @@ function Gui-RootGuideDialog {
     $lblStat.Margin = New-Object Windows.Forms.Padding(0, 0, 0, (S 8))
     $lay.Controls.Add($lblStat, 0, 0)
 
-    $intro = (T ("Простым языком — что и зачем (не пугайтесь терминов):`r`n" +
-        "• Shizuku (БЕЗ root и без риска): не взлом, а временные shell-права по ADB для Canta / OwnDroid. Гарантия и банки не страдают.`r`n" +
-        "• Temp-Root: права root только в памяти до перезагрузки (без разблокировки загрузчика, только для редких старых сборок с CVE).`r`n" +
-        "• KernelSU / APatch / Magisk (постоянный root): требуют разблокировки загрузчика (стирает данные) и влияют на Play Integrity / банки.`r`n" +
-        "• Zygisk (ReZygisk или KriZygisk): нужен в KernelSU/APatch, чтобы работал LSPosed. Внимание: ставьте ТОЛЬКО ОДИН Zygisk!"))
+    $intro = (T ("Простым языком — что и зачем (и какого Root достаточно):`r`n" +
+        "• Shizuku / Stellar (БЕЗ root): временные shell-права по ADB до перезагрузки (Stellar нужен для Shark-en).`r`n" +
+        "• Temp-Root (Shark-en + SukiSU Nova, БЕЗ анлока!): даёт su до перезагрузки на уязвимых ядрах (OTA закрывают!). Его ХВАТАЕТ на 100% деблоата рекламы/слежки/Quick Glance (отключения сохраняются НАВСЕГДА после ребута!) и сессионного Root-патча.`r`n" +
+        "• Постоянный Root (KSU/APatch/Magisk): требует анлока (стирает данные); нужен только для постоянных модулей, AutoSystemBoost, кастомных ROM.`r`n" +
+        "• Zygisk (ReZygisk или KriZygisk): для LSPosed в KernelSU/APatch. Ставьте СТРОГО ОДИН Zygisk!"))
     $lblIntro = New-Object System.Windows.Forms.Label
     $lblIntro.Text = $intro
     $lblIntro.UseMnemonic = $false
@@ -3698,7 +3721,7 @@ function Gui-RootGuideDialog {
     $btnCheck = New-Object System.Windows.Forms.Button
     $btnCheck.Text = (T 'Проверить ядро и совместимость')
     $btnCheck.UseMnemonic = $false
-    $btnCheck.Width = (S 230); $btnCheck.Height = (S 28)
+    $btnCheck.Width = (S 205); $btnCheck.Height = (S 28)
     $btnCheck.FlatStyle = 'Flat'; $btnCheck.BackColor = $th.Panel; $btnCheck.ForeColor = $th.Text; $btnCheck.FlatAppearance.BorderColor = $th.Border
     $btnCheck.Add_Click({
         $dlg.DialogResult = 'Retry'
@@ -3707,10 +3730,22 @@ function Gui-RootGuideDialog {
     })
     $bot.Controls.Add($btnCheck)
 
+    $btnAiR = New-Object System.Windows.Forms.Button
+    $btnAiR.Text = (T 'Промпт ИИ (Root)')
+    $btnAiR.UseMnemonic = $false
+    $btnAiR.Width = (S 135); $btnAiR.Height = (S 28)
+    $btnAiR.FlatStyle = 'Flat'; $btnAiR.BackColor = $th.Panel; $btnAiR.ForeColor = $th.Text; $btnAiR.FlatAppearance.BorderColor = $th.Border
+    $btnAiR.Add_Click({
+        $dlg.DialogResult = 'Ignore'
+        $dlg.Tag = 'airoot'
+        $dlg.Close()
+    })
+    $bot.Controls.Add($btnAiR)
+
     $btnClose = New-Object System.Windows.Forms.Button
     $btnClose.Text = (T 'Закрыть')
     $btnClose.UseMnemonic = $false
-    $btnClose.Width = (S 100); $btnClose.Height = (S 28)
+    $btnClose.Width = (S 90); $btnClose.Height = (S 28)
     $btnClose.FlatStyle = 'Flat'; $btnClose.BackColor = $th.Panel; $btnClose.ForeColor = $th.Text; $btnClose.FlatAppearance.BorderColor = $th.Border
     $btnClose.DialogResult = 'Cancel'
     $bot.Controls.Add($btnClose)
@@ -3722,6 +3757,8 @@ function Gui-RootGuideDialog {
         Gui-Run 'Установка Shizuku' { Invoke-AppsCli -Ids @('shizuku'); Gui-UpdateJournal }
     } elseif ($res -eq 'Retry' -and $act -eq 'check') {
         Gui-Run 'Root' { Show-RootInfo }
+    } elseif ($act -eq 'airoot') {
+        Invoke-GuiAiRootPromptCopy
     }
 }
 

@@ -116,7 +116,7 @@ function Show-Help {
         '  toolkit.cmd unused [-Days 30] [-All]                    когда последний раз запускались приложения'
         '  toolkit.cmd pushboost [-Apply] [-GmsOnly] [-NoFreezer] [-AodWhitelist]  CN Пуш-буст (фон GMS + анти-заморозка + AOD vivo)'
         '  toolkit.cmd wear                        часы Huawei / Wear OS / OHealth'
-        '  toolkit.cmd root                        совместимость с временным root'
+        '  toolkit.cmd root [-AiPrompt]            совместимость с временным root или промпт ИИ под ядро'
         '  toolkit.cmd unlock                      условия разблокировки загрузчика'
         '  toolkit.cmd romwatch -Register          ежедневная проверка новых ROM'
         '  toolkit.cmd report                      отчёт для 4PDA'
@@ -403,7 +403,13 @@ try {
             Invoke-ColorGoogleCli -Action $cgAct -Force:(Has-Opt 'force')
         }
         'root' {
-            Show-RootInfo
+            if (Has-Opt 'aiprompt') {
+                $prR = Get-AiRootPrompt
+                try { $prR | Set-Clipboard -ErrorAction SilentlyContinue } catch { }
+                Say $prR
+            } else {
+                Show-RootInfo
+            }
         }
         'unlock' {
             Show-UnlockInfo
