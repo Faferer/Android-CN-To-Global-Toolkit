@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "alternatives": [
+    {
+      "package": "com.coloros.assistantscreen",
+      "title": "Экран -1 / Breeno Feed / Quick Glance",
+      "title_en": "Minus screen / Breeno Feed / Quick Glance",
+      "visible": "Свайп влево с рабочего стола",
+      "visible_en": "Swipe left from the home screen",
+      "verdict": "replace",
+      "alternative": "Shelf Global (AssistantScreen.apk) -> toolkit.cmd shelf -Mode global",
+      "alternative_en": "Shelf Global (AssistantScreen.apk) -> toolkit.cmd shelf -Mode global"
+    },
+    {
+      "package": "com.heytap.quicksearchbox",
+      "title": "Поиск при свайпе вниз (HeyTap GlobalSearch)",
+      "title_en": "Swipe-down search (HeyTap GlobalSearch)",
+      "visible": "Кнопка «Поиск» на рабочем столе, свайп вниз",
+      "visible_en": "Search button on the home screen, swipe down",
+      "verdict": "replace",
+      "alternative": "GlobalSearch Global / Google -> toolkit.cmd globalsearch -Mode global|google",
+      "alternative_en": "GlobalSearch Global / Google -> toolkit.cmd globalsearch -Mode global|google"
+    },
+    {
+      "package": "com.coloros.translate",
+      "title": "Переводчик ColorOS",
+      "title_en": "ColorOS Translate",
+      "visible": "Иконка переводчика / контекстное меню",
+      "visible_en": "Translator icon / context menu",
+      "verdict": "replace",
+      "alternative": "OppoTranslation.apk (Global Pack) или Google Переводчик",
+      "alternative_en": "OppoTranslation.apk (Global Pack) or Google Translate"
+    },
+    {
+      "package": "com.coloros.baseocrscanner",
+      "title": "OCR-сканер ColorOS",
+      "title_en": "ColorOS OCR scanner",
+      "visible": "Меню текста / камера",
+      "visible_en": "Text menu / camera",
+      "verdict": "replace",
+      "alternative": "Google Lens (в составе приложения Google)",
+      "alternative_en": "Google Lens (part of the Google app)"
+    },
+    {
+      "package": "com.heytap.health",
+      "title": "Здоровье OPPO/OnePlus",
+      "title_en": "OPPO/OnePlus Health",
+      "visible": "Рабочий стол (иконка «Здоровье»)",
+      "visible_en": "Home screen (Health icon)",
+      "verdict": "keep",
+      "alternative": "Нужен для часов/браслетов OPPO; можно отключить, если нет аксессуаров",
+      "alternative_en": "Required for OPPO watches/bands; can be disabled if you have none"
+    },
+    {
+      "package": "com.heytap.cloud",
+      "title": "Облако HeyTap",
+      "title_en": "HeyTap Cloud",
+      "visible": "Настройки -> Аккаунт",
+      "visible_en": "Settings -> Account",
+      "verdict": "keep",
+      "alternative": "Нужен для аккаунта OnePlus/OPPO; замена — Google Диск (без переноса данных)",
+      "alternative_en": "Required for the OnePlus/OPPO account; Google Drive is an alternative (no data migration)"
+    },
+    {
+      "package": "com.heytap.accessory",
+      "title": "Быстрое подключение аксессуаров",
+      "title_en": "Accessory quick connect",
+      "visible": "Настройки -> Аксессуары, шторка",
+      "visible_en": "Settings -> Accessories, quick settings",
+      "verdict": "keep",
+      "alternative": "Нужен для наушников/часов OPPO/OnePlus",
+      "alternative_en": "Required for OPPO/OnePlus headphones and watches"
+    },
+    {
+      "package": "com.heytap.mydevices",
+      "title": "Мои устройства",
+      "title_en": "My devices",
+      "visible": "Настройки -> Мои устройства",
+      "visible_en": "Settings -> My devices",
+      "verdict": "keep",
+      "alternative": "Показывает подключённые аксессуары",
+      "alternative_en": "Shows connected accessories"
+    },
+    {
+      "package": "com.heytap.mcs",
+      "title": "Push-служба HeyTap",
+      "title_en": "HeyTap push service",
+      "visible": "Фон (нет экрана)",
+      "visible_en": "Background (no screen)",
+      "verdict": "disable",
+      "alternative": "Отключается без потери функционала",
+      "alternative_en": "Can be disabled without losing features"
+    },
+    {
+      "package": "com.heytap.openid",
+      "title": "HeyTap OpenID (рекламный ID)",
+      "title_en": "HeyTap OpenID (advertising ID)",
+      "visible": "Фон",
+      "visible_en": "Background",
+      "verdict": "disable",
+      "alternative": "Уже отключается в деблоате",
+      "alternative_en": "Already disabled by debloat"
+    },
+    {
+      "package": "com.oplus.ocar",
+      "title": "Car Connect / CarLink",
+      "title_en": "Car Connect / CarLink",
+      "visible": "Настройки -> Подключение к авто",
+      "visible_en": "Settings -> Car connection",
+      "verdict": "replace",
+      "alternative": "Android Auto (ставится из Каталога)",
+      "alternative_en": "Android Auto (installed from the Catalog)"
+    },
+    {
+      "package": "com.android.stk",
+      "title": "STK (меню SIM)",
+      "title_en": "STK (SIM menu)",
+      "visible": "Иконка STK",
+      "visible_en": "STK icon",
+      "verdict": "keep",
+      "alternative": "Нужен для SIM-меню оператора",
+      "alternative_en": "Required for carrier SIM menu"
+    },
+    {
+      "package": "com.oplus.matrix",
+      "title": "Matrix — политики/приватность",
+      "title_en": "Matrix — policies/privacy",
+      "visible": "Фон",
+      "visible_en": "Background",
+      "verdict": "disable",
+      "alternative": "Телеметрия, отключается",
+      "alternative_en": "Telemetry, safe to disable"
+    },
+    {
+      "package": "com.oplus.gleanerservice",
+      "title": "Gleaner — сбор данных",
+      "title_en": "Gleaner — data collection",
+      "visible": "Фон",
+      "visible_en": "Background",
+      "verdict": "disable",
+      "alternative": "Телеметрия, отключается",
+      "alternative_en": "Telemetry, safe to disable"
+    },
+    {
+      "package": "com.oplus.contentportal",
+      "title": "ContentPortal",
+      "title_en": "ContentPortal",
+      "visible": "Фон",
+      "visible_en": "Background",
+      "verdict": "keep",
+      "alternative": "Связан с настройками/резервным копированием — не трогаем",
+      "alternative_en": "Tied to settings/backup — leave it"
+    },
+    {
+      "package": "com.coloros.activation",
+      "title": "Активация телефона (e-warranty)",
+      "title_en": "Phone activation (e-warranty)",
+      "visible": "Фон, первая настройка",
+      "visible_en": "Background, first setup",
+      "verdict": "keep",
+      "alternative": "Отправляет IMEI на сервер OPPO; отключать на свой риск",
+      "alternative_en": "Sends IMEI to OPPO servers; disable at your own risk"
+    },
+    {
+      "package": "com.oppo.ctautoregist",
+      "title": "Авторегистрация OPPO",
+      "title_en": "OPPO auto-registration",
+      "visible": "Фон",
+      "visible_en": "Background",
+      "verdict": "disable",
+      "alternative": "Телеметрия регистрации",
+      "alternative_en": "Registration telemetry"
+    },
+    {
+      "package": "com.coloros.digitalwellbeing",
+      "title": "Цифровое благополучие",
+      "title_en": "Digital Wellbeing",
+      "visible": "Рабочий стол (иконка)",
+      "visible_en": "Home screen (icon)",
+      "verdict": "keep",
+      "alternative": "Отслеживание экранного времени; можно отключить, если не пользуетесь",
+      "alternative_en": "Screen-time tracking; safe to disable if unused"
+    },
+    {
+      "package": "com.coloros.gallery3d",
+      "title": "Галерея ColorOS",
+      "title_en": "ColorOS Gallery",
+      "visible": "Рабочий стол (Фотоснимки)",
+      "visible_en": "Home screen (Photos)",
+      "verdict": "keep",
+      "alternative": "Глобальная версия Gallery обновляется штатными средствами; замена — Google Фото",
+      "alternative_en": "Gallery ships a global build; Google Photos is an alternative"
+    },
+    {
+      "package": "com.oplus.camera",
+      "title": "Камера ColorOS",
+      "title_en": "ColorOS Camera",
+      "visible": "Рабочий стол (Камера)",
+      "visible_en": "Home screen (Camera)",
+      "verdict": "keep",
+      "alternative": "Штатная камера без китайского интерфейса на этой сборке; замена — GCam",
+      "alternative_en": "Stock camera has no Chinese UI on this build; GCam is an alternative"
+    }
+  ]
+}

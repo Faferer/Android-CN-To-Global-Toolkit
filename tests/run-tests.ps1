@@ -309,6 +309,40 @@ Test-Case 'search сохраняет настройку без page_indicator' {
     return (($out -match 'supportIndicatorEntryMenu=1') -and ($cur.Trim() -eq '1'))
 }
 
+Test-Case 'apksources: список источников и импорт папки' {
+    Reset-Fake
+    $out = Run @('apksources')
+    $srcOk = ($out -match 'user_folder') -and ($out -match 'cache') -and ($out -match 'globalizer') -and ($out -match 'fdroid')
+    $dir = Join-Path $Tmp 'userapk'
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    'x' * 2048 | Set-Content -LiteralPath (Join-Path $dir 'com.example.test.apk') -NoNewline
+    $imp = Run @('apksources', '-Import', $dir)
+    $idx = Join-Path $env:OP16_DATA_DIR 'apk-cache.json'
+    return ($srcOk -and ($imp -match 'Импортировано APK') -and (Test-Path -LiteralPath $idx))
+}
+
+Test-Case 'shelf и globalsearch: режимы не ломают рабочий стол' {
+    Reset-Fake
+    $shelf = Run @('shelf')
+    $search = Run @('globalsearch')
+    $shelfOk = ($shelf -match 'Левый экран') -and ($shelf -match 'cn') -and ($shelf -match 'global') -and ($shelf -match 'off')
+    # Глобальный поиск не должен отключать CN-пакет, если у него нет кнопки на рабочем столе
+    $apply = Run @('globalsearch', '-Mode', 'global', '-Apply')
+    $safe = -not ($apply -match 'Китайский поиск отключён')
+    return ($shelfOk -and ($search -match 'Поиск при свайпе вниз') -and $safe)
+}
+
+Test-Case 'leftovers: отчёт без глобализованных и без фонового шума' {
+    Reset-Fake
+    $out = Run @('leftovers')
+    $json = Run @('leftovers', '-Json')
+    $noGlobalized = -not ($out -match 'com\.coloros\.calculator') -and -not ($out -match 'com\.coloros\.weather2')
+    $noNoise = -not ($out -match 'com\.oplus\.nas\.')
+    $hasJson = ($json -match '(?m)^\s*(\[|\{)')
+    $okHdr = ($out -match 'Что китайское ещё активно')
+    return ($okHdr -and $noGlobalized -and $noNoise -and $hasJson)
+}
+
 Test-Case 'apkcheck, nfc, linkwin и roles на ColorOS' {
     Reset-Fake
     $a = Run @('apkcheck')
