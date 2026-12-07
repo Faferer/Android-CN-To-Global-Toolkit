@@ -582,7 +582,7 @@ function Invoke-PostOtaCli {
         if (-not $row) { continue }
         if ($row.HardBlock) { continue }
         if ($row.Installed -and -not $row.Disabled) {
-            $act = if ($prevRemoved.ContainsKey($p) -and -not $script:UninstallRestricted) { 'Remove' } else { 'Disable' }
+            $act = if ($prevRemoved.ContainsKey($p) -and (Test-UninstallAllowed)) { 'Remove' } else { 'Disable' }
             $steps.Add([pscustomobject]@{ Package = $p; Action = $act; Name = $row.Name; Note = 'вернулось после OTA' })
         }
     }
