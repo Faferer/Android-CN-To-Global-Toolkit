@@ -1,5 +1,5 @@
 ﻿# pluskey.ps1 - переназначение левой кнопки Плюс (OnePlus Action / Plus Key) через ADB getevent без root.
-# Одно нажатие -> скриншот (KEYCODE_SYSRQ), двойное -> Google, удержание -> Google Lens. Живёт до перезагрузки.
+# Одно нажатие -> скриншот (KEYCODE_SYSRQ), двойное -> Google, удержание -> Circle to Search (MiCTS). Живёт до перезагрузки.
 
 function Get-PlusKeyStatus {
     Ensure-Device
@@ -45,9 +45,14 @@ function Start-PlusKeyDaemon {
         Warn 'Аппаратная кнопка Плюс (BTN_TRIGGER_HAPPY32) на этом устройстве не обнаружена.'
         return $false
     }
-    Head 'Запуск обработчика левой кнопки Плюс (Plus Key -> Скриншот / Google / Lens)'
+    Head 'Запуск обработчика левой кнопки Плюс (Plus Key -> Скриншот / Google / Circle to Search)'
     [void](Stop-PlusKeyDaemon -Quiet)
     Reset-PlusKeyRuntimeFiles
+
+    $assist = (Invoke-Sh 'cmd role get-role-holders android.app.role.ASSISTANT 2>/dev/null' -AllowFail | Out-String).Trim()
+    if ($assist -notmatch 'googlequicksearchbox') {
+        [void](Invoke-Sh 'cmd role add-role-holder android.app.role.ASSISTANT com.google.android.googlequicksearchbox 2>/dev/null' -AllowFail)
+    }
 
     if ($st.SysState -and $st.SysState -ne 'null' -and $st.SysState -ne 'nothing') {
         [void](Invoke-Sh ('[ -f /data/local/tmp/pluskey_prev.txt ] || echo "' + $st.SysState + '" > /data/local/tmp/pluskey_prev.txt') -AllowFail)
@@ -66,18 +71,17 @@ if [ -f "$P" ]; then
   fi
 fi
 echo $$ > "$P" 2>/dev/null || true
+cmd role add-role-holder android.app.role.ASSISTANT com.google.android.googlequicksearchbox >/dev/null 2>&1 || true
 echo "READY dev=$DEV pid=$$"
 
 fire_short()  { input keyevent 120 >/dev/null 2>&1 & }
 fire_double() { am start -n com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.activity.GoogleAppActivity >/dev/null 2>&1 & }
 fire_long()   {
-  am start -n com.google.android.googlequicksearchbox/com.google.android.apps.lens.MainActivity >/dev/null 2>&1 &
-  sleep 1.2
-  cur=$(dumpsys window 2>/dev/null | grep -m1 mCurrentFocus)
-  case "$cur" in
-    *googlequicksearchbox*) ;;
-    *) am start -n com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.activity.GoogleAppActivity >/dev/null 2>&1 & ;;
-  esac
+  if pm list packages com.parallelc.micts 2>/dev/null | grep -q com.parallelc.micts; then
+    am start -n com.parallelc.micts/.ui.activity.MainActivity >/dev/null 2>&1 &
+  else
+    am start -n com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.activity.GoogleAppActivity >/dev/null 2>&1 &
+  fi
 }
 
 while :; do
@@ -158,7 +162,7 @@ done
     $logOut = (Invoke-Sh 'tail -n 5 /data/local/tmp/pluskey.log 2>/dev/null || true' -AllowFail | Out-String).Trim()
     if ($logOut) { Say ('  ' + $logOut) }
     if ($after.Running) {
-        Ok 'Левая кнопка Плюс активна [До перезагрузки]: Короткое = Скриншот | Двойное = Google | Удержание = Lens'
+        Ok 'Левая кнопка Плюс активна [До перезагрузки]: Короткое = Скриншот | Двойное = Google | Удержание = Circle to Search'
         return $true
     }
     Warn 'Не удалось подтвердить фоновый процесс pluskey_daemon — проверьте log выше.'
@@ -216,8 +220,9 @@ cat /data/local/tmp/pluskey.pid 2>/dev/null
 Plus Key (OnePlus Action) - запуск без ПК
 =========================================
 
-1 нажатие = скриншот, 2 = Google, удержание = Google Lens, а если Lens
-сразу закрылся (нет VPN/поддержки) - открывается Google.
+1 нажатие = скриншот, 2 = Google, удержание = Circle to Search (через MiCTS,
+com.parallelc.micts). Нужно: MiCTS установлен, Google - ассистент по умолчанию.
+Если MiCTS нет - открывается Google.
 Простой: 0% CPU, Wake Locks = 0 (getevent спит в do_sys_poll).
 
 Как поднять после перезагрузки БЕЗ компьютера
@@ -270,7 +275,7 @@ function Invoke-PlusKeyCli {
             $st = Get-PlusKeyStatus
             $persist = ((Invoke-Sh '[ -f /sdcard/PlusKey/start.sh ] && echo 1 || echo 0' -AllowFail | Out-String).Trim() -eq '1')
             $shiz = Test-ShizukuServer
-            Head 'Левая кнопка Плюс (Plus Key -> Скриншот / Google / Lens)'
+            Head 'Левая кнопка Плюс (Plus Key -> Скриншот / Google / Circle to Search)'
             Say ('  Устройство ввода:   ' + $(if ($st.InputDev) { $st.InputDev + ' (BTN_TRIGGER_HAPPY32)' } else { 'не обнаружено' }))
             Say ('  Режим ColorOS:      ' + $(if ($st.SysState) { $st.SysState } else { '—' }))
             Say ('  Статус обработчика: ' + $(if ($st.Running) { 'ЗАПУЩЕН (PID ' + $st.Pid + ')' } else { 'остановлен' }))
