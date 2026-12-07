@@ -601,9 +601,12 @@ function Gui-RefreshCapabilityStates {
                 'coloros_cn_search' {
                     if (-not ($p.IsColorOs -and $p.IsCn)) { $enabled = $false; $suffix = ' [Только ColorOS CN]'; $hint = '[Не требуется] ColorGoogle (Search -> Gemini / Google) рассчитан только на китайские прошивки ColorOS 16/17 (OnePlus / OPPO / realme CN).' }
                 }
-                'coloros_global' {
+                'oem_global' {
                     $romLbl = if ($p.RomName) { $p.RomName } else { $p.Family }
-                    if (-not $p.IsColorOs) { $enabled = $false; $suffix = ' [Только ColorOS]'; $hint = ('На ' + $romLbl + ' пакеты глобализации ColorOS отсутствуют — используйте Чеклист твиков или Умную рекламорезку.') }
+                    if (-not ($p.IsColorOs -or $p.IsVivo)) { $enabled = $false; $suffix = ' [Только ColorOS / OriginOS]'; $hint = ('На прошивке ' + $romLbl + ' пакетная глобализация не требуется — используйте Чеклист твиков или Умную рекламорезку.') }
+                }
+                'vivo_only' {
+                    if (-not ($p.IsVivo -or $p.Family -eq 'vivo / iQOO')) { $enabled = $false; $suffix = ' [Только vivo / iQOO]'; $hint = 'Быстрые экраны OriginOS / FuntouchOS доступны только на устройствах vivo / iQOO.' }
                 }
                 'ads_sys' {
                     $romLbl = if ($p.RomName) { $p.RomName } else { $p.Family }
@@ -613,7 +616,7 @@ function Gui-RefreshCapabilityStates {
         }
         $b.Enabled = $enabled
         Set-GuiText -Control $b -RuText ($entry.BaseText + $suffix)
-        if ($hint) { Set-UiTooltip -Control $b -Text (T $hint) }
+        if ($hint) { Set-UiTooltip -Control $b -Text $hint }
         if ($th) {
             if (-not $enabled) {
                 $b.BackColor = $th.Panel; $b.ForeColor = $th.Muted; $b.FlatAppearance.BorderColor = $th.Border
@@ -809,6 +812,7 @@ function Gui-FillCleanup {
     } finally {
         $grid.ResumeLayout()
     }
+    Gui-UpdatePresetHints
     Apply-Language
 }
 
@@ -1278,6 +1282,9 @@ function Gui-FillOverview {
             if ($p -and $p.IsXiaomi) {
                 $warn.Add('Xiaomi: для нажатий по экрану включите «Отладка по USB (настройки безопасности)», для установки APK — «Установка через USB».')
             }
+            if ($p -and $p.IsVivo) {
+                $warn.Add('vivo OriginOS: для надёжных пушей включите Автозапуск и Связанный запуск («Сервис» -> «vivo OriginOS: быстрые экраны»), выключите «Оптимизацию режима ожидания во сне» и запустите «CN Пуш-буст» (вкл. AOD).')
+            }
             if ($p -and $p.Level -in @('unknown', 'custom')) {
                 $warn.Add('Прошивка не распознана: очистка списком отключена, указывайте пакеты вручную (и соберите бандл Support для добавления поддержки).')
             }
@@ -1325,6 +1332,7 @@ function Gui-FillRestore {
     } finally {
         $grid.ResumeLayout()
     }
+    Gui-UpdatePresetHints
     Apply-Language
 }
 
@@ -1405,7 +1413,7 @@ function New-ServiceButton {
     Resize-WrappedButton -Button $b -MinHeight 40
     if ($Click) { $b.Add_Click($Click) }
     if ($Hint -and (Get-Command -Name 'Set-UiTooltip' -ErrorAction SilentlyContinue)) {
-        Set-UiTooltip -Control $b -Text (T $Hint)
+        Set-UiTooltip -Control $b -Text $Hint
     }
     if ($CapKey -and $script:Gui -and $null -ne $script:Gui.CapButtons) {
         $script:Gui.CapButtons.Add([pscustomobject]@{
@@ -2579,12 +2587,12 @@ public class Op16Dpi {
     Register-Themed -Control $serviceGrid -Role 'back'
 
     $gGlobalize = Gui-ServiceGroup -Title 'Глобализация и антиреклама (без root)' -Buttons @(
-        (New-ServiceButton 'Чеклист твиков глобализации (11 пунктов)' { Gui-GlobalizeChecklistDialog } -Accent -Hint 'Живой статус 11 твиков: показывает что уже применено, что не требуется на вашей прошивке, и срок действия каждого твика. [Постоянно / без root]'),
+        (New-ServiceButton 'Чеклист твиков глобализации (12 пунктов)' { Gui-GlobalizeChecklistDialog } -Accent -Hint 'Живой статус 12 твиков: показывает что уже применено, что не требуется на вашей прошивке, и срок действия каждого твика. [Постоянно / без root]'),
         (New-ServiceButton 'Умная рекламорезка (сохранить Магазин/Браузер)' { Gui-SmartAdsDialog } -Accent -Hint 'Выключает системные рекламные флаги, ad-SDK, промо-каналы уведомлений и тумблеры (ColorOS, HyperOS, vivo, Honor, Samsung), НЕ снося Магазин и Браузер. [Постоянно, проверить после OTA]'),
-        (New-ServiceButton 'Полная глобализация ColorOS (без root)' {
-            $ans = Show-Msg 'Применить безопасную глобализацию ColorOS (проверка APK, NFC, Link to Windows, реклама, поиск по точкам, кнопка питания)? Ненужные для вашей сборки шаги пропустятся автоматически. Создаётся точка восстановления.', 'Глобализация ColorOS', 'YesNo', 'Question'
+        (New-ServiceButton 'Полная глобализация ColorOS / OriginOS (без root)' {
+            $ans = Show-Msg 'Применить безопасную глобализацию оболочки (экран «-1», NFC, Link to Windows, реклама, и для ColorOS — проверка APK, поиск по точкам, кнопка питания)? Ненужные шаги пропустятся автоматически. Создаётся точка восстановления.', 'Глобализация оболочки', 'YesNo', 'Question'
             if ($ans -eq 'Yes') { Gui-Run 'Глобализация' { Invoke-GlobalizePreset -Apply; Gui-FillRestore; Gui-UpdateJournal } }
-        } -CapKey 'coloros_global' -Hint 'Запускает пакет безопасной глобализации ColorOS/OxygenOS: проверка APK, NFC, LinkWin, реклама, поиск по точкам, кнопка питания. Недоступные на прошивке ключи пропускает без ошибок. [Постоянно]'),
+        } -CapKey 'oem_global' -Hint 'Запускает пакет безопасной глобализации ColorOS/OxygenOS и vivo OriginOS: левый экран, NFC (вкл. vivo Pay), LinkWin, реклама, GMS Doze и (для ColorOS) проверка APK / поиск по точкам / кнопка питания. [Постоянно]'),
         (New-ServiceButton 'Глобальные стоковые аналоги 1:1 (без CN)' {
             $ans = Show-Msg 'Установить глобальные стоковые аналоги 1:1 без китайского языка (для ColorOS: Калькулятор, Часы, Погода, Файлы, Диктофон, Компас, Панель, Заметки + Chrome/Календарь; для Xiaomi/vivo: Google/FOSS-замены и Chrome)? Более новые версии на телефоне не затираются.', 'Глобальные аналоги 1:1', 'YesNo', 'Question'
             if ($ans -eq 'Yes') { Gui-Run 'Глобальные аналоги 1:1' { Invoke-GlobalStockReplace -Apply; Gui-Scan; Gui-FillRestore; Gui-UpdateJournal } }
@@ -2646,11 +2654,12 @@ public class Op16Dpi {
         (New-ServiceButton 'Роли Google (Звонилка / SMS / Chrome) и Circle' {
             Gui-Run 'Google' { Invoke-GoogleRoles; Show-CircleInfo }
         } -Hint '[Без root · с откатом] Назначает приложения Google по умолчанию (cmd role), добавляет Google Поиск (googlequicksearchbox) в Doze whitelist для Circle to Search и даёт гайд Key Mapper + MiCTS. [Постоянно]'),
-        (New-ServiceButton 'CN Пуш-буст (ColorOS / HyperOS / OriginOS)' { Gui-CnPushBoostDialog } -Hint '[Без root · для пушей] Снимает заморозку кеша и фон для GMS/мессенджеров (взамен CrossProfileTestApp), добавляет AOD-список для OriginOS и показывает чеклист. [Постоянно, проверить после OTA]')
+        (New-ServiceButton 'CN Пуш-буст (ColorOS / HyperOS / OriginOS)' { Gui-CnPushBoostDialog } -Hint '[Без root · для пушей] Снимает заморозку кеша и фон для GMS/мессенджеров (взамен CrossProfileTestApp), добавляет AOD-список для OriginOS и показывает чеклист. [Постоянно, проверить после OTA]'),
+        (New-ServiceButton 'vivo OriginOS: быстрые экраны настроек' { Gui-VivoQuickScreensDialog } -CapKey 'vivo_only' -Hint 'Быстрый переход на экраны vivo OriginOS: Автозапуск, Режим ожидания во сне, NFC-оплата, Приложения по умолчанию, AOD и разрешение SetEdit. [Только vivo / iQOO]')
     )
 
     $gNetLocale = Gui-ServiceGroup -Title 'Сеть, часы и ввод с ПК' -Buttons @(
-        (New-ServiceButton 'Часы (Huawei / Wear OS / OHealth)' { Gui-Run 'Часы' { Show-WearInfo } } -Hint 'Проверяет установленные приложения умных часов и даёт рекомендации по снятию ограничений фона и уведомлений, чтобы часы не отваливались. [Инфо]'),
+        (New-ServiceButton 'Часы и фитнес (Huawei / vivo / Xiaomi / Wear OS / Garmin)' { Gui-Run 'Часы' { Show-WearInfo } } -Hint 'Проверяет установленные приложения умных часов и даёт рекомендации по снятию ограничений фона и уведомлений, чтобы часы не отваливались. [Инфо]'),
         (New-ServiceButton 'Проверить локали приложений (Android 13+)' { Gui-Run 'Язык приложений' { Invoke-LocaleCli } } -Hint 'Показывает и позволяет задавать индивидуальный язык интерфейса для отдельных приложений (cmd locale, Android 13+ / SDK 33+). [Постоянно]'),
         (New-ServiceButton 'Показать сеть и AdGuard Private DNS' {
             $ans = Show-Msg 'Включить AdGuard Private DNS (dns.adguard-dns.com) для блокировки рекламы без root?', 'Private DNS', 'YesNo', 'Question'

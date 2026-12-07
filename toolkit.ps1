@@ -84,7 +84,7 @@ function Show-Help {
         '  toolkit.cmd power                       отключить Breeno с кнопки питания'
         '  toolkit.cmd ads [-Apply] [-Remove]      реклама ColorOS / Xiaomi / vivo / Samsung'
         '  toolkit.cmd autostart                   открыть экран автозапуска Xiaomi / vivo'
-        '  toolkit.cmd globalize [-Apply]          безопасная глобализация ColorOS (без root)'
+        '  toolkit.cmd globalize [-Apply]          безопасная глобализация ColorOS / vivo OriginOS (без root)'
         '  toolkit.cmd globalstock [-Apply]        замена CN-стока на глобальные аналоги 1:1 (без CN)'
         '  toolkit.cmd apksources [-Import <папка>] [-Refresh]  источники APK: своя папка, кэш, Global Pack, F-Droid'
         '  toolkit.cmd shelf [-Mode cn|global|off] [-Apply]      левый экран: китайский / Shelf / убрать'
@@ -121,7 +121,8 @@ function Show-Help {
         '  toolkit.cmd smartads [-Apply] [-MuteChannels] [-UiAuto]  умная рекламорезка (сохранить Магазин/Браузер)'
         '  toolkit.cmd shizuku [-Install] [-Start]                 установка и запуск Shizuku через ADB'
         '  toolkit.cmd unused [-Days 30] [-All]                    когда последний раз запускались приложения'
-        '  toolkit.cmd pushboost [-Apply] [-GmsOnly] [-NoFreezer] [-AodWhitelist]  CN Пуш-буст (фон GMS + анти-заморозка + AOD vivo)'
+        '  toolkit.cmd pushboost [-Apply] [-GmsOnly] [-NoFreezer] [-AodWhitelist] [-AodMode important|all] [-AodOnly]  CN Пуш-буст (фон GMS + анти-заморозка + AOD vivo)'
+        '  toolkit.cmd vivo [-Action autostart|battery|nfc|defaults|aod|setedit]  быстрые экраны OriginOS / SetEdit'
         '  toolkit.cmd wear                        часы Huawei / Wear OS / OHealth'
         '  toolkit.cmd root [-AiPrompt]            совместимость с временным root или промпт ИИ под ядро'
         '  toolkit.cmd unlock                      условия разблокировки загрузчика'
@@ -140,7 +141,7 @@ if ($args.Count -gt 0) { $Command = ([string]$args[0]).ToLowerInvariant() }
 
 $Opt = @{}
 $Pos = @()
-$valueOptions = @('tier', 'package', 'preset', 'serial', 'point', 'lang', 'dns', 'address', 'code', 'connect', 'install', 'id', 'apk', 'cnpkg', 'category', 'perm', 'path', 'import', 'mode', 'out', 'text', 'action', 'hz', 'days')
+$valueOptions = @('tier', 'package', 'preset', 'serial', 'point', 'lang', 'dns', 'address', 'code', 'connect', 'install', 'id', 'apk', 'cnpkg', 'category', 'perm', 'path', 'import', 'mode', 'out', 'text', 'action', 'hz', 'days', 'aodmode')
 for ($i = 1; $i -lt $args.Count; $i++) {
     $a = [string]$args[$i]
     if ($a -match '^-([A-Za-z]+)(?::(.+))?$') {
@@ -304,7 +305,12 @@ try {
             Invoke-LeftoversCli -AsJson:(Has-Opt 'json')
         }
         'pushboost' {
-            Invoke-CnPushBoost -Apply:(Has-Opt 'apply') -GmsOnly:(Has-Opt 'gmsonly') -NoFreezer:(Has-Opt 'nofreezer') -AodWhitelist:(Has-Opt 'aodwhitelist')
+            $aodM = if ($Opt['aodmode'] -in @('important', 'all')) { [string]$Opt['aodmode'] } else { 'important' }
+            Invoke-CnPushBoost -Apply:(Has-Opt 'apply') -GmsOnly:(Has-Opt 'gmsonly') -NoFreezer:(Has-Opt 'nofreezer') -AodWhitelist:(Has-Opt 'aodwhitelist') -AodMode $aodM -AodOnly:(Has-Opt 'aodonly')
+        }
+        'vivo' {
+            $vAct = if ($Opt['action']) { [string]$Opt['action'] } elseif ($Pos.Count -gt 0) { [string]$Pos[0] } else { 'autostart' }
+            Invoke-VivoQuickScreen -Action $vAct
         }
         'gms' {
             Enable-Gms

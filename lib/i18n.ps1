@@ -71,9 +71,9 @@ function Invoke-MsgScan {
                 $len = $k.Length
                 if ($len -gt ($n - $i)) { continue }
                 if ([string]::Compare($Text, $i, $k, 0, $len, [StringComparison]::OrdinalIgnoreCase) -ne 0) { continue }
-                if ($i -gt 0 -and (Test-CyrillicChar $Text[$i - 1])) { continue }
+                if ($i -gt 0 -and (Test-CyrillicChar $k[0]) -and (Test-CyrillicChar $Text[$i - 1])) { continue }
                 $afterIdx = $i + $len
-                if ($afterIdx -lt $n -and (Test-CyrillicChar $Text[$afterIdx])) { continue }
+                if ($afterIdx -lt $n -and (Test-CyrillicChar $k[$len - 1]) -and (Test-CyrillicChar $Text[$afterIdx])) { continue }
                 $hit = $k
                 break
             }

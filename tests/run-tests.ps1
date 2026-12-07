@@ -645,7 +645,7 @@ Test-Case 'v2.0.0: анализатор APK (Binary AXML), бэкап DCIM с д
     $bk2 = Run @('mediabackup', '-Out', $bkDir)
     $bkOk = ($bk1 -match 'новых = 2') -and ($bk2 -match 'новых = 0') -and ($bk2 -match 'пропущено дублей = 2') -and (Test-Path -LiteralPath (Join-Path $bkDir 'DCIM\Camera\test1.jpg'))
 
-    # 3. Display Tweaks & Чеклист глобализации (11 пунктов)
+    # 3. Display Tweaks & Чеклист глобализации (12 пунктов)
     $d1 = Run @('display', '-Action', 'anim05')
     $d2 = Run @('display', '-Action', 'maxhz', '-Hz', '120')
     $d3 = Run @('display', '-Action', 'feed_off')
@@ -656,7 +656,7 @@ Test-Case 'v2.0.0: анализатор APK (Binary AXML), бэкап DCIM с д
         . (Join-Path $Root 'lib\device.ps1'); . (Join-Path $Root 'lib\globalize.ps1'); . (Join-Path $Root 'lib\analyzer.ps1')
         return @(Get-GlobalizationStatus).Count
     })
-    $dispOk = ($d1 -match '0\.5x') -and ($d2 -match '120') -and ($d3 -match 'отключён') -and ($d4 -match '192\.168\.1\.50:5555') -and ($chkCount -eq 11)
+    $dispOk = ($d1 -match '0\.5x') -and ($d2 -match '120') -and ($d3 -match 'отключён') -and ($d4 -match '192\.168\.1\.50:5555') -and ($chkCount -eq 12)
 
     # 4. Мульти-разблокировка (OnePlus Deep Testing + Xiaomi Mi Unlock) и EN без кириллицы
     $uOppo = With-Device 'oppo' { Run @('unlockprep') }
@@ -1035,7 +1035,7 @@ Test-Case 'vivo OriginOS 7: профиль, HardBlock, packages-vivo.csv, UI-р�
         }
         $feat = Get-FeatureSupport -Profile $prof
         $profOk = $prof.IsVivo -and $prof.IsCn -and ($prof.RomFamily -eq 'originos') -and ($prof.CsvFamily -eq 'vivo') -and
-                  ($prof.Level -eq 'compatible') -and $feat.Notifications -and $feat.Battery -and $feat.Ads -and $feat.Autostart
+                  ($prof.Level -eq 'tested') -and $feat.Notifications -and $feat.Battery -and $feat.Ads -and $feat.Autostart
 
         $hbOk = $script:VivoHardBlock.ContainsKey('com.vivo.systemuiplugin') -and
                 $script:VivoHardBlock.ContainsKey('com.vivo.pem') -and
@@ -1055,7 +1055,7 @@ Test-Case 'vivo OriginOS 7: профиль, HardBlock, packages-vivo.csv, UI-р�
                 ((Parse-AppOpsMode -Output 'Error: No UID for com.fake in user 0' -Op 'WAKE_LOCK') -eq '')
 
         $adP = Get-SmartAdProfile -Profile $prof
-        $adOk = ($adP.Flags.Count -eq 9) -and ($adP.PureAdPkgs -notcontains 'com.vivo.abe') -and ($adP.UiRecipes.Count -eq 0)
+        $adOk = ($adP.Flags.Count -eq 9) -and ($adP.PureAdPkgs -notcontains 'com.vivo.abe') -and ($adP.UiRecipes.Count -ge 2) -and ($adP.StorePkgs -contains 'com.vivo.magazine')
 
         $script:Lang = 'ru'; $script:MsgCache = @{}
         $errMsg = Format-AdbError 'java.lang.SecurityException: Cannot disable com.vivo.hiboard no root permission'
@@ -1164,7 +1164,7 @@ Test-Case 'Единая база шаблонов app-presets.json: валида
     $nameSet = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     foreach ($np in $namesJson.PSObject.Properties) { if ($np.Value) { [void]$nameSet.Add($np.Name) } }
 
-    if (@($cfg.groups).Count -lt 14) { return $false }
+    if (@($cfg.groups).Count -lt 20) { return $false }
     foreach ($g in $cfg.groups) {
         if (-not $groupIds.Add([string]$g.id)) { return $false }
         if (-not $g.title_ru -or -not $g.title_en) { return $false }
@@ -1176,7 +1176,7 @@ Test-Case 'Единая база шаблонов app-presets.json: валида
     }
 
     $ruAllRaw = @($cfg.groups | Where-Object { $_.id -eq 'ru_all' }) | Select-Object -First 1
-    if (-not $ruAllRaw -or @($ruAllRaw.packages).Count -ne 0 -or @($ruAllRaw.patterns).Count -ne 0 -or @($ruAllRaw.include_groups).Count -ne 13) {
+    if (-not $ruAllRaw -or @($ruAllRaw.packages).Count -ne 0 -or @($ruAllRaw.patterns).Count -ne 0 -or @($ruAllRaw.include_groups).Count -ne 19) {
         return $false
     }
 
@@ -1497,6 +1497,217 @@ Test-Case 'Temp-Root (Stellar/SukiSU Nova/Shark-en), парсер GKI, OEM-фи�
         Write-Host ("DBGTEMP catOk=$catOk gkiOk=$gkiOk rootEnOk=$rootEnOk wikiOk=$wikiOk rmOk=$rmOk stOk=$stOk glOk=$glOk coreOk=$coreOk wikiUxOk=$wikiUxOk enUxOk=$enUxOk icoOk=$icoOk m1Ok=$m1Ok appVerOk=$appVerOk coreErrOk=$coreErrOk scanFixOk=$scanFixOk csvFixOk=$csvFixOk gsOk=$gsOk debSuOk=$debSuOk asbOk=$asbOk enAiRootOk=$enAiRootOk")
     }
     return ($catOk -and $gkiOk -and $rootEnOk -and $wikiOk -and $rmOk -and $stOk -and $glOk -and $coreOk -and $wikiUxOk -and $enUxOk -and $icoOk -and $m1Ok -and $appVerOk -and $coreErrOk -and $scanFixOk -and $csvFixOk -and $gsOk -and $debSuOk -and $asbOk -and $enAiRootOk)
+}
+
+Test-Case 'Расширение шаблонов app-presets.json до 20 групп (582 пакета) и 6 новых категорий' {
+    $cfg = Get-Content -LiteralPath (Join-Path $Root 'config\app-presets.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ([int]$cfg.version -lt 2 -or @($cfg.groups).Count -lt 20) { return $false }
+    $uniq = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($g in $cfg.groups) {
+        foreach ($pk in @($g.packages)) { if ($pk) { [void]$uniq.Add([string]$pk) } }
+    }
+    if ($uniq.Count -lt 580) { return $false }
+    foreach ($vPkg in @('wb.partners', 'ru.rt.video.app.mobile', 'gpm.tnt_premier', 'ru.start.androidmobile', 'ru.mts.books.droid', 'ru.mybook', 'ru.domclick.mortgage', 'ru.reso.app', 'ru.mts.mtstv', 'ru.docdoc.mobile')) {
+        if (-not $uniq.Contains($vPkg)) { return $false }
+    }
+    return (& {
+        $script:Root = $Root
+        . (Join-Path $Root 'lib\core.ps1')
+        . (Join-Path $Root 'lib\i18n.ps1')
+        . (Join-Path $Root 'lib\presets.ps1')
+        Reset-AppPresetsCache
+        foreach ($gid in @('vk_max_eco', 'work_business', 'crypto_web3', 'health_fitness', 'smart_home_iot', 'media_cinema_gaming')) {
+            $grp = Resolve-AppPresetGroup -GroupId $gid
+            if (-not $grp -or $grp.ExactSet.Count -lt 15) { return $false }
+        }
+        $vkMax = Resolve-AppPresetGroup -GroupId 'vk_max_eco'
+        $work = Resolve-AppPresetGroup -GroupId 'work_business'
+        $crypto = Resolve-AppPresetGroup -GroupId 'crypto_web3'
+        $health = Resolve-AppPresetGroup -GroupId 'health_fitness'
+        $iot = Resolve-AppPresetGroup -GroupId 'smart_home_iot'
+        $media = Resolve-AppPresetGroup -GroupId 'media_cinema_gaming'
+        return (
+            (Test-PackageMatchesPreset -Package 'ru.oneme.app' -Group $vkMax) -and
+            (Test-PackageMatchesPreset -Package 'ru.oneme.business' -Group $vkMax) -and
+            (Test-PackageMatchesPreset -Package 'ru.tensor.sbis.crm' -Group $work) -and
+            (Test-PackageMatchesPreset -Package 'com.ton_keeper' -Group $crypto) -and
+            (Test-PackageMatchesPreset -Package 'ru.mts.smartmed' -Group $health) -and
+            (Test-PackageMatchesPreset -Package 'io.homeassistant.companion.android' -Group $iot) -and
+            (Test-PackageMatchesPreset -Package 'top.rootu.lampa' -Group $media)
+        )
+    })
+}
+
+Test-Case 'vivo OriginOS 7 (V2405A): глобализация, 12-пунктный чеклист, AOD important/all, Enable-Gms и QuickScreens' {
+    Reset-Fake
+    $res = & {
+        $script:Root = $Root
+        $script:GuiActive = $false
+        $script:AdbPath = $Fake
+        $script:Serial = $null
+        $script:OptSerial = $null
+        . (Join-Path $Root 'lib\core.ps1'); Initialize-Paths
+        . (Join-Path $Root 'lib\device.ps1')
+        . (Join-Path $Root 'lib\journal.ps1')
+        . (Join-Path $Root 'lib\debloat.ps1')
+        . (Join-Path $Root 'lib\scan.ps1')
+        . (Join-Path $Root 'lib\presets.ps1')
+        . (Join-Path $Root 'lib\notify.ps1')
+        . (Join-Path $Root 'lib\battery.ps1')
+        . (Join-Path $Root 'lib\extras.ps1')
+        . (Join-Path $Root 'lib\wizard.ps1')
+        . (Join-Path $Root 'lib\globalize.ps1')
+        . (Join-Path $Root 'lib\analyzer.ps1')
+        . (Join-Path $Root 'lib\smartads.ps1')
+        . (Join-Path $Root 'lib\i18n.ps1'); . (Join-Path $Root 'lib\i18n-dict.ps1'); . (Join-Path $Root 'lib\i18n-extra.ps1')
+
+        # 1. Расширенный VivoHardBlock, VivoHardBlockPatterns и 76-строчный packages-vivo.csv
+        $vp = Get-DeviceProfile -Props @{
+            'ro.product.model' = 'V2405A'; 'ro.product.device' = 'PD2405'
+            'ro.product.brand' = 'vivo'; 'ro.product.manufacturer' = 'vivo'
+            'ro.build.display.id' = 'PD2405_A_17.2.14.2.W10'
+            'ro.vivo.os.build.display.id' = 'OriginOS 7'; 'ro.vivo.product.overseas' = 'no'
+        }
+        $hb = Get-FamilyHardBlock -Profile $vp
+        $hbp = @(Get-FamilyHardBlockPatterns -Profile $vp)
+        $csv = @(Import-Csv -LiteralPath (Join-Path $Root 'config\packages-vivo.csv') -Encoding UTF8)
+        if (-not ($hb.ContainsKey('com.vivo.nfcbaseapp') -and $hb.ContainsKey('com.vivo.fingerprint') -and $hb.ContainsKey('com.vivo.doubleinstance'))) { return $false }
+        if ($hbp.Count -lt 4 -or $csv.Count -lt 70) { return $false }
+        foreach ($r in $csv) {
+            if ($hb.ContainsKey($r.package)) { return $false }
+            foreach ($pat in $hbp) { if ($r.package -match $pat) { return $false } }
+        }
+
+        # 2. SetupWizardSummary, 12-пунктный GlobalizationStatus на дефолтном девайсе и round-trip AOD
+        Select-Device | Out-Null
+        $wiz = Get-SetupWizardSummary
+        if (-not $wiz -or ($wiz.MessengerPackages -notcontains 'org.telegram.messenger')) { return $false }
+        $gPyb = @(Get-GlobalizationStatus)
+        $aodPyb = $gPyb | Where-Object { $_.Id -eq 'vivo_aod' } | Select-Object -First 1
+        if ($gPyb.Count -ne 12 -or -not $aodPyb -or $aodPyb.StatusKind -ne 'NotNeeded') { return $false }
+
+        $null = Set-ToolSetting -Namespace 'secure' -Key 'allow_notification_applist_v3' -Value 'org.telegram.messenger;ru.sberbankmobile;'
+        $aodSt = Get-VivoAodWhitelistState
+        if ($aodSt.Key -ne 'allow_notification_applist_v3' -or -not $aodSt.ExistingSet.ContainsKey('org.telegram.messenger') -or -not $aodSt.ExistingSet.ContainsKey('ru.sberbankmobile')) { return $false }
+        Invoke-CnPushBoost -Apply -AodWhitelist -AodOnly # non-vivo guard должен безопасно вернуться
+
+        # 3. End-to-end на vivo7 mock profile
+        Reset-Fake
+        return (With-Device 'vivo7' {
+            $script:DeviceProfile = $null
+            $script:ScanRows = @{}
+            $null = Select-Device
+            $wizVivo = Get-SetupWizardSummary
+            if (-not $wizVivo -or ($wizVivo.MessengerPackages -notcontains 'org.telegram.messenger') -or ($wizVivo.MessengerPackages -notcontains 'ru.oneme.app')) { return $false }
+            $aodImp = @(Get-VivoAodCandidatePackages -Mode 'important')
+            $aodAll = @(Get-VivoAodCandidatePackages -Mode 'all')
+            if (($aodImp -notcontains 'org.telegram.messenger') -or ($aodImp -notcontains 'ru.oneme.app') -or ($aodImp -notcontains 'ru.sberbankmobile')) { return $false }
+            if (($aodImp -contains 'ru.ozon.app.android') -or ($aodImp -contains 'com.google.android.youtube')) { return $false }
+            if ($aodAll -notcontains 'ru.ozon.app.android') { return $false }
+
+            $null = Invoke-Sh 'pm disable-user --user 0 com.android.vending'
+            $stBefore = @(Get-GlobalizationStatus)
+            if (($stBefore | Where-Object { $_.Id -eq 'vivo_aod' }).StatusKind -ne 'Pending') { return $false }
+            if (($stBefore | Where-Object { $_.Id -eq 'linkwin' }).StatusKind -ne 'Pending') { return $false }
+            if (($stBefore | Where-Object { $_.Id -eq 'nfc' }).StatusKind -ne 'Pending') { return $false }
+
+            Enable-Gms
+            $idleNow = @(Get-DeviceIdleWhitelist)
+            if ($idleNow -notcontains 'com.android.vending') { return $false }
+
+            Invoke-VivoQuickScreen -Action 'battery'
+            Invoke-VivoQuickScreen -Action 'nfc'
+            Invoke-VivoQuickScreen -Action 'defaults'
+            Invoke-VivoQuickScreen -Action 'aod'
+            if (-not (Test-AmStartOk 'Starting: Intent\nStatus: ok')) { return $false }
+            if (Test-AmStartOk 'Starting: Intent\nError: Activity class does not exist.') { return $false }
+
+            Invoke-CnPushBoost -Apply -AodWhitelist -AodMode important -AodOnly
+            Invoke-GlobalizePreset -Apply
+            $stAfter = @(Get-GlobalizationStatus)
+            if (($stAfter | Where-Object { $_.Id -eq 'vivo_aod' }).StatusKind -ne 'Applied') { return $false }
+            if (($stAfter | Where-Object { $_.Id -eq 'linkwin' }).StatusKind -ne 'Applied') { return $false }
+            if (($stAfter | Where-Object { $_.Id -eq 'nfc' }).StatusKind -ne 'Applied') { return $false }
+            return $true
+        })
+    }
+    return [bool]$res
+}
+
+Test-Case 'AST New-UiFont/GUI, Вики vivo (05) и EN-локализация новых строк без кириллицы' {
+    $allPs = @((Get-Item -LiteralPath (Join-Path $Root 'toolkit.ps1'))) + @(Get-ChildItem -LiteralPath (Join-Path $Root 'lib') -Filter '*.ps1' -File)
+    $definedFuncs = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $uiFontAllowed = @('Size', 'Style', 'Mono')
+    $parsedAsts = @()
+    foreach ($pf in $allPs) {
+        $tok = $null; $errs = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($pf.FullName, [ref]$tok, [ref]$errs)
+        if ($errs -and $errs.Count -gt 0) { return $false }
+        $parsedAsts += @{ File = $pf.Name; Ast = $ast }
+        foreach ($fn in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
+            [void]$definedFuncs.Add($fn.Name)
+        }
+    }
+    foreach ($entry in $parsedAsts) {
+        foreach ($cmd in $entry.Ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true)) {
+            $name = $cmd.GetCommandName()
+            if (-not $name) { continue }
+            if ($name -eq 'New-UiFont') {
+                foreach ($el in $cmd.CommandElements) {
+                    if ($el -is [System.Management.Automation.Language.CommandParameterAst]) {
+                        if ($uiFontAllowed -notcontains $el.ParameterName) { return $false }
+                    }
+                }
+            }
+            if ($name -match '^(Gui-|Style-|New-Themed|New-Grid|New-UiFont|New-RestorePoint|Install-SinglePackageFile|Get-ScanRows)') {
+                if (-not $definedFuncs.Contains($name) -and $null -eq (Get-Command -Name $name -ErrorAction SilentlyContinue)) { return $false }
+            }
+        }
+    }
+
+    $wVivo = Get-Content -LiteralPath (Join-Path $Root 'docs\wiki\05-vivo-originos-guide.md') -Raw -Encoding UTF8
+    $wReadme = Get-Content -LiteralPath (Join-Path $Root 'docs\wiki\README.md') -Raw -Encoding UTF8
+    if ($wVivo -notmatch 'allow_notification_applist_v3' -or $wReadme -notmatch '05-vivo-originos-guide\.md') { return $false }
+
+    $wizTxt = Get-Content -LiteralPath (Join-Path $Root 'lib\wizard.ps1') -Raw -Encoding UTF8
+    if ($wizTxt -match "'Uninstall'" -or $wizTxt -match 'Get-ScanRows') { return $false }
+
+    return (& {
+        $script:Root = $Root
+        . (Join-Path $Root 'lib\core.ps1'); Initialize-Paths
+        . (Join-Path $Root 'lib\presets.ps1')
+        . (Join-Path $Root 'lib\globalize.ps1')
+        . (Join-Path $Root 'lib\i18n.ps1'); . (Join-Path $Root 'lib\i18n-dict.ps1'); . (Join-Path $Root 'lib\i18n-extra.ps1')
+        Set-Lang 'en'
+        Reset-AppPresetsCache
+        foreach ($g in (Get-AppPresetGroups)) {
+            if ($g.Title -match '\p{IsCyrillic}' -or $g.Description -match '\p{IsCyrillic}') { return $false }
+        }
+        $keys = @(
+            'Чеклист твиков глобализации (12 пунктов)', 'Полная глобализация ColorOS / OriginOS (без root)',
+            'vivo OriginOS: быстрые экраны настроек', 'OriginOS: белый список иконок уведомлений на AOD',
+            'Режим AOD-списка:', 'Только важные приложения (рекомендуется)', 'Все сторонние (-3)',
+            'Автозапуск и Связанный запуск', 'Батарея и режим ожидания во сне',
+            'Выдать WRITE_SECURE_SETTINGS для SetEdit', '6. vivo / OriginOS',
+            'Глобализация vivo OriginOS / FuntouchOS (обзор)', 'Базовая глобализация vivo OriginOS (без root) выполнена.',
+            'Часы, браслеты и наушники', 'Питание и режим ожидания во сне (vivo OriginOS)',
+            'Настройки NFC-оплаты (vivo OriginOS)', 'Приложения по умолчанию (vivo OriginOS)',
+            'Настройки экрана и AOD (vivo OriginOS)', 'Разрешение WRITE_SECURE_SETTINGS для SetEdit',
+            'HeySynergy отсутствует или отключён, Link to Windows настроен',
+            'nfc_payment_foreground=1, vivo Pay / UnionPay TSM отключены или отсутствуют',
+            'Режим -AodOnly предназначен только для vivo / iQOO (OriginOS).',
+            ' [Только ColorOS / OriginOS]', ' [Только vivo / iQOO]',
+            'V-Appstore (Настройки)', 'Браузер vivo (Настройки)'
+        )
+        foreach ($k in $keys) {
+            if ((T $k) -match '\p{IsCyrillic}') { Write-Host "DBG_LEAK: $k -> $(T $k)"; return $false }
+        }
+        if ((T '  Белый список AOD (secure/allow_notification_applist_v3, режим: важные приложения): в списке 2, целевых: 5, отсутствует: 3') -match '\p{IsCyrillic}') { return $false }
+        if ((T '  Левый экран (HiBoard): сейчас 1, нужно 0') -match '\p{IsCyrillic}') { return $false }
+        Set-Lang 'ru'
+        Reset-AppPresetsCache
+        return $true
+    })
 }
 
 Write-Host ''

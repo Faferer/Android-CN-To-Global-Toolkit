@@ -3,6 +3,7 @@
 
 $script:TestedModels = @{
     'PYB110' = 'OnePlus 16'
+    'V2405A' = 'vivo X200 Pro'
 }
 
 # Особенности конкретных сборок: пакет, который нельзя трогать, и причина.
@@ -85,7 +86,38 @@ $script:VivoHardBlock = @{
     'com.vivo.pushservice'       = 'Служба push-уведомлений vivo'
     'com.vivo.setupwizard'       = 'Мастер первоначальной настройки vivo'
     'com.vivo.systemuiplugin'    = 'Плагин системного интерфейса OriginOS (шторка и уведомления)'
+    'com.vivo.faceunlock'        = 'Разблокировка по лицу vivo'
+    'com.vivo.faceui'            = 'Интерфейс распознавания лица vivo'
+    'com.bbk.facewake'           = 'Пробуждение по лицу vivo'
+    'com.vivo.fingerprint'       = 'Сканер отпечатков пальцев vivo'
+    'com.vivo.fingerprintui'     = 'Интерфейс сканера отпечатков vivo'
+    'com.vivo.fingerprintvit'    = 'Сервис биометрии отпечатков vivo'
+    'com.vivo.nfcbaseapp'        = 'Системная служба NFC vivo (отключение ломает бесконтактную оплату)'
+    'com.vivo.seservice'         = 'Служба Secure Element (NFC / ключи) vivo'
+    'com.vivo.doubleinstance'    = 'Клонирование приложений vivo'
+    'com.vivo.xspace'            = 'Скрытое пространство XSpace vivo'
+    'com.iqoo.powersaving'       = 'Системное энергосбережение vivo / iQOO'
+    'com.bbk.SuperPowerSave'     = 'Режим суперэнергосбережения vivo'
+    'com.vivo.devicepower'       = 'Служба питания устройства vivo'
+    'com.vivo.telephonyapp'      = 'Телефония и звонки vivo'
+    'com.vivo.recents'           = 'Экран недавних приложений OriginOS'
+    'com.vivo.upslide'           = 'Центр управления (свайп) OriginOS'
+    'com.vivo.frameworkui'       = 'Системные компоненты интерфейса vivo'
+    'com.vivo.basemanager'       = 'Базовый менеджер системы vivo'
+    'com.vivo.epm'               = 'Системный монитор исключений vivo'
+    'com.vivo.sps'               = 'Системная служба питания vivo (SPS)'
+    'com.vivo.secime.service'    = 'Защищённая клавиатура ввода паролей vivo'
+    'com.vivo.alphacamera'       = 'Системная камера vivo'
+    'com.vivo.nightpearl'        = 'Подсветка и индикация экрана/AOD vivo (NightPearl)'
 }
+
+$script:VivoHardBlockPatterns = @(
+    '\.overlay$',
+    '^android\.overlay\.vivoresrro',
+    '^com\.vivo\.fingerprint',
+    '^com\.vivo\.faceunlock',
+    '^com\.vivo\.connbase\.sysui'
+)
 
 function Get-DeviceProfile {
     param($Props)
@@ -347,6 +379,7 @@ function Get-FamilyHardBlockPatterns {
     param($Profile)
     if (-not $Profile) { return @() }
     if ($Profile.RomFamily -in @('hyperos', 'miui')) { return $script:XiaomiHardBlockPatterns }
+    if ($Profile.IsVivo -or $Profile.Family -eq 'vivo / iQOO') { return $script:VivoHardBlockPatterns }
     return @()
 }
 

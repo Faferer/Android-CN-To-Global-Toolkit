@@ -91,6 +91,14 @@ $XiaomiSystem = @(
 )
 $XiaomiThird = @('com.xiaomi.market', 'com.taobao.taobao', 'com.taobao.idlefish', 'org.telegram.messenger', 'com.example.game')
 
+$Vivo7System = @(
+    'com.android.settings', 'com.android.systemui', 'com.android.phone',
+    'com.google.android.gms', 'com.google.android.gsf', 'com.android.vending',
+    'com.google.android.googlequicksearchbox', 'com.vivo.pay', 'com.vivo.quickpay', 'com.vivo.hiboard'
+)
+$Vivo7Third = @('org.telegram.messenger', 'ru.oneme.app', 'ru.sberbankmobile', 'ru.ozon.app.android', 'com.google.android.youtube', 'com.microsoft.appmanager')
+$Vivo7All = $Vivo7System + $Vivo7Third
+
 if ($Variant -in @('hyperos', 'hyperos-eea')) {
     $all = $XiaomiAll
     $system = $XiaomiSystem
@@ -100,6 +108,10 @@ if ($Variant -in @('hyperos', 'hyperos-eea')) {
         $system = @($system | Where-Object { $_ -ne 'com.xiaomi.market' })
         $thirdParty = @($thirdParty | Where-Object { $_ -ne 'com.xiaomi.market' })
     }
+} elseif ($Variant -eq 'vivo7') {
+    $all = $Vivo7All
+    $system = $Vivo7System
+    $thirdParty = $Vivo7Third
 } else {
     $all = $ColorOsAll
     $system = $ColorOsSystem
@@ -229,6 +241,20 @@ function Get-FakeProps {
                 'ro.build.version.release' = '15'; 'ro.build.version.sdk' = '35'
                 'ro.boot.verifiedbootstate' = 'green'; 'ro.boot.flash.locked' = '1'
                 'ro.build.fingerprint' = 'vivo/V2417A/PD2417:15/AP3A/1:user/release-keys'
+                'persist.sys.locale' = 'zh-CN'
+            }
+        }
+        'vivo7' {
+            return @{
+                'ro.product.brand' = 'vivo'; 'ro.product.manufacturer' = 'vivo'
+                'ro.product.model' = 'V2405A'; 'ro.product.device' = 'PD2405'
+                'ro.build.display.id' = 'PD2405_A_17.2.14.2.W10'
+                'ro.vivo.os.build.display.id' = 'OriginOS 7'
+                'ro.vivo.os.version' = '17.0'
+                'ro.vivo.product.overseas' = 'no'
+                'ro.build.version.release' = '17'; 'ro.build.version.sdk' = '37'
+                'ro.boot.verifiedbootstate' = 'green'; 'ro.boot.flash.locked' = '1'
+                'ro.build.fingerprint' = 'vivo/PD2405/PD2405:17/release-keys'
                 'persist.sys.locale' = 'zh-CN'
             }
         }
@@ -424,9 +450,13 @@ if ($cmd -match '^settings get (\S+) (\S+)') {
 if ($cmd -match '^settings put (\S+) supportIndicatorEntryMenu (\S+)') { $state.search = [int]$Matches[2]; Save-State; return }
 if ($cmd -match '^settings delete (\S+) supportIndicatorEntryMenu') { $state.search = -1; Save-State; return }
 if ($cmd -match '^settings put (\S+) speech_assist_power_wakeup (\S+)') { $state.power = [int]$Matches[2]; Save-State; return }
-if ($cmd -match '^settings put (\S+) (\S+) (\S+)$') {
+if ($cmd -match '^settings put (\S+) (\S+) (.+)$') {
     $sk = $Matches[1] + ' ' + $Matches[2]
-    $state.settings | Add-Member -NotePropertyName $sk -NotePropertyValue $Matches[3] -Force
+    $sVal = $Matches[3].Trim()
+    if ($sVal.Length -ge 2 -and $sVal.StartsWith("'") -and $sVal.EndsWith("'")) {
+        $sVal = $sVal.Substring(1, $sVal.Length - 2).Replace("'\''", "'")
+    }
+    $state.settings | Add-Member -NotePropertyName $sk -NotePropertyValue $sVal -Force
     Save-State
     return
 }
@@ -711,14 +741,19 @@ if ($cmd -match '^pm disable-user[^\s]*\s+.*?([A-Za-z0-9_.]+)\s*$') {
         Write-Output 'java.lang.SecurityException: Cannot disable system packages'
         return
     }
-    if ($disabled -notcontains $p) { $state.disabled = @($disabled + $p) }
+    $dList = New-Object System.Collections.Generic.List[string]
+    foreach ($x in @($disabled)) { if ($x -and -not $dList.Contains([string]$x)) { [void]$dList.Add([string]$x) } }
+    if (-not $dList.Contains($p)) { [void]$dList.Add($p) }
+    $state.disabled = [string[]]$dList.ToArray()
     Save-State
     Write-Output 'Package new state: disabled-user'
     return
 }
 if ($cmd -match '^pm enable[^\s]*\s+.*?([A-Za-z0-9_.]+)\s*$') {
     $p = $Matches[1]
-    $state.disabled = @($disabled | Where-Object { $_ -ne $p })
+    $dList = New-Object System.Collections.Generic.List[string]
+    foreach ($x in @($disabled)) { if ($x -and [string]$x -ne $p -and -not $dList.Contains([string]$x)) { [void]$dList.Add([string]$x) } }
+    $state.disabled = [string[]]$dList.ToArray()
     Save-State
     Write-Output 'Package new state: enabled'
     return
