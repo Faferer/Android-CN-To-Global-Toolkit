@@ -3551,7 +3551,7 @@ function Gui-CatalogDialog {
                             try {
                                 $fPath = Get-CatalogFile -Item $oi
                                 $instRes = Install-LocalApkFile -ApkPath $fPath -AllowAlreadyNewer
-                                if ($instRes -eq 'AlreadyNewer') {
+                                if ('AlreadyNewer' -eq [string]$instRes) {
                                     Ok (([string]$oi.title) + ': на телефоне уже установлена более новая версия (оставлена без изменений)')
                                 } else {
                                     Ok (([string]$oi.title) + ' установлен / обновлён')

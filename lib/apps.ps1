@@ -809,13 +809,29 @@ function Resolve-CatalogDownloadUrl {
         'github_release' {
             $repo = [string]$Item.repo
             if ($repo -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { throw ('Некорректный репозиторий: ' + $repo) }
-            $api = 'https://api.github.com/repos/' + $repo + '/releases/latest'
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-            $rel = Invoke-RestMethod -Uri $api -TimeoutSec 30 -Headers @{ 'User-Agent' = 'OnePlus16-Toolkit'; 'Accept' = 'application/vnd.github+json' }
+            $hdr = @{ 'User-Agent' = 'OnePlus16-Toolkit'; 'Accept' = 'application/vnd.github+json' }
             $rx = [string]$Item.asset_regex
-            foreach ($a in @($rel.assets)) {
-                if (-not $rx -or ([string]$a.name -match $rx)) {
-                    return [string]$a.browser_download_url
+            $allowPre = [bool]($Item.allow_prerelease)
+            if (-not $allowPre) {
+                try {
+                    $api = 'https://api.github.com/repos/' + $repo + '/releases/latest'
+                    $rel = Invoke-RestMethod -Uri $api -TimeoutSec 30 -Headers $hdr
+                    foreach ($a in @($rel.assets)) {
+                        if (-not $rx -or ([string]$a.name -match $rx)) {
+                            return [string]$a.browser_download_url
+                        }
+                    }
+                } catch { }
+            }
+            $relsApi = 'https://api.github.com/repos/' + $repo + '/releases?per_page=10'
+            $rels = Invoke-RestMethod -Uri $relsApi -TimeoutSec 30 -Headers $hdr
+            foreach ($r in @($rels)) {
+                if (-not $allowPre -and [bool]$r.prerelease) { continue }
+                foreach ($a in @($r.assets)) {
+                    if (-not $rx -or ([string]$a.name -match $rx)) {
+                        return [string]$a.browser_download_url
+                    }
                 }
             }
             throw ('В последнем релизе ' + $repo + ' не найден подходящий файл.')
@@ -1266,7 +1282,7 @@ function Invoke-AppsCli {
                 }
             } else {
                 $instRes = Install-LocalApkFile -ApkPath $file -AllowAlreadyNewer
-                if ($instRes -eq 'AlreadyNewer') {
+                if ('AlreadyNewer' -eq [string]$instRes) {
                     Ok ($itemTitle + ': на телефоне уже установлена более новая версия (оставлена без изменений)')
                 } else {
                     Ok ($itemTitle + ' установлен / обновлён')
@@ -1347,7 +1363,7 @@ function Invoke-ReplaceCli {
         try {
             $file = Get-CatalogFile -Item $it
             $instRes = Install-LocalApkFile -ApkPath $file -AllowAlreadyNewer
-            if ($instRes -eq 'AlreadyNewer') {
+            if ('AlreadyNewer' -eq [string]$instRes) {
                 Ok ($it.title + ': на телефоне уже установлена более новая версия (оставлена без изменений)')
             } else {
                 Ok ($it.title + ' установлен / обновлён')
@@ -1480,7 +1496,7 @@ function Invoke-GlobalStockReplace {
             } else {
                 $res = Install-LocalApkFile -ApkPath $f -AllowAlreadyNewer
             }
-            if ($res -eq 'AlreadyNewer') {
+            if ('AlreadyNewer' -eq [string]$res) {
                 $alreadyNewer++
                 Ok ((T $x.Title) + ': на телефоне уже установлена более новая версия (оставлена без изменений)')
             } else {

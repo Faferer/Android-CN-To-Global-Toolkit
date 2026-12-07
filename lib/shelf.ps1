@@ -125,7 +125,7 @@ function Invoke-ShelfCli {
             $installedOk = $false
             try {
                 $res = Install-LocalApkFile -ApkPath $apk -AllowAlreadyNewer
-                if ($res -eq 'AlreadyNewer') {
+                if ('AlreadyNewer' -eq [string]$res) {
                     Warn 'На телефоне уже стоит более новая системная версия (/product) — глобальный Shelf не встал (VERSION_DOWNGRADE).'
                     Say '  Даже с Temp-Root подмена через bind-mount на CN ColorOS 17 вызывает конфликт подписи/кеша; для отключения ленты используйте shelf -Mode off.'
                 } else {
