@@ -82,6 +82,7 @@ function Show-Help {
         '  toolkit.cmd ads [-Apply] [-Remove]      реклама ColorOS / Xiaomi / vivo / Samsung'
         '  toolkit.cmd autostart                   открыть экран автозапуска Xiaomi / vivo'
         '  toolkit.cmd globalize [-Apply]          безопасная глобализация ColorOS (без root)'
+        '  toolkit.cmd globalstock [-Apply]        замена CN-стока на глобальные аналоги 1:1 (без CN)'
         '  toolkit.cmd apkcheck                    отключить китайскую проверку APK'
         '  toolkit.cmd nfc                         приоритет NFC-оплаты (Mir Pay / SberPay)'
         '  toolkit.cmd linkwin                     исправить работу Link to Windows'
@@ -234,6 +235,10 @@ try {
         }
         'globalize' {
             Invoke-GlobalizePreset -Apply:(Has-Opt 'apply')
+        }
+        'globalstock' {
+            $gsIds = Split-List $Opt['id']
+            Invoke-GlobalStockReplace -Apply:(Has-Opt 'apply') -Ids $gsIds
         }
         'locale' {
             $langVal = if ($Opt['lang']) { [string]$Opt['lang'] } else { 'ru-RU' }

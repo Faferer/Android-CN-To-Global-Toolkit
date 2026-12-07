@@ -1176,3 +1176,119 @@ function Invoke-ReplaceCli {
     if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
     if ($failed -gt 0) { Warn ('Не удалось: ' + $failed) }
 }
+
+function Get-GlobalStockReplacements {
+    <#
+    .SYNOPSIS
+      Возвращает список глобальных стоковых замен 1:1 (ColorOS Global Pack для OPPO/OnePlus/realme, Google/Global аналоги для HyperOS и OriginOS).
+    #>
+    param($Profile = $null)
+    if (-not $Profile) { $Profile = Get-DeviceProfile }
+    if ($Profile.IsColorOs) {
+        return @(
+            @{ Id = 'pack_calculator2';       Title = 'Калькулятор ColorOS Global (1:1)';        CnPkg = 'com.coloros.calculator';      SamePkg = $true;  SafeKeepCn = $true;  Role = '' }
+            @{ Id = 'pack_oppocompass2';      Title = 'Компас ColorOS Global (1:1)';             CnPkg = 'com.coloros.compass2';        SamePkg = $true;  SafeKeepCn = $true;  Role = '' }
+            @{ Id = 'pack_smartsidebar';      Title = 'Умная боковая панель Global (1:1)';       CnPkg = 'com.coloros.smartsidebar';    SamePkg = $true;  SafeKeepCn = $true;  Role = '' }
+            @{ Id = 'pack_clock';             Title = 'Часы ColorOS Global (1:1)';               CnPkg = 'com.coloros.alarmclock';      SamePkg = $true;  SafeKeepCn = $true;  Role = '' }
+            @{ Id = 'pack_oppoweather2';      Title = 'Погода ColorOS Global (1:1)';             CnPkg = 'com.coloros.weather2';        SamePkg = $true;  SafeKeepCn = $true;  Role = '' }
+            @{ Id = 'pack_filemanager';       Title = 'Файлы ColorOS Global (1:1)';              CnPkg = 'com.coloros.filemanager';     SamePkg = $true;  SafeKeepCn = $true;  Role = '' }
+            @{ Id = 'pack_newsoundrecorder';  Title = 'Диктофон ColorOS Global (1:1)';           CnPkg = 'com.coloros.soundrecorder';   SamePkg = $true;  SafeKeepCn = $true;  Role = '' }
+            @{ Id = 'pack_opponote2';         Title = 'Заметки ColorOS Global (1:1)';            CnPkg = 'com.coloros.note';            SamePkg = $true;  SafeKeepCn = $true;  Role = '' }
+            @{ Id = 'pack_assistantscreen';   Title = 'Shelf / Экран -1 Global (если версия >= CN)'; CnPkg = 'com.coloros.assistantscreen'; SamePkg = $true; SafeKeepCn = $true; Role = '' }
+            @{ Id = 'pack_calendar';          Title = 'Календарь ColorOS Global';                CnPkg = 'com.coloros.calendar';        SamePkg = $false; SafeKeepCn = $false; Role = '' }
+            @{ Id = 'chrome';                 Title = 'Google Chrome (замена HeyTap Browser)';   CnPkg = 'com.heytap.browser';          SamePkg = $false; SafeKeepCn = $false; Role = 'BROWSER' }
+        )
+    }
+    if ($Profile.IsXiaomi) {
+        return @(
+            @{ Id = 'chrome';           Title = 'Google Chrome (замена Mi Browser)';      CnPkg = 'com.android.browser';   SamePkg = $false; SafeKeepCn = $false; Role = 'BROWSER' }
+            @{ Id = 'gcalendar';        Title = 'Google Календарь';                       CnPkg = 'com.android.calendar';  SamePkg = $false; SafeKeepCn = $true;  Role = '' }
+            @{ Id = 'gcontacts';        Title = 'Google Контакты';                        CnPkg = 'com.android.contacts';  SamePkg = $false; SafeKeepCn = $true;  Role = '' }
+            @{ Id = 'gfiles';           Title = 'Files by Google';                        CnPkg = 'com.android.fileexplorer'; SamePkg = $false; SafeKeepCn = $true; Role = '' }
+            @{ Id = 'fossify_notes';    Title = 'Fossify Notes (замена Mi Notes)';        CnPkg = 'com.miui.notes';        SamePkg = $false; SafeKeepCn = $true;  Role = '' }
+            @{ Id = 'gboard';           Title = 'Gboard (замена CN-клавиатуры)';          CnPkg = 'com.iflytek.inputmethod'; SamePkg = $false; SafeKeepCn = $false; Role = '' }
+        )
+    }
+    if ($Profile.IsVivo) {
+        return @(
+            @{ Id = 'chrome';           Title = 'Google Chrome (замена vivo Browser)';    CnPkg = 'com.vivo.browser';      SamePkg = $false; SafeKeepCn = $false; Role = 'BROWSER' }
+            @{ Id = 'gcalendar';        Title = 'Google Календарь';                       CnPkg = 'com.bbk.calendar';      SamePkg = $false; SafeKeepCn = $true;  Role = '' }
+            @{ Id = 'gcontacts';        Title = 'Google Контакты';                        CnPkg = 'com.android.contacts';  SamePkg = $false; SafeKeepCn = $true;  Role = '' }
+            @{ Id = 'gfiles';           Title = 'Files by Google';                        CnPkg = 'com.android.filemanager'; SamePkg = $false; SafeKeepCn = $true; Role = '' }
+            @{ Id = 'fossify_notes';    Title = 'Fossify Notes';                          CnPkg = 'com.android.notes';     SamePkg = $false; SafeKeepCn = $true;  Role = '' }
+            @{ Id = 'gboard';           Title = 'Gboard (замена CN-клавиатуры)';          CnPkg = 'com.baidu.input_vivo';  SamePkg = $false; SafeKeepCn = $false; Role = '' }
+        )
+    }
+    return @(
+        @{ Id = 'chrome';    Title = 'Google Chrome';   CnPkg = ''; SamePkg = $false; SafeKeepCn = $true; Role = 'BROWSER' }
+        @{ Id = 'gboard';    Title = 'Gboard';          CnPkg = ''; SamePkg = $false; SafeKeepCn = $true; Role = '' }
+        @{ Id = 'gcalendar'; Title = 'Google Календарь'; CnPkg = ''; SamePkg = $false; SafeKeepCn = $true; Role = '' }
+        @{ Id = 'gfiles';    Title = 'Files by Google'; CnPkg = ''; SamePkg = $false; SafeKeepCn = $true; Role = '' }
+    )
+}
+
+function Invoke-GlobalStockReplace {
+    <#
+    .SYNOPSIS
+      Устанавливает глобальные стоковые аналоги (1:1 без китайского языка) и при необходимости отключает CN-дубли.
+    #>
+    param(
+        [switch]$Apply,
+        [string[]]$Ids = @(),
+        [switch]$SkipAssistant
+    )
+    Ensure-Device
+    $profile = Get-DeviceProfile
+    if ($profile.IsColorOs -and -not (Test-Path -LiteralPath (Join-Path $script:DataDir 'global-pack-index.json'))) {
+        try { [void](Update-GlobalPackIndex) } catch { Warn ('Не удалось загрузить индекс Global Pack: ' + $_.Exception.Message) }
+    }
+    $catalog = @(Get-AppCatalog)
+    $catMap = @{}
+    foreach ($ci in $catalog) { $catMap[[string]$ci.id] = $ci }
+    $items = @(Get-GlobalStockReplacements -Profile $profile)
+    if ($SkipAssistant) { $items = @($items | Where-Object { $_.Id -ne 'pack_assistantscreen' }) }
+    if ($Ids -and $Ids.Count -gt 0) { $items = @($items | Where-Object { $_.Id -in $Ids }) }
+
+    Head ('Глобальные стоковые аналоги 1:1 (' + $profile.Family + ')')
+    if (-not $Apply) {
+        foreach ($x in $items) {
+            $modeTag = if ($x.SamePkg) { '[1:1 обновление]' } else { '[установка + замена CN]' }
+            $avail = if ($catMap.ContainsKey($x.Id)) { 'доступен' } else { 'обновите Global Pack' }
+            Say ('  ' + ([string]$x.Id).PadRight(22) + (T $modeTag).PadRight(24) + (T $x.Title) + ' (' + (T $avail) + ')')
+        }
+        Say ''
+        Say '  Применить все доступные: .\toolkit.ps1 globalstock -Apply'
+        return
+    }
+
+    $installed = 0; $alreadyNewer = 0; $failed = 0
+    foreach ($x in $items) {
+        $catIt = $catMap[$x.Id]
+        if (-not $catIt) {
+            Warn ('Пропуск ' + $x.Id + ' — позиция не найдена в индексе (выполните Update-GlobalPackIndex).')
+            continue
+        }
+        try {
+            $f = Get-CatalogFile -Item $catIt
+            $res = Install-LocalApkFile -ApkPath $f -AllowAlreadyNewer
+            if ($res -eq 'AlreadyNewer') {
+                $alreadyNewer++
+                Ok ((T $x.Title) + ': на телефоне уже установлена более новая версия (оставлена без изменений)')
+            } else {
+                $installed++
+                Ok ((T $x.Title) + ' установлен / обновлён')
+            }
+            if ($x.Role) {
+                Invoke-Sh ('cmd role add-role-holder --user 0 android.app.role.' + $x.Role + ' ' + [string]$catIt.package) -AllowFail | Out-Null
+            }
+            if (-not $x.SamePkg -and -not $x.SafeKeepCn -and $x.CnPkg) {
+                [void](Invoke-PackageToggleBatch -Packages @([string]$x.CnPkg) -Action 'Disable' -Reason 'globalstock' -Note ('заменён на ' + [string]$catIt.title))
+            }
+        } catch {
+            $failed++
+            Bad ($x.Id + ' — ' + $_.Exception.Message)
+        }
+    }
+    Say ''
+    Ok ('Глобальные аналоги применены: обновлено/установлено = ' + $installed + ', уже актуальных = ' + $alreadyNewer + $(if ($failed -gt 0) { ', ошибок = ' + $failed } else { '' }))
+}

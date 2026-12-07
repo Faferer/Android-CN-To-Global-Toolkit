@@ -355,15 +355,22 @@ function Gui-SetupWizardDialog {
                 $body.Controls.AddRange(@($info, $chkT2, $btnClean))
             }
             3 {
-                $lblStep.Text = (T 'Шаг 3 из 5: Базовая глобализация и DNS без рекламы')
-                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point(10, 10); $info.Size = New-Object Drawing.Size((S 690), (S 70))
-                $info.Text = (T 'Применяет настройки оболочки без root: отключение рекламы/аналитики, отключение проверки APK, фиксы NFC (Mir Pay/SberPay), Link to Windows, поиск по точкам и Private DNS.')
-                $chkDns = New-Object System.Windows.Forms.CheckBox; $chkDns.Text = (T 'Включить AdGuard Private DNS (dns.adguard-dns.com)'); $chkDns.Checked = $true; $chkDns.AutoSize = $true; $chkDns.Location = New-Object Drawing.Point(10, (S 95))
+                $lblStep.Text = (T 'Шаг 3 из 5: Язык системы, глобализация и DNS без рекламы')
+                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point(10, 10); $info.Size = New-Object Drawing.Size((S 690), (S 66))
+                $info.Text = (T 'Применяет настройки оболочки без root: отключение рекламы/аналитики, проверка APK, фиксы NFC (Mir Pay/SberPay), Link to Windows, поиск по точкам и Private DNS (герцовка Авто LTPO сохраняется).')
+                $lblLoc = New-Object System.Windows.Forms.Label; $lblLoc.Text = (T 'Язык системы:'); $lblLoc.AutoSize = $true; $lblLoc.Location = New-Object Drawing.Point(10, (S 86))
+                $cmbLoc = New-Object System.Windows.Forms.ComboBox; $cmbLoc.DropDownStyle = 'DropDownList'; $cmbLoc.Width = (S 230); $cmbLoc.Location = New-Object Drawing.Point((S 130), (S 82)); $cmbLoc.BackColor = $th.Panel; $cmbLoc.ForeColor = $th.Text; $cmbLoc.FlatStyle = 'Flat'
+                [void]$cmbLoc.Items.AddRange(@((T 'Не менять (текущий)'), 'Русский (ru-RU)', 'English (en-US)'))
+                $cmbLoc.SelectedIndex = 0
+                $chkDns = New-Object System.Windows.Forms.CheckBox; $chkDns.Text = (T 'Включить AdGuard Private DNS (dns.adguard-dns.com)'); $chkDns.Checked = $true; $chkDns.AutoSize = $true; $chkDns.Location = New-Object Drawing.Point(10, (S 118))
                 $btnGlob = New-Object System.Windows.Forms.Button; Style-ModalButton $btnGlob 'Применить глобализацию без root' -Width 280 -Accent
-                $btnGlob.Location = New-Object Drawing.Point(10, (S 135))
+                $btnGlob.Location = New-Object Drawing.Point(10, (S 154))
                 $btnGlob.Add_Click({
                     try {
+                        $locIdx = $cmbLoc.SelectedIndex
                         Gui-Run 'Глобализация (Мастер)' {
+                            if ($locIdx -eq 1) { Invoke-Sh 'settings put system system_locales ru-RU' -AllowFail | Out-Null; Ok 'Локаль системы: ru-RU' }
+                            elseif ($locIdx -eq 2) { Invoke-Sh 'settings put system system_locales en-US' -AllowFail | Out-Null; Ok 'Локаль системы: en-US' }
                             Invoke-GlobalizePreset -Apply
                             if ($chkDns.Checked) { Invoke-NetCli -Dns 'dns.adguard-dns.com' -NoScan -Apply }
                             Gui-FillRestore
@@ -371,7 +378,7 @@ function Gui-SetupWizardDialog {
                         $lblStatus.Text = (T 'Глобализация и DNS применены!'); $lblStatus.ForeColor = $th.Ok
                     } catch { $lblStatus.Text = $_.Exception.Message; $lblStatus.ForeColor = $th.Bad }
                 })
-                $body.Controls.AddRange(@($info, $chkDns, $btnGlob))
+                $body.Controls.AddRange(@($info, $lblLoc, $cmbLoc, $chkDns, $btnGlob))
             }
             4 {
                 $lblStep.Text = (T 'Шаг 4 из 5: Установка стартовых FOSS / Global приложений')
@@ -1065,10 +1072,10 @@ function Gui-DisplayTweaksDialog {
     $lay.Controls.Add($flow, 0, 1)
 
     $maxHzText = if ($caps -and $caps.MaxHz -gt 0) {
-        if ($caps.SupportsHighHz) { "Макс. частота матрицы ($($caps.MaxHz) Гц)  [Постоянно]" }
+        if ($caps.SupportsHighHz) { "Макс. частота матрицы ($($caps.MaxHz) Гц)  [Выше расход АКБ]" }
         else { "Макс. частота ($($caps.MaxHz) Гц — не требуется, только 60 Гц)" }
     } else {
-        'Макс. частота экрана (по матрице устройства)  [Постоянно]'
+        'Макс. частота экрана (по матрице устройства)  [Выше расход АКБ]'
     }
     $maxHzOn = (-not $caps) -or $caps.SupportsHighHz -or ($caps.MaxHz -eq 0)
     $feedNeeded = (-not $caps) -or ($caps.FeedActiveCount -gt 0)
@@ -1083,8 +1090,8 @@ function Gui-DisplayTweaksDialog {
     foreach ($btnDef in @(
         @{ Text = 'Ускорить анимации (0.5x)  [Постоянно]'; Act = 'anim05'; Acc = $true; On = $true; Hint = 'Меняет window / transition / animator scale на 0.5x через settings global. Сохраняется после перезагрузки до смены вручную.' },
         @{ Text = 'Вернуть анимации (1.0x)  [Постоянно]'; Act = 'anim10'; Acc = $false; On = $true; Hint = 'Возвращает стандартную скорость анимаций Android (1.0x). Сохраняется после перезагрузки.' },
-        @{ Text = $maxHzText; Act = 'maxhz'; Acc = $true; On = $maxHzOn; Hint = 'Читает supportedModes из dumpsys display и ставит min/peak_refresh_rate на реальный максимум вашей матрицы (60/90/120/144 Гц). Сохраняется после ребута, но LTPO/энергосбережение могут снижать частоту в простое.' },
-        @{ Text = 'Вернуть Авто-герцовку (адаптивную)  [Постоянно]'; Act = 'autohz'; Acc = $false; On = $true; Hint = 'Удаляет ручное переопределение min/peak_refresh_rate и возвращает заводскую адаптивную герцовку. Сохраняется постоянно.' },
+        @{ Text = $maxHzText; Act = 'maxhz'; Acc = $false; On = $maxHzOn; Hint = 'Принудительно фиксирует min/peak_refresh_rate на максимуме матрицы (например 144/185 Гц). ВНИМАНИЕ: увеличивает расход АКБ по сравнению со штатной LTPO-авточастотой.' },
+        @{ Text = 'Вернуть Авто-герцовку (LTPO / рекомендуется для АКБ)  [Постоянно]'; Act = 'autohz'; Acc = $true; On = $true; Hint = 'Удаляет ручное переопределение min/peak_refresh_rate и возвращает заводскую адаптивную LTPO-герцовку (оптимальный баланс плавности и автономности). Сохраняется постоянно.' },
         @{ Text = $feedText; Act = 'feed_off'; Acc = $true; On = $feedNeeded; Hint = 'Отключает китайскую/фирменную ленту слева (Breeno Feed, OriginOS Minus Screen, Mi Minus Screen, Samsung Free) с точкой восстановления. Сохраняется постоянно, но может вернуться после крупного OTA.' },
         @{ Text = 'Включить Wi-Fi ADB (TCP 5555)  [До перезагрузки]'; Act = 'wifi_adb_on'; Acc = $true; On = $true; Hint = 'Открывает отладку по Wi-Fi (adb tcpip 5555 + adb connect). ДЕЙСТВУЕТ ТОЛЬКО ДО ПЕРЕЗАГРУЗКИ ТЕЛЕФОНА — после ребута нужно включить снова по кабелю.' },
         @{ Text = 'Открыть Параметры разработчика  [Однократно]'; Act = 'dev_menu'; Acc = $false; On = $true; Hint = 'Открывает системный экран Параметров разработчика на телефоне для ручных тумблеров (OEM Unlock, USB-отладка и т.п.).' },
@@ -1788,7 +1795,8 @@ function Gui-WikiDialog {
             Body  = (
                 (T '• Отладка по USB + Передача файлов (MTP) — обязательны. Пункты «Мониторинг разрешений» и «Тайм-аут ADB» — опциональны (если их нет на ColorOS 17, пропустите).') + "`r`n" +
                 (T '• Ответ «new state: default» — не поломка кабеля, а защита Android 17 для системных пакетов без root (используйте Shizuku + Canta или Умную рекламорезку).') + "`r`n" +
-                (T '• Убрать «Экран -1» (Quick Glance) за 5 сек: зажмите пустое место рабочего стола -> Ещё -> выключите «Экран -1».') + "`r`n" +
+                (T '• Убрать «Экран -1» (Quick Glance) за 5 сек: зажмите пустое место рабочего стола -> Ещё -> выключите «Экран -1» (на ColorOS 17 без root китайские карточки из Breeno Feed не вырезать — глобальный AssistantScreen можно прошить только через Temp-Root bind-mount).') + "`r`n" +
+                (T '• Глобальные аналоги 1:1 (кнопка «Глобальные стоковые аналоги 1:1» на вкладке Сервис): ставит глобальные Часы, Погоду, Калькулятор, Компас, Файлы, Диктофон, Панель, Chrome/Календарь без китайского языка.') + "`r`n" +
                 (T '• ColorGoogle (только ColorOS CN): кнопка Search на рабочем столе открывает Gemini или Google Search (диалог доступен на вкладке Сервис).') + "`r`n`r`n" +
                 (T '• NFC / SberPay / Mir Pay (в т.ч. квадратные терминалы Сбера):') + "`r`n" +
                 (T '  1) Разблокируйте экран телефона прямо перед оплатой.') + "`r`n" +
