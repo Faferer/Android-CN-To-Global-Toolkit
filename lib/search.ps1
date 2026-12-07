@@ -103,6 +103,14 @@ function Invoke-GlobalSearchCli {
                 if (Set-PackageEnabledSafe -Package $st.Cn.Package -Enable $false -HasRoot $hasRoot) { Ok 'Китайский поиск отключён' }
                 else { Warn 'Не удалось отключить китайский поиск' }
             } else { Ok 'Китайский поиск уже отключён' }
+            $after = Get-GlobalSearchState
+            if ($st.Google.Installed -and -not $st.Google.Disabled) {
+                Ok 'Свайп вниз теперь открывает Google (русский, без китайского)'
+            } elseif ($after.Providers.Count -gt 0) {
+                Ok ('Свайп вниз теперь открывает: ' + ($after.Providers -join ', '))
+            } else {
+                Warn 'Отвечать на свайп вниз больше нечему — поставьте Google (режим google).'
+            }
         }
         'google' {
             if (-not $st.Google.Installed) {
