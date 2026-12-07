@@ -1184,7 +1184,7 @@ function Get-AiUnlockPrompt {
 
     if ($isEn) {
         return @"
-Analyze bootloader unlocking, obtaining Root, AND switching to a Global or Custom ROM specifically for my Android device. Do NOT guess blindly — rely strictly on the hardware/firmware telemetry below and tell me honestly if anything is impossible or risky.
+Analyze Bootloader Unlock AND switching to a Global or Custom ROM specifically for my Android device. (For Kernel/Temp-Root/Root questions I use a separate prompt — focus here on bootloader unlock, ARB, EDL/Deep Testing and ROM flashing.) Do NOT guess blindly — rely strictly on the telemetry below.
 
 === DEVICE TELEMETRY (from Android CN-to-Global Toolkit) ===
 - Brand / Family: $famTxt
@@ -1196,21 +1196,19 @@ Analyze bootloader unlocking, obtaining Root, AND switching to a Global or Custo
 - Bootloader props: State=$($u.BootState) | verifiedbootstate=$vb | flash.locked=$fl | ro.oem_unlock_supported=$($u.OemSupported) | sys.oem_unlock_allowed=$($u.OemAllowed)
 - Knox warranty_bit: $(if ($knox) { $knox } else { 'n/a' })
 - OnePlus ARB index: $arbTxt
-- Current su root: $su
 - ROM candidates detected: $romFoundTxt
 - Local verdict: $($u.Verdict)
 
 === WHAT I NEED FROM YOU ===
 1. Bootloader unlock feasibility: Can this exact model + region actually be unlocked right now, or does it require OEM server queues (Deep Testing / Mi Community) or is it permanently locked?
-2. Exact Bootloader Unlock steps (including OEM-specific requirements, wait times, data wipe warnings, Knox e-fuse, or ARB anti-rollback checks).
-3. Rooting guide tailored to this kernel ($kern): Should I patch 'init_boot.img' (Magisk/KernelSU Next) or 'boot.img' (APatch/LKM), which root manager fits best, and how do I safely extract the exact stock image from my firmware/'payload.bin' on PC?
-4. Custom ROMs & Global cross-flash guide: Which verified Custom ROMs (LineageOS, crDroid, PixelOS, Evolution X, xiaomi.eu) or official Global/EU/IN stock ROM cross-flash exist for $($p.Model) ($($p.Device)), can the bootloader be relocked safely without bricking/ARB, and what is the exact flash order (Recovery -> Format Data -> 'adb sideload' / Fastboot)?
-5. Integrity & Banking trade-offs: What breaks (banking apps, Play Integrity Strong, NFC, OTA) and when should I stick to Shizuku/ADB without root instead?
+2. Exact Bootloader Unlock steps (OEM-specific steps, wait times, data wipe warnings, Knox e-fuse, fastboot vs fastbootD, or OnePlus ARB anti-rollback checks).
+3. Custom ROMs & Global cross-flash guide: Which verified Custom ROMs (LineageOS, crDroid, PixelOS, Evolution X, xiaomi.eu) or official Global/EU/IN stock ROM cross-flash exist for $($p.Model) ($($p.Device)), can the bootloader be relocked safely without bricking/ARB, and what is the exact flash order (Recovery -> Format Data -> 'adb sideload' / Fastboot / local OTA)?
+4. Integrity & Banking trade-offs: What breaks after bootloader unlock (Play Integrity Strong, Widevine L1, banking apps) and safe recovery/unbrick notes.
 "@
     }
 
     return @"
-Проанализируй возможность разблокировки загрузчика (Bootloader Unlock), получения Root-прав И перехода на Global или кастомную прошивку (Custom ROM) именно для моего телефона. Не выдумывай наугад — опирайся строго на реальные данные устройства ниже и честно скажи, если на этой модели/регионе что-то закрыто или опасно.
+Проанализируй возможность разблокировки загрузчика (Bootloader Unlock) И перехода на Global или кастомную прошивку (Custom ROM) именно для моего телефона. (Поиск Root / Temp-Root под ядро вынесен в отдельный промпт — здесь сфокусируйся именно на разблокировке загрузчика, ARB, EDL/Deep Testing и прошивках ROM.) Не выдумывай наугад — опирайся строго на данные ниже и честно предупреди о рисках.
 
 === ДАННЫЕ УСТРОЙСТВА (из Android CN-to-Global Toolkit) ===
 - Бренд / семейство: $famTxt
@@ -1222,16 +1220,87 @@ Analyze bootloader unlocking, obtaining Root, AND switching to a Global or Custo
 - Флаги загрузчика: Статус=$($u.BootState) | verifiedbootstate=$vb | flash.locked=$fl | ro.oem_unlock_supported=$($u.OemSupported) | sys.oem_unlock_allowed=$($u.OemAllowed)
 - Knox warranty_bit: $(if ($knox) { $knox } else { 'нет' })
 - Индекс ARB (OnePlus): $arbTxt
-- Текущий su root: $su
 - Найденные ROM-кандидаты: $romFoundTxt
 - Предварительный вердикт тулкита: $($u.Verdict)
 
 === ЧТО МНЕ НУЖНО ОБЪЯСНИТЬ ПОДРОБНО ===
-1. Реалистичность разблокировки: реально ли разблокировать загрузчик именно на этой модели и регионе сейчас, или требуются серверные квоты/заявки (Deep Testing / Mi Community) либо всё жёстко закрыто производителем?
-2. Пошаговая инструкция разблокировки Bootloader (точные действия на телефоне и ПК, предупреждения про полное стирание данных, Knox 0x1, проверку ARB перед откатом/OTA).
-3. Получение Root под моё ядро ($kern): какой именно файл доставать и патчить ('init_boot.img' или 'boot.img'), что лучше выбрать (KernelSU / KernelSU Next / APatch / Magisk), где безопасно взять точный образ ('payload.bin' моей сборки / GKI boot) на ПК?
-4. Кастомные прошивки и переход на Global ROM: какие живые кастомные прошивки (LineageOS, crDroid, PixelOS, Evolution X, xiaomi.eu) или официальный переход CN -> Global/EU/IN существуют для $($p.Model) ($($p.Device)), можно ли безопасно закрывать загрузчик после прошивки (и не поймать кирпич / ARB), и каков точный порядок установки (Recovery -> Format Data -> 'adb sideload' / Fastboot)?
-5. Последствия для банков, NFC и OTA-обновлений (Play Integrity / Strong), и в каких случаях разумнее остаться на Shizuku + ADB без root.
+1. Реалистичность разблокировки: реально ли разблокировать загрузчик именно на этой модели и регионе сейчас, или требуются серверные квоты/заявки (Deep Testing / Mi Community / EDL) либо всё жёстко закрыто производителем?
+2. Пошаговая инструкция разблокировки Bootloader (точные действия на телефоне и ПК, предупреждения про полное стирание данных, Knox 0x1, проверку ARB перед откатом/OTA, fastboot vs fastbootD).
+3. Кастомные прошивки и переход на Global ROM: какие живые кастомные прошивки (LineageOS, crDroid, PixelOS, Evolution X, xiaomi.eu) или официальный переход CN -> Global/EU/IN существуют для $($p.Model) ($($p.Device)), можно ли безопасно закрывать загрузчик после прошивки (и не поймать кирпич / ARB), и каков точный порядок установки?
+4. Последствия анлока (Play Integrity Strong, Widevine L1, банки) и восстановление на сток.
+"@
+}
+
+function Get-AiRootPrompt {
+    <#
+    .SYNOPSIS
+      Формирует отдельный ИИ-промпт строго под поиск актуального Root и Temp-Root (эксплойты без анлока, KernelSU/APatch/Magisk) под конкретную модель, сборку и ядро.
+    #>
+    Ensure-Device
+    $u = Get-MultiVendorUnlockStatus
+    $p = $u.Profile
+    $kern = (Invoke-Sh 'uname -r' -AllowFail).Trim()
+    $kernVer = (Invoke-Sh 'cat /proc/version' -AllowFail).Trim()
+    $secPatch = (Invoke-Sh 'getprop ro.build.version.security_patch' -AllowFail).Trim()
+    $abi = (Invoke-Sh 'getprop ro.product.cpu.abi' -AllowFail).Trim()
+    $su = (Invoke-Sh 'command -v su || echo none' -AllowFail).Trim()
+    $gkiInfo = Get-GkiKernelInfo -Kernel $kern
+    $gki = if ($gkiInfo.IsGki) { $gkiInfo.ShortLabel } else { 'non-GKI / legacy' }
+    $famTxt = if ($p.Family) { $p.Family } else { $p.Brand }
+    $stellarRunning = $false
+    try { $stellarRunning = [bool](Get-ShizukuStatus -Stellar).Running } catch { }
+    $isEn = (Get-Command -Name 'Get-Lang' -ErrorAction SilentlyContinue) -and ((Get-Lang) -eq 'en')
+
+    if ($isEn) {
+        return @"
+Find all currently working methods to obtain Root or Temporary Root (Temp-Root WITHOUT unlocking the bootloader) specifically for my Android device, exact firmware build, security patch and kernel version below. Do NOT mix in Custom ROM flashing instructions unless root requires unlocked bootloader — explain clearly what Temp-Root vs Permanent Root can achieve here.
+
+=== EXACT KERNEL & BUILD TELEMETRY (from Android CN-to-Global Toolkit) ===
+- Brand / Family: $famTxt
+- Model / Codename: $($p.Model) ($($p.Device))
+- ROM / Build: $($p.RomName) $($p.RomVersion) | $($p.Build)
+- Security Patch Level: $(if ($secPatch) { $secPatch } else { 'unknown' })
+- Android / SDK / ABI: Android $($p.Android) (SDK $($p.Sdk)) | $abi
+- Kernel (uname -r): $kern [$gki]
+- Kernel full (/proc/version): $kernVer
+- Bootloader Status: $($u.BootState) (verifiedbootstate=$($u.VerifiedBoot), flash.locked=$($u.FlashLocked))
+- Current su root: $su | Stellar ADB running: $stellarRunning
+
+=== WHAT TO RESEARCH & EXPLAIN IN DETAIL ===
+1. Temporary Root (Temp-Root without Bootloader Unlock!):
+   - Are there working kernel/CVE Temp-Root tools for this exact kernel ($kern) and security patch ($secPatch) — e.g., Shark-en + SukiSU Nova + Stellar, CVE-2026-98260, Magisk/KSU LKM injection, etc.?
+   - Which EXACT firmware/kernel/security-patch versions support it, and does installing an OTA update close the exploit?
+   - Explain clearly what Temp-Root is enough for: permanent 'pm disable/uninstall' of Android 17 protected bloat/ads/telemetry/Quick Glance (persists across reboots!), plus session-only bind-mount patches until reboot vs what strictly needs Permanent Root.
+2. Permanent Root (if bootloader is/can be unlocked):
+   - Best root manager for $gki ($kern): KernelSU / KernelSU Next / SukiSU / APatch / Magisk.
+   - Exact partition to patch ('init_boot.img' vs 'boot.img' vs 'vendor_boot.img') and how to extract it safely from official OTA/payload (e.g. OTA Pulse / payload-dumper-go).
+3. Step-by-step instructions with exact app order, verification (SHA-256 / GitHub official links), Zygisk choice (ReZygisk vs KriZygisk, only ONE!), and warnings (bootloop prevention, Play Integrity, anti-rollback).
+"@
+    }
+
+    return @"
+Найди и подробно объясни все актуальные способы получить Root или Временный Root (Temp-Root БЕЗ разблокировки загрузчика!) конкретно под мою модель, версию прошивки, уровень патча безопасности и точную версию ядра ниже. Сфокусируйся именно на получении Root / Temp-Root (не смешивай сюда перепрошивку Custom ROM, для неё есть отдельный промпт).
+
+=== ТОЧНЫЕ ДАННЫЕ ЯДРА И ПРОШИВКИ (из Android CN-to-Global Toolkit) ===
+- Бренд / семейство: $famTxt
+- Модель / кодовое имя: $($p.Model) ($($p.Device))
+- Прошивка / сборка: $($p.RomName) $($p.RomVersion) | $($p.Build)
+- Патч безопасности (Security Patch): $(if ($secPatch) { $secPatch } else { 'не определён' })
+- Android / SDK / ABI: Android $($p.Android) (SDK $($p.Sdk)) | $abi
+- Ядро (uname -r): $kern [$gki]
+- Полная строка ядра (/proc/version): $kernVer
+- Загрузчик: $($u.BootState) (verifiedbootstate=$($u.VerifiedBoot), flash.locked=$($u.FlashLocked))
+- Текущий su root: $su | Сервер Stellar по ADB: $stellarRunning
+
+=== ЧТО МНЕ НУЖНО НАЙТИ И РАЗЖЕВАТЬ ПОШАГОВО ===
+1. Временный Root (Temp-Root БЕЗ разблокировки загрузчика и БЕЗ стирания данных!):
+   - Есть ли рабочие эксплойты/инструменты под моё ядро ($kern) и патч безопасности ($secPatch) — например, связка Stellar + SukiSU Nova + Shark-en (One-click root), CVE-эксплойты или LKM-инжекторы?
+   - На каких ТОЧНО версиях прошивки / датах ядра способ работает, и закроет ли уязвимость очередное OTA-обновление (почему нельзя обновляться по OTA, если нужен Temp-Root)?
+   - Чётко объясни, на что хватит Temp-Root: 100% отключение защищённой рекламы/телеметрии/Quick Glance/Breeno на Android 17 (`pm disable/uninstall` с `su` сохраняется и ПОСЛЕ перезагрузки!), а что работает только до ребута (bind-mount модули Android Auto / Wear OS / замена системных APK).
+2. Постоянный Root (если загрузчик разблокирован или планируется анлок):
+   - Какой root-менеджер лучше под моё ядро ($gki): SukiSU Nova / KernelSU Next / KernelSU / APatch / Magisk?
+   - Какой именно образ доставать и патчить (`init_boot.img` или `boot.img`) и откуда его безопасно вытащить (OTA Pulse / payload.bin).
+3. Подробная пошаговая инструкция (что куда нажимать на телефоне, какие разрешения выдать), ссылки строго на официальные GitHub/XDA/4PDA источники, какой Zygisk выбрать (`ReZygisk` или `KriZygisk`, строго ОДИН!) и как не поймать бутлуп.
 "@
 }
 

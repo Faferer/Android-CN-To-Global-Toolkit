@@ -1406,5 +1406,16 @@ $script:MsgEn['[установка + замена CN]'] = '[install + disable CN
 $script:MsgEn['доступен'] = 'available'
 $script:MsgEn['обновите Global Pack'] = 'refresh Global Pack'
 $script:MsgEn['  toolkit.cmd globalstock [-Apply]        замена CN-стока на глобальные аналоги 1:1 (без CN)'] = '  toolkit.cmd globalstock [-Apply]        replace CN stock apps with Global 1:1 equivalents'
+$script:MsgEn['  toolkit.cmd root [-AiPrompt]            совместимость с временным root или промпт ИИ под ядро'] = '  toolkit.cmd root [-AiPrompt]            Temp-Root compatibility or kernel AI Root prompt'
+$script:MsgEn['ИИ-промпт: Unlock и ROM'] = 'AI Prompt: Unlock & ROM'
+$script:MsgEn['ИИ-промпт: Root / Temp-Root'] = 'AI Prompt: Root / Temp-Root'
+$script:MsgEn['Промпт ИИ (Root)'] = 'AI Prompt (Root)'
+$script:MsgEn['Промпт ИИ для поиска Root / Temp-Root под ваше ядро скопирован в буфер обмена! Вставьте его (Ctrl+V) в ChatGPT / Gemini / Claude / DeepSeek.'] = 'AI Root / Temp-Root prompt for your exact kernel copied to clipboard! Paste (Ctrl+V) into ChatGPT / Gemini / Claude / DeepSeek.'
+$script:MsgEn['Промпт ИИ (Root / Temp-Root)'] = 'AI Prompt (Root / Temp-Root)'
+$script:MsgEn['Root (su) активен: защищённые системные пакеты Android 17 отключаются насовсем (переживает перезагрузку).'] = 'Root (su) active: Android 17 protected bloat/ads are disabled permanently (survives reboot).'
+$script:MsgEn['Android 17 без root: часть рекламы/Quick Glance может вернуть state: default — для 100% вырезки используйте Temp-Root (вкладка Root).'] = 'Android 17 without root: some ads/Quick Glance return state: default — use Temp-Root (Root tab) for 100% removal.'
+$script:MsgEn['• Когда нужен Temp-Root (Shark-en + SukiSU Nova) и чего его хватает: на Android 17 для 100% отключения рекламы (opos.ads), телеметрии (olc), Quick Glance и Breeno хватит ВРЕМЕННОГО root — отключения пакетов сохраняются НАВСЕГДА после ребута! Bind-mount (Android Auto / Discover) работает до перезагрузки. Перед прошивкой ищите свежие методы через «ИИ-промпт: Root / Temp-Root» и НЕ обновляйтесь по OTA без проверки (OTA закрывают Temp-Root).'] = '• When Temp-Root (Shark-en + SukiSU Nova) applies & what it covers: on Android 17, TEMP-ROOT is enough to disable protected ads (opos.ads), telemetry (olc), Quick Glance & Breeno permanently across reboots! Bind-mount patches (Android Auto / Discover) last until full reboot. Use "AI Prompt: Root / Temp-Root" to research methods for your exact kernel and avoid OTA updates that patch Temp-Root.'
+$script:MsgEn['TrichromeLibrary64 (база для Chrome)'] = 'TrichromeLibrary64 (Chrome dependency)'
+$script:MsgEn['Требуется зависимая системная библиотека (для Google Chrome сначала установите TrichromeLibrary64 из Global Pack).'] = 'Missing shared library dependency (for Google Chrome, install TrichromeLibrary64 from Global Pack first).'
 
 

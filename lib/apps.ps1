@@ -1196,6 +1196,7 @@ function Get-GlobalStockReplacements {
             @{ Id = 'pack_opponote2';         Title = 'Заметки ColorOS Global (1:1)';            CnPkg = 'com.coloros.note';            SamePkg = $true;  SafeKeepCn = $true;  Role = '' }
             @{ Id = 'pack_assistantscreen';   Title = 'Shelf / Экран -1 Global (если версия >= CN)'; CnPkg = 'com.coloros.assistantscreen'; SamePkg = $true; SafeKeepCn = $true; Role = '' }
             @{ Id = 'pack_calendar';          Title = 'Календарь ColorOS Global';                CnPkg = 'com.coloros.calendar';        SamePkg = $false; SafeKeepCn = $false; Role = '' }
+            @{ Id = 'pack_trichromelibrary64'; Title = 'TrichromeLibrary64 (база для Chrome)';   CnPkg = '';                            SamePkg = $true;  SafeKeepCn = $true;  Role = '' }
             @{ Id = 'chrome';                 Title = 'Google Chrome (замена HeyTap Browser)';   CnPkg = 'com.heytap.browser';          SamePkg = $false; SafeKeepCn = $false; Role = 'BROWSER' }
         )
     }
@@ -1262,6 +1263,8 @@ function Invoke-GlobalStockReplace {
     }
 
     $installed = 0; $alreadyNewer = 0; $failed = 0
+    $hasRootGs = $false
+    try { $hasRootGs = [bool](Test-DeviceRoot) } catch { $hasRootGs = $false }
     foreach ($x in $items) {
         $catIt = $catMap[$x.Id]
         if (-not $catIt) {
@@ -1270,7 +1273,18 @@ function Invoke-GlobalStockReplace {
         }
         try {
             $f = Get-CatalogFile -Item $catIt
-            $res = Install-LocalApkFile -ApkPath $f -AllowAlreadyNewer
+            $res = $null
+            if ($hasRootGs -and ($f -match '\.apk$')) {
+                $tmpRem = '/data/local/tmp/actg_gs_' + ([Guid]::NewGuid().ToString('N').Substring(0, 6)) + '.apk'
+                Invoke-Adb -Arguments @('-s', $script:Serial, 'push', $f, $tmpRem) -Timeout 180 | Out-Null
+                $suInst = if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { Invoke-SuShell ('pm install -r -d -i com.android.vending "' + $tmpRem + '"') } else { Invoke-Sh ('su -c "pm install -r -d -i com.android.vending \"' + $tmpRem + '\""') -AllowFail }
+                Invoke-Sh ('rm -f "' + $tmpRem + '"') -AllowFail | Out-Null
+                if ($suInst -match 'Success') { $res = $true }
+                elseif ($suInst -match 'INSTALL_FAILED_VERSION_DOWNGRADE') { $res = 'AlreadyNewer' }
+                else { $res = Install-LocalApkFile -ApkPath $f -AllowAlreadyNewer }
+            } else {
+                $res = Install-LocalApkFile -ApkPath $f -AllowAlreadyNewer
+            }
             if ($res -eq 'AlreadyNewer') {
                 $alreadyNewer++
                 Ok ((T $x.Title) + ': на телефоне уже установлена более новая версия (оставлена без изменений)')

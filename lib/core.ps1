@@ -735,6 +735,9 @@ function Format-AdbError {
     if ($t -match 'INSTALL_FAILED_DEPRECATED_SDK_VERSION') {
         return 'Старый targetSdk: требуется флаг --bypass-low-target-sdk-block (Android 14+).'
     }
+    if ($t -match 'INSTALL_FAILED_MISSING_SHARED_LIBRARY') {
+        return 'Требуется зависимая системная библиотека (для Google Chrome сначала установите TrichromeLibrary64 из Global Pack).'
+    }
     $isEn = (Get-Command -Name 'Get-Lang' -ErrorAction SilentlyContinue) -and ((Get-Lang) -eq 'en')
     if ($t -match '^Performing Streamed Install\s*$') {
         return 'Потоковая установка ADB прервана телефоном (включите «Установка через USB» / «Отключение мониторинга прав» на ColorOS или проверьте кабель).'
