@@ -559,10 +559,16 @@ function Get-GlobalizationStatus {
     }
 
     # 2. GMS
+    $idleList = if (Get-Command -Name 'Get-DeviceIdleWhitelist' -ErrorAction SilentlyContinue) {
+        @(Get-DeviceIdleWhitelist)
+    } else {
+        @((Invoke-Sh 'cmd deviceidle whitelist' -AllowFail) -split "`r?`n" | ForEach-Object { if ($_ -match ',([A-Za-z0-9_.]+),') { $Matches[1] } })
+    }
     $gmsActive = $pkgs.ContainsKey('com.google.android.gms') -and (-not $disabled.ContainsKey('com.google.android.gms'))
+    $gmsWhitelisted = ($idleList -contains 'com.google.android.gms')
     if ($gmsActive -and ($gmsSet -ne '0') -and (-not $prof.IsCn)) {
         $items.Add((& $makeRow 'gms_doze' 'Активировать GMS + проверка Play Маркета' 'Google' $true $false 'Applied' 'Уже так (Global)' 'Постоянно' 'На Global-прошивке сервисы Google уже встроены и активны'))
-    } elseif ($gmsActive -and ($gmsSet -ne '0')) {
+    } elseif ($gmsActive -and ($gmsSet -ne '0') -and (-not $prof.IsVivo -or $gmsWhitelisted)) {
         $gmsDesc = if ($prof.IsColorOs) { 'oplus_gms_enable=1 + Doze whitelist для GMS/Play' } else { 'GMS активен + Doze whitelist для GMS/Play' }
         $items.Add((& $makeRow 'gms_doze' 'Активировать GMS + проверка Play Маркета' 'Google' $true $true 'Applied' 'Применён' 'Постоянно' $gmsDesc))
     } else {
@@ -570,25 +576,27 @@ function Get-GlobalizationStatus {
     }
 
     # 3. Link to Windows
-    if ($linkPresent.Count -eq 0 -and -not $pkgs.ContainsKey('com.microsoft.appmanager')) {
+    $lwInstalled = $pkgs.ContainsKey('com.microsoft.appmanager') -and (-not $disabled.ContainsKey('com.microsoft.appmanager'))
+    $lwWhitelisted = ($idleList -contains 'com.microsoft.appmanager')
+    if ($linkPresent.Count -eq 0 -and -not $lwInstalled) {
         $items.Add((& $makeRow 'linkwin' 'Link to Windows: снять китайский перехват (HeySynergy)' 'Google' $false $false 'NotNeeded' 'Не требуется' 'Постоянно' 'Нет китайского перехватчика HeySynergy и не установлен Link to Windows'))
-    } elseif ($linkActive.Count -eq 0 -and ($pkgs.ContainsKey('com.microsoft.appmanager') -or -not $prof.IsColorOs)) {
-        $items.Add((& $makeRow 'linkwin' 'Link to Windows: снять китайский перехват (HeySynergy)' 'Google' $true $false 'Applied' 'Уже так' 'Постоянно' 'HeySynergy отсутствует или отключён'))
+    } elseif ($linkActive.Count -eq 0 -and ((-not $lwInstalled) -or $lwWhitelisted)) {
+        $items.Add((& $makeRow 'linkwin' 'Link to Windows: снять китайский перехват (HeySynergy)' 'Google' $true $false 'Applied' 'Уже так' 'Постоянно' 'HeySynergy отсутствует или отключён, Link to Windows настроен'))
     } else {
-        $items.Add((& $makeRow 'linkwin' 'Link to Windows: снять китайский перехват (HeySynergy)' 'Google' $false $true 'Pending' 'Не применён' 'Постоянно' 'Отключает HeySynergy и снимает фон с Link to Windows'))
+        $lwDesc = if ($prof.IsColorOs) { 'Отключает HeySynergy и снимает фон с Link to Windows' } else { 'Разрешает фон, уведомления и Doze whitelist для Link to Windows' }
+        $items.Add((& $makeRow 'linkwin' 'Link to Windows: снять китайский перехват (HeySynergy)' 'Google' $false $true 'Pending' 'Не применён' 'Постоянно' $lwDesc))
     }
 
     # 4. NFC
+    $vivoPayOff = (-not $prof.IsVivo) -or ((& $isOff 'com.vivo.pay') -and (& $isOff 'com.vivo.quickpay'))
     if (-not $hasNfcHw) {
         $items.Add((& $makeRow 'nfc' 'NFC-оплата (Mir Pay / SberPay / T-Pay приоритет)' 'Платежи' $false $false 'NotSupported' 'Нет NFC' 'Постоянно' 'Устройство не сообщает о наличии NFC-чипа'))
-    } elseif (($nfc -eq '1') -and (& $isOff 'com.finshell.wallet') -and (& $isOff 'com.unionpay.tsmservice')) {
-        $nfcDesc = 'nfc_payment_foreground=1, FinShell/UnionPay отключены или отсутствуют'
-        if ($prof.IsVivo -and -not (& $isOff 'com.vivo.pay')) {
-            $nfcDesc += ' (при конфликте с Mir Pay отключите com.vivo.pay)'
-        }
+    } elseif (($nfc -eq '1') -and (& $isOff 'com.finshell.wallet') -and (& $isOff 'com.unionpay.tsmservice') -and $vivoPayOff) {
+        $nfcDesc = if ($prof.IsVivo) { 'nfc_payment_foreground=1, vivo Pay / UnionPay TSM отключены или отсутствуют' } else { 'nfc_payment_foreground=1, FinShell/UnionPay отключены или отсутствуют' }
         $items.Add((& $makeRow 'nfc' 'NFC-оплата (Mir Pay / SberPay / T-Pay приоритет)' 'Платежи' $true $false 'Applied' 'Применён' 'Постоянно' $nfcDesc))
     } else {
-        $items.Add((& $makeRow 'nfc' 'NFC-оплата (Mir Pay / SberPay / T-Pay приоритет)' 'Платежи' $false $true 'Pending' 'Не применён' 'Постоянно' 'nfc_payment_foreground=1 + отключение FinShell и UnionPay TSM'))
+        $nfcPendDesc = if ($prof.IsVivo) { 'nfc_payment_foreground=1 + отключение com.vivo.pay / com.vivo.quickpay и UnionPay TSM' } else { 'nfc_payment_foreground=1 + отключение FinShell и UnionPay TSM' }
+        $items.Add((& $makeRow 'nfc' 'NFC-оплата (Mir Pay / SberPay / T-Pay приоритет)' 'Платежи' $false $true 'Pending' 'Не применён' 'Постоянно' $nfcPendDesc))
     }
 
     # 5. Реклама и телеметрия оболочки
@@ -657,13 +665,30 @@ function Get-GlobalizationStatus {
     $dnsTxt = if ($isAdg) { 'Применён' } elseif ($dns -eq 'hostname') { ('Другой DNS (' + $dnsHost + ')') } else { 'Не применён' }
     $items.Add((& $makeRow 'dns_adguard' 'Приватный DNS AdGuard (блокировка рекламы без root)' 'Сеть' ($dns -eq 'hostname') $true $dnsSt $dnsTxt 'Постоянно' 'private_dns_specifier = dns.adguard-dns.com'))
 
+    # 12. Белый список иконок AOD (vivo OriginOS)
+    if (-not $prof.IsVivo) {
+        $items.Add((& $makeRow 'vivo_aod' 'OriginOS: белый список иконок уведомлений на AOD' 'Экран' $false $false 'NotNeeded' 'Только vivo OriginOS' 'Постоянно' 'Белый список allow_notification_applist_v3 нужен только на vivo / iQOO (OriginOS)'))
+    } else {
+        $aodSt = Get-VivoAodWhitelistState
+        $aodCands = @(Get-VivoAodCandidatePackages -Mode 'important' -Installed $pkgs -Disabled $disabled)
+        $aodMiss = @($aodCands | Where-Object { -not $aodSt.ExistingSet.ContainsKey($_) })
+        if ($aodCands.Count -eq 0) {
+            $items.Add((& $makeRow 'vivo_aod' 'OriginOS: белый список иконок уведомлений на AOD' 'Экран' $false $false 'NotNeeded' 'Нет кандидатов' 'Постоянно' 'Установите мессенджеры или банки — они будут добавлены в AOD'))
+        } elseif ($aodMiss.Count -eq 0) {
+            $items.Add((& $makeRow 'vivo_aod' 'OriginOS: белый список иконок уведомлений на AOD' 'Экран' $true $false 'Applied' 'Применён' 'Постоянно' ('Все важные приложения (' + $aodCands.Count + ') уже в ' + $aodSt.Key)))
+        } else {
+            $items.Add((& $makeRow 'vivo_aod' 'OriginOS: белый список иконок уведомлений на AOD' 'Экран' $false $true 'Pending' 'Не применён' 'Постоянно' ('Добавит ' + $aodMiss.Count + ' важных приложений в ' + $aodSt.Key)))
+        }
+    }
+
     return $items.ToArray()
 }
 
 function Invoke-DisplayTweaks {
     param(
         [ValidateSet('status', 'anim05', 'anim10', 'maxhz', 'autohz', 'feed_off', 'dev_menu', 'radio_menu', 'wifi_adb_on')][string]$Action = 'status',
-        [string]$Hz = 'auto'
+        [string]$Hz = 'auto',
+        [switch]$NoSnapshot
     )
     Ensure-Device
     switch ($Action) {
@@ -747,7 +772,9 @@ function Invoke-DisplayTweaks {
                     return
                 }
                 $snap = $null
-                try { $snap = New-RestorePoint -Reason 'feed-off' } catch { }
+                if (-not $NoSnapshot) {
+                    try { $snap = New-RestorePoint -Reason 'feed-off' } catch { }
+                }
                 $flagItems = @(Get-VivoFeedFlagItems | Where-Object { $installed.ContainsKey($_.Package) })
                 if ($flagItems.Count -gt 0) {
                     Set-SettingsSafe $flagItems
@@ -769,7 +796,7 @@ function Invoke-DisplayTweaks {
                 Ok 'Китайский / фирменный боковой экран (Breeno Feed / Minus Screen / Samsung Free) уже отключён или отсутствует — действие не требуется.'
                 return
             }
-            $changed = Invoke-PackageToggleBatch -Packages $toDisable -Action 'Disable' -Reason 'feed-off' -Note 'отключение китайского бокового экрана'
+            $changed = Invoke-PackageToggleBatch -Packages $toDisable -Action 'Disable' -Reason 'feed-off' -Note 'отключение китайского бокового экрана' -NoSnapshot:$NoSnapshot
             if ($changed) {
                 Ok 'Боковой экран отключён [Постоянно, после крупного OTA проверить повторно].'
             } else {
@@ -1402,10 +1429,6 @@ function Invoke-ShizukuManage {
 
     if ($Start) {
         if (-not $st.Installed) { throw ($appName + ' не установлен.') }
-        [void](Invoke-Sh ('appops set ' + $pkg + ' ACCESS_RESTRICTED_SETTINGS allow') -AllowFail)
-        [void](Invoke-Sh ('appops set ' + $pkg + ' SYSTEM_ALERT_WINDOW allow') -AllowFail)
-        [void](Invoke-Sh ('appops set ' + $pkg + ' RUN_ANY_IN_BACKGROUND allow') -AllowFail)
-        [void](Invoke-Sh ('dumpsys deviceidle whitelist +' + $pkg) -AllowFail)
         Say ('  Запускаю сервер ' + $appName + ' через ADB...')
         $shOut = ''
         if (-not $Stellar) {
@@ -1587,16 +1610,100 @@ function Get-RomFlashFlow {
     }
 }
 
+function Get-VivoAodWhitelistState {
+    $candidates = @(
+        @{ Namespace = 'secure'; Key = 'allow_notification_applist_v3' }
+        @{ Namespace = 'secure'; Key = 'allow_notification_applist' }
+        @{ Namespace = 'system'; Key = 'allow_notification_applist' }
+    )
+    $chosenNs = 'secure'
+    $chosenKey = 'allow_notification_applist_v3'
+    $raw = ''
+    foreach ($cand in $candidates) {
+        $val = (Invoke-Sh ('settings get ' + $cand.Namespace + ' ' + $cand.Key) -AllowFail).Trim()
+        if ($val -and $val -ne 'null') {
+            $chosenNs = $cand.Namespace
+            $chosenKey = $cand.Key
+            $raw = $val
+            break
+        }
+    }
+    $existing = @($raw -split ';' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $set = @{}
+    foreach ($ep in $existing) { $set[$ep] = $true }
+    return [pscustomobject]@{
+        Namespace   = $chosenNs
+        Key         = $chosenKey
+        Existing    = $existing
+        ExistingSet = $set
+    }
+}
+
+function Get-VivoAodCandidatePackages {
+    param(
+        [ValidateSet('important', 'all')][string]$Mode = 'important',
+        $Installed = $null,
+        $Disabled = $null,
+        $Third = $null
+    )
+    if (-not $Installed) { $Installed = Get-PackageSet }
+    if (-not $Disabled) { $Disabled = Get-PackageSet @('-d') }
+    $active = @($Installed.Keys | Where-Object { -not $Disabled.ContainsKey($_) } | Sort-Object)
+    if ($Mode -eq 'all') {
+        if (-not $Third) { $Third = Get-PackageSet @('-3') }
+        $list = New-Object System.Collections.Generic.List[string]
+        foreach ($gp in @('com.google.android.gms', 'com.google.android.gsf', 'com.android.vending', 'com.google.android.gm', 'com.google.android.calendar', 'com.google.android.apps.messaging', 'com.google.android.dialer')) {
+            if ($Installed.ContainsKey($gp) -and -not $Disabled.ContainsKey($gp) -and -not $list.Contains($gp)) { [void]$list.Add($gp) }
+        }
+        foreach ($p in @($Third.Keys | Sort-Object)) {
+            if ($Installed.ContainsKey($p) -and -not $Disabled.ContainsKey($p) -and -not $list.Contains($p)) { [void]$list.Add($p) }
+        }
+        return $list.ToArray()
+    }
+
+    $matched = New-Object System.Collections.Generic.List[string]
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($gp in @('com.google.android.gm', 'com.google.android.calendar', 'com.google.android.apps.messaging', 'com.google.android.dialer')) {
+        if ($Installed.ContainsKey($gp) -and -not $Disabled.ContainsKey($gp) -and $seen.Add($gp)) { [void]$matched.Add($gp) }
+    }
+    if ((Get-Command -Name 'Get-AppPresetsConfig' -ErrorAction SilentlyContinue) -and (Get-Command -Name 'Resolve-AppPresetGroup' -ErrorAction SilentlyContinue)) {
+        $cfg = Get-AppPresetsConfig
+        $prioIds = @($cfg.important_priority_groups)
+        if ($prioIds.Count -eq 0) { $prioIds = @('messengers', 'ru_banks', 'ru_gov', 'vpn_proxy', 'google_apps', 'fuel_auto') }
+        foreach ($gid in $prioIds) {
+            $res = Resolve-AppPresetGroup -GroupId ([string]$gid)
+            if (-not $res) { continue }
+            foreach ($p in $active) {
+                if (-not $seen.Contains($p) -and (Test-PackageMatchesPreset -Package $p -Group $res)) {
+                    [void]$seen.Add($p)
+                    [void]$matched.Add($p)
+                }
+            }
+        }
+    } elseif (Get-Command -Name 'Get-ImportantPackagesFromPresets' -ErrorAction SilentlyContinue) {
+        foreach ($p in @(Get-ImportantPackagesFromPresets)) {
+            if ($Installed.ContainsKey($p) -and -not $Disabled.ContainsKey($p) -and $seen.Add($p)) { [void]$matched.Add($p) }
+        }
+    }
+    return $matched.ToArray()
+}
+
 function Invoke-CnPushBoost {
     param(
         [switch]$Apply,
         [switch]$GmsOnly,
         [switch]$NoFreezer,
-        [switch]$AodWhitelist
+        [switch]$AodWhitelist,
+        [ValidateSet('important', 'all')][string]$AodMode = 'important',
+        [switch]$AodOnly
     )
     Ensure-Device
     $prof = Get-DeviceProfile
     $isVivo = ($prof.IsVivo -or $prof.Family -eq 'vivo / iQOO')
+    if ($AodOnly -and -not $isVivo) {
+        Warn 'Режим -AodOnly предназначен только для vivo / iQOO (OriginOS).'
+        return
+    }
     $installed = Get-PackageSet
     $disabled = Get-PackageSet @('-d')
     $third = Get-PackageSet @('-3')
@@ -1623,20 +1730,18 @@ function Invoke-CnPushBoost {
     $freezerCur = (Invoke-Sh 'device_config get activity_manager_native_boot use_freezer' -AllowFail).Trim()
 
     $aodKey = 'allow_notification_applist_v3'
-    $aodRaw = ''
+    $aodNs = 'secure'
     $aodExisting = @()
+    $aodTargets = @()
     $aodMissing = @()
     if ($isVivo) {
-        $aodRaw = (Invoke-Sh ('settings get secure ' + $aodKey) -AllowFail).Trim()
-        if ($aodRaw -eq 'null' -or -not $aodRaw) {
-            $altRaw = (Invoke-Sh 'settings get secure allow_notification_applist' -AllowFail).Trim()
-            if ($altRaw -and $altRaw -ne 'null') { $aodKey = 'allow_notification_applist'; $aodRaw = $altRaw }
-            else { $aodRaw = '' }
-        }
-        $aodExisting = @($aodRaw -split ';' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-        $aodSet = @{}
-        foreach ($ep in $aodExisting) { $aodSet[$ep] = $true }
-        foreach ($tp in $targets) {
+        $aodState = Get-VivoAodWhitelistState
+        $aodNs = $aodState.Namespace
+        $aodKey = $aodState.Key
+        $aodExisting = $aodState.Existing
+        $aodSet = $aodState.ExistingSet
+        $aodTargets = @(Get-VivoAodCandidatePackages -Mode $AodMode -Installed $installed -Disabled $disabled -Third $third)
+        foreach ($tp in $aodTargets) {
             if (-not $aodSet.ContainsKey($tp)) { $aodMissing += $tp }
         }
     }
@@ -1645,79 +1750,87 @@ function Invoke-CnPushBoost {
     if (-not $prof.IsCn -and $prof.RomFamily -notin @('coloros', 'hyperos', 'miui', 'originos', 'funtouchos')) {
         Say '  Примечание: на Global Pixel/AOSP пуши обычно работают без агрессивного Doze; буст нужен в основном для CN-прошивок ColorOS / HyperOS / OriginOS.'
     }
-    Say ('  Целевых пакетов (GMS + сторонние в фоне): ' + $targets.Count)
-    Say ('  Дочерние процессы (phantom_procs): ' + $(if ($phantomCur -and $phantomCur -ne 'null') { $phantomCur } else { 'по умолчанию' }) + ' -> 0')
-    Say ('  Заморозка кеша (use_freezer):      ' + $(if ($freezerCur -and $freezerCur -ne 'null') { $freezerCur } else { 'по умолчанию' }) + ' -> false')
+    if (-not $AodOnly) {
+        Say ('  Целевых пакетов (GMS + сторонние в фоне): ' + $targets.Count)
+        Say ('  Дочерние процессы (phantom_procs): ' + $(if ($phantomCur -and $phantomCur -ne 'null') { $phantomCur } else { 'по умолчанию' }) + ' -> 0')
+        Say ('  Заморозка кеша (use_freezer):      ' + $(if ($freezerCur -and $freezerCur -ne 'null') { $freezerCur } else { 'по умолчанию' }) + ' -> false')
+    }
     if ($isVivo) {
-        Say ('  Белый список AOD (' + $aodKey + '): в списке ' + $aodExisting.Count + ', отсутствует целевых: ' + $aodMissing.Count)
+        $aodModeLbl = if ($AodMode -eq 'all') { 'все сторонние' } else { 'важные приложения' }
+        Say ('  Белый список AOD (' + $aodNs + '/' + $aodKey + ', режим: ' + $aodModeLbl + '): в списке ' + $aodExisting.Count + ', целевых: ' + $aodTargets.Count + ', отсутствует: ' + $aodMissing.Count)
     }
 
     $okCount = 0
     if ($Apply) {
+        $snapPkgs = if ($AodOnly) { @($aodTargets) } else { @($targets) }
         $snap = $null
-        try { $snap = New-RestorePoint -Reason 'pushboost' -Packages @($targets) } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
-        $idleMap = @{}
-        foreach ($w in @(Get-DeviceIdleWhitelist)) { if ($w) { $idleMap[$w] = $true } }
-        $batchAppOps = @{}
-        if (Get-Command -Name 'Get-AppOpsModesBatch' -ErrorAction SilentlyContinue) {
-            $batchAppOps = Get-AppOpsModesBatch -Packages @($targets) -Ops @('RUN_ANY_IN_BACKGROUND', 'RUN_IN_BACKGROUND', 'WAKE_LOCK')
-        }
-        foreach ($p in $targets) {
-            try {
-                [void](Set-ToolDeviceIdle -Package $p -KnownWhitelist $idleMap)
-                if ($batchAppOps[$p + '|RUN_ANY_IN_BACKGROUND'] -ne 'allow') {
-                    [void](Set-ToolAppOps -Package $p -Op 'RUN_ANY_IN_BACKGROUND' -Mode 'allow')
-                }
-                if ($batchAppOps[$p + '|WAKE_LOCK'] -ne 'allow') {
-                    [void](Set-ToolAppOps -Package $p -Op 'WAKE_LOCK' -Mode 'allow')
-                }
-                $okCount++
-            } catch {
-                Say ('  пропуск ' + $p + ': ' + (Format-AdbError $_.Exception.Message))
+        try { $snap = New-RestorePoint -Reason 'pushboost' -Packages $snapPkgs } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
+        if (-not $AodOnly) {
+            $idleMap = @{}
+            foreach ($w in @(Get-DeviceIdleWhitelist)) { if ($w) { $idleMap[$w] = $true } }
+            $batchAppOps = @{}
+            if (Get-Command -Name 'Get-AppOpsModesBatch' -ErrorAction SilentlyContinue) {
+                $batchAppOps = Get-AppOpsModesBatch -Packages @($targets) -Ops @('RUN_ANY_IN_BACKGROUND', 'RUN_IN_BACKGROUND', 'WAKE_LOCK')
             }
-        }
-        $needRunInBg = @($targets | Where-Object { $batchAppOps[$_ + '|RUN_IN_BACKGROUND'] -ne 'allow' })
-        for ($start = 0; $start -lt $needRunInBg.Count; $start += 40) {
-            $chunk = @($needRunInBg[$start..([Math]::Min($start + 39, $needRunInBg.Count - 1))])
-            if ($chunk.Count -gt 0) {
-                Invoke-Sh ('for p in ' + ($chunk -join ' ') + '; do cmd appops set $p RUN_IN_BACKGROUND allow; done') -AllowFail | Out-Null
-                foreach ($rp in $chunk) {
-                    $prevMode = if ($batchAppOps[$rp + '|RUN_IN_BACKGROUND']) { [string]$batchAppOps[$rp + '|RUN_IN_BACKGROUND'] } else { 'default' }
-                    Write-Journal 'appops' $rp 'AppOps' 'ok' '' 'RUN_IN_BACKGROUND' $prevMode 'allow'
+            foreach ($p in $targets) {
+                try {
+                    [void](Set-ToolDeviceIdle -Package $p -KnownWhitelist $idleMap)
+                    if ($batchAppOps[$p + '|RUN_ANY_IN_BACKGROUND'] -ne 'allow') {
+                        [void](Set-ToolAppOps -Package $p -Op 'RUN_ANY_IN_BACKGROUND' -Mode 'allow')
+                    }
+                    if ($batchAppOps[$p + '|WAKE_LOCK'] -ne 'allow') {
+                        [void](Set-ToolAppOps -Package $p -Op 'WAKE_LOCK' -Mode 'allow')
+                    }
+                    $okCount++
+                } catch {
+                    Say ('  пропуск ' + $p + ': ' + (Format-AdbError $_.Exception.Message))
                 }
             }
-        }
-        if (-not $NoFreezer) {
-            try {
-                [void](Set-ToolSetting -Namespace 'global' -Key 'settings_enable_monitor_phantom_procs' -Value '0')
-                Ok '  settings_enable_monitor_phantom_procs = 0 [Постоянно]'
-            } catch {
-                Say '  phantom_procs: прошивка не подтвердила изменение (не критично).'
+            $needRunInBg = @($targets | Where-Object { $batchAppOps[$_ + '|RUN_IN_BACKGROUND'] -ne 'allow' })
+            for ($start = 0; $start -lt $needRunInBg.Count; $start += 40) {
+                $chunk = @($needRunInBg[$start..([Math]::Min($start + 39, $needRunInBg.Count - 1))])
+                if ($chunk.Count -gt 0) {
+                    Invoke-Sh ('for p in ' + ($chunk -join ' ') + '; do cmd appops set $p RUN_IN_BACKGROUND allow; done') -AllowFail | Out-Null
+                    foreach ($rp in $chunk) {
+                        $prevMode = if ($batchAppOps[$rp + '|RUN_IN_BACKGROUND']) { [string]$batchAppOps[$rp + '|RUN_IN_BACKGROUND'] } else { 'default' }
+                        Write-Journal 'appops' $rp 'AppOps' 'ok' '' 'RUN_IN_BACKGROUND' $prevMode 'allow'
+                    }
+                }
             }
-            Invoke-Sh 'device_config put activity_manager_native_boot use_freezer false' -AllowFail | Out-Null
-            $frzAfter = (Invoke-Sh 'device_config get activity_manager_native_boot use_freezer' -AllowFail).Trim()
-            if ($frzAfter -eq 'false') { Ok '  use_freezer = false (заморозка кешированных приложений отключена) [Постоянно, проверить после OTA]' }
-            else { Say '  use_freezer: отключите «Приостановить работу кешированных приложений» в Параметрах разработчика вручную и перезагрузите.' }
+            if (-not $NoFreezer) {
+                try {
+                    [void](Set-ToolSetting -Namespace 'global' -Key 'settings_enable_monitor_phantom_procs' -Value '0')
+                    Ok '  settings_enable_monitor_phantom_procs = 0 [Постоянно]'
+                } catch {
+                    Say '  phantom_procs: прошивка не подтвердила изменение (не критично).'
+                }
+                Invoke-Sh 'device_config put activity_manager_native_boot use_freezer false' -AllowFail | Out-Null
+                $frzAfter = (Invoke-Sh 'device_config get activity_manager_native_boot use_freezer' -AllowFail).Trim()
+                if ($frzAfter -eq 'false') { Ok '  use_freezer = false (заморозка кешированных приложений отключена) [Постоянно, проверить после OTA]' }
+                else { Say '  use_freezer: отключите «Приостановить работу кешированных приложений» в Параметрах разработчика вручную и перезагрузите.' }
+            }
         }
-        if ($isVivo -and $AodWhitelist) {
+        if ($isVivo -and ($AodWhitelist -or $AodOnly)) {
             if ($aodMissing.Count -eq 0) {
                 Ok ('  AOD-список (' + $aodKey + '): все целевые приложения уже добавлены.')
             } else {
                 $merged = (@($aodExisting) + @($aodMissing) | Where-Object { $_ } | Select-Object -Unique)
                 $val = ($merged -join ';') + ';'
                 try {
-                    [void](Set-ToolSetting -Namespace 'secure' -Key $aodKey -Value $val)
+                    [void](Set-ToolSetting -Namespace $aodNs -Key $aodKey -Value $val)
                     Ok ('  AOD-список (' + $aodKey + '): добавлено приложений: ' + $aodMissing.Count + ' [Постоянно]')
                 } catch {
                     Warn ('  AOD-список (' + $aodKey + '): ' + $_.Exception.Message)
                 }
             }
         }
-        Ok ('Готово: фон и Doze whitelist разрешены для ' + $okCount + ' из ' + $targets.Count + ' приложений [Постоянно].')
+        if (-not $AodOnly) {
+            Ok ('Готово: фон и Doze whitelist разрешены для ' + $okCount + ' из ' + $targets.Count + ' приложений [Постоянно].')
+        }
         if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
     } else {
         $hint = '  Запуск: .\toolkit.ps1 pushboost -Apply [-GmsOnly] [-NoFreezer]'
-        if ($isVivo) { $hint += ' [-AodWhitelist]' }
+        if ($isVivo) { $hint += ' [-AodWhitelist] [-AodMode important|all]' }
         Say $hint
     }
 

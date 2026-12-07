@@ -128,36 +128,61 @@ function Invoke-ApkCheckTweak {
 }
 
 function Invoke-NfcTweak {
+    param([switch]$NoSnapshot)
     Ensure-Device
+    $profile = Get-DeviceProfile
     Head 'NFC-оплата (Mir Pay / SberPay / T-Pay)'
     $targets = @('com.finshell.wallet', 'com.unionpay.tsmservice')
+    if ($profile -and $profile.IsVivo) {
+        $targets += @('com.vivo.pay', 'com.vivo.quickpay')
+    }
     $snap = $null
-    try { $snap = New-RestorePoint -Reason 'nfc' -Packages $targets } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
+    if (-not $NoSnapshot) {
+        try { $snap = New-RestorePoint -Reason 'nfc' -Packages $targets } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
+    }
     Set-SettingsSafe @(
         @{ Ns = 'secure'; Key = 'nfc_payment_foreground'; Val = '1' }
     )
-    $changed = Invoke-PackageToggleBatch -Packages $targets -Action 'Disable' -Reason 'nfc' -Note 'конфликт NFC-оплаты'
-    if (-not $changed -and $script:LastBatchStepCount -eq 0) { Say '  FinShell Wallet и UnionPay TSM уже отключены или отсутствуют.' }
-    Say '  На телефоне: Настройки -> Подключение и общий доступ -> NFC -> Бесконтактная оплата -> выберите ваш банк.'
+    $changed = Invoke-PackageToggleBatch -Packages $targets -Action 'Disable' -Reason 'nfc' -Note 'конфликт NFC-оплаты' -NoSnapshot:$NoSnapshot
+    if (-not $changed -and $script:LastBatchStepCount -eq 0) { Say '  Конфликтные платёжные сервисы (FinShell / UnionPay TSM / vivo Pay) уже отключены или отсутствуют.' }
+    if ($profile -and $profile.IsVivo) {
+        Say '  На телефоне (OriginOS): Настройки -> Другие сети и подключения -> NFC -> Бесконтактная оплата -> выберите Mir Pay или ваш банк.'
+    } else {
+        Say '  На телефоне: Настройки -> Подключение и общий доступ -> NFC -> Бесконтактная оплата -> выберите ваш банк.'
+    }
     if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
 
 function Invoke-LinkWindowsTweak {
+    param([switch]$NoSnapshot)
     Ensure-Device
+    $profile = Get-DeviceProfile
     Head 'Link to Windows (Связь с ПК)'
-    $targets = @('com.oplus.heysynergy', 'com.oplus.synergy', 'com.microsoft.appmanager')
+    $targets = if ($profile -and $profile.IsColorOs) {
+        @('com.oplus.heysynergy', 'com.oplus.synergy', 'com.microsoft.appmanager')
+    } else {
+        @('com.microsoft.appmanager')
+    }
     $snap = $null
-    try { $snap = New-RestorePoint -Reason 'linkwin' -Packages $targets } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
-    $changed = Invoke-PackageToggleBatch -Packages @('com.oplus.heysynergy', 'com.oplus.synergy') -Action 'Disable' -Reason 'linkwin' -Note 'китайский перехватчик связи с ПК'
-    if (-not $changed -and $script:LastBatchStepCount -eq 0) { Say '  HeySynergy / Synergy уже отключены или отсутствуют.' }
+    if (-not $NoSnapshot) {
+        try { $snap = New-RestorePoint -Reason 'linkwin' -Packages $targets } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
+    }
+    if ($profile -and $profile.IsColorOs) {
+        $changed = Invoke-PackageToggleBatch -Packages @('com.oplus.heysynergy', 'com.oplus.synergy') -Action 'Disable' -Reason 'linkwin' -Note 'китайский перехватчик связи с ПК' -NoSnapshot:$NoSnapshot
+        if (-not $changed -and $script:LastBatchStepCount -eq 0) { Say '  HeySynergy / Synergy уже отключены или отсутствуют.' }
+    }
 
     $installed = Get-PackageSet
     if ($installed.ContainsKey('com.microsoft.appmanager')) {
         try {
             Grant-NotificationPermission -Package 'com.microsoft.appmanager'
             [void](Set-ToolAppOps -Package 'com.microsoft.appmanager' -Op 'RUN_ANY_IN_BACKGROUND' -Mode 'allow')
+            [void](Set-ToolAppOps -Package 'com.microsoft.appmanager' -Op 'WAKE_LOCK' -Mode 'allow')
             [void](Set-ToolDeviceIdle -Package 'com.microsoft.appmanager')
             Ok 'Microsoft Link to Windows (com.microsoft.appmanager): фон и белый список включены.'
+            if ($profile -and $profile.IsVivo) {
+                Say '  Для OriginOS также включите Автозапуск для «Связь с Windows» (.\toolkit.ps1 vivo -Action autostart).'
+            }
         } catch {
             Warn ('Link to Windows: ' + (Format-AdbError $_.Exception.Message))
         }
@@ -274,8 +299,63 @@ function Invoke-GlobalizePreset {
     param([switch]$Apply)
     Ensure-Device
     $profile = Get-DeviceProfile
+    if ($profile.IsVivo) {
+        if (-not $Apply) {
+            Head 'Глобализация vivo OriginOS / FuntouchOS (обзор)'
+            $checks = @(
+                @{ Name = 'Левый экран (HiBoard)';         Ns = 'system'; Key = 'hiboard_enabled';                 Want = '0' }
+                @{ Name = 'Упрощённый HiBoard';            Ns = 'secure'; Key = 'simple_hiboard_enabled';          Want = '0' }
+                @{ Name = 'Умный лаунчер (лента)';        Ns = 'global'; Key = 'smart_launcher';                  Want = '0' }
+                @{ Name = 'Системная реклама vivo';        Ns = 'system'; Key = 'vivo_ad_switch';                  Want = '0' }
+                @{ Name = 'Персональные рекомендации';     Ns = 'secure'; Key = 'vivo_personalized_recommend_status'; Want = '0' }
+                @{ Name = 'Приоритет NFC-оплаты';          Ns = 'secure'; Key = 'nfc_payment_foreground';          Want = '1' }
+                @{ Name = 'Ограничение фоновых процессов'; Ns = 'global'; Key = 'settings_enable_monitor_phantom_procs'; Want = '0' }
+            )
+            foreach ($c in $checks) {
+                $cur = (Invoke-Sh ('settings get ' + $c.Ns + ' ' + $c.Key) -AllowFail).Trim()
+                if ($cur -eq $c.Want) { Ok ('  ' + $c.Name + ' (' + $cur + ')') }
+                elseif ($cur -eq 'null') { Say ('  ' + $c.Name + ': ключ не задан на этой сборке') }
+                else { Say ('  ' + $c.Name + ': сейчас ' + $cur + ', нужно ' + $c.Want) }
+            }
+            $installed = Get-PackageSet
+            $disabled = Get-PackageSet @('-d')
+            foreach ($vp in @('com.vivo.pay', 'com.vivo.quickpay', 'com.unionpay.tsmservice')) {
+                if ($installed.ContainsKey($vp)) {
+                    $st = if ($disabled.ContainsKey($vp)) { 'отключён' } else { 'активен (может мешать Mir Pay)' }
+                    Say ('  ' + $vp + ': ' + $st)
+                }
+            }
+            Say ''
+            Say '  Применить всё разом: .\toolkit.ps1 globalize -Apply'
+            return
+        }
+        $snap = $null
+        $snapPkgs = @('com.vivo.pay', 'com.vivo.quickpay', 'com.unionpay.tsmservice', 'com.vivo.ad', 'com.vivo.easyshare.ad', 'com.vivo.apprecommend', 'com.microsoft.appmanager', 'com.google.android.gms', 'com.android.vending')
+        try { $snap = New-RestorePoint -Reason 'globalize-vivo' -Packages $snapPkgs } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
+        Invoke-DisplayTweaks -Action 'feed_off' -NoSnapshot
+        Invoke-NfcTweak -NoSnapshot
+        if (Get-Command -Name 'Invoke-SmartAdCleaner' -ErrorAction SilentlyContinue) {
+            [void](Invoke-SmartAdCleaner -Apply -MuteChannels -NoSnapshot)
+        }
+        Invoke-LinkWindowsTweak -NoSnapshot
+        $installed = Get-PackageSet
+        $disabled = Get-PackageSet @('-d')
+        foreach ($gp in @('com.google.android.gms', 'com.android.vending')) {
+            if ($installed.ContainsKey($gp) -and -not $disabled.ContainsKey($gp)) {
+                try { [void](Set-ToolDeviceIdle -Package $gp) } catch { }
+            }
+        }
+        Say ''
+        Ok 'Базовая глобализация vivo OriginOS (без root) выполнена.'
+        Say '  Дополнительно на OriginOS проверьте:'
+        Say '   1. Автозапуск и Связанный запуск: .\toolkit.ps1 vivo -Action autostart'
+        Say '   2. Выключите «Оптимизацию режима ожидания во сне»: .\toolkit.ps1 vivo -Action battery'
+        Say '   3. Добавьте важные приложения на AOD: .\toolkit.ps1 pushboost -Apply -AodWhitelist'
+        if ($snap) { Say ('Общая точка отката: .\toolkit.ps1 restore -Point ' + $snap.Id) }
+        return
+    }
     if (-not $profile.IsColorOs) {
-        Warn 'Полная глобализация рассчитана на ColorOS / OxygenOS / Realme UI.'
+        Warn 'Полная глобализация рассчитана на ColorOS / OxygenOS / Realme UI и vivo OriginOS / FuntouchOS.'
         return
     }
     if (-not $Apply) {
@@ -639,14 +719,14 @@ function Set-ColorGoogleToggle {
     param([bool]$Enable)
     $v = if ($Enable) { 'true' } else { 'false' }
     $prefs = '/data/data/dev.evoker.homeholdcts/shared_prefs/home_hold_cts.xml'
-    $shCmd = 'sed -i ''s/name="desktop_search_google" value="[a-z]*"/name="desktop_search_google" value="' + $v + '"/g'' ' + $prefs + ' && restorecon -F ' + $prefs + ' 2>/dev/null || true'
+    $sed = 'sed -i s/name="desktop_search_google" value="[a-z]*"/name="desktop_search_google" value="' + $v + '"/ ' + $prefs
     [void](Invoke-Sh ('am force-stop dev.evoker.homeholdcts') -AllowFail)
-    [void](Invoke-Sh $shCmd -AllowFail)
+    [void](Invoke-Sh $sed -AllowFail)
     $hasRoot = $false
     try { $hasRoot = [bool](Test-DeviceRoot) } catch { $hasRoot = $false }
     if ($hasRoot) {
-        if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { [void](Invoke-SuShell $shCmd) }
-        else { [void](Invoke-Sh ('su -c "' + $shCmd.Replace('"', '\"') + '"') -AllowFail) }
+        if (Get-Command Invoke-SuShell -ErrorAction SilentlyContinue) { [void](Invoke-SuShell $sed) }
+        else { [void](Invoke-Sh ('su -c "' + $sed + '"') -AllowFail) }
     }
     return $v
 }

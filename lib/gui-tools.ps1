@@ -193,7 +193,7 @@ function Gui-PresetDialog {
                 }
             }
             if ($picked.Count -eq 0 -and $script:ScanRows) {
-                $picked = @($script:ScanRows | Where-Object { $_.State -ne 'Включён' } | ForEach-Object { [string]$_.Package })
+                $picked = @($script:ScanRows.Values | Where-Object { -not $_.Installed -or $_.Disabled } | ForEach-Object { [string]$_.Package })
             }
             if ($picked.Count -eq 0) {
                 $null = Show-Msg (T 'Отметьте пакеты на вкладке «Очистка» или сначала отключите ненужное.'), (T 'Пресеты'), 'OK', 'Information'
@@ -273,7 +273,7 @@ function Gui-SetupWizardDialog {
     $dlg.Controls.Add($lay)
 
     $lblStep = New-Object System.Windows.Forms.Label
-    $lblStep.Dock = 'Fill'; $lblStep.UseMnemonic = $false; $lblStep.Font = (New-UiFont -Size 11 -Bold); $lblStep.ForeColor = $th.Ok
+    $lblStep.Dock = 'Fill'; $lblStep.UseMnemonic = $false; $lblStep.Font = (New-UiFont -Size 11 -Style Bold); $lblStep.ForeColor = $th.Ok
     $lay.Controls.Add($lblStep, 0, 0)
 
     $body = New-Object System.Windows.Forms.Panel
@@ -297,6 +297,7 @@ function Gui-SetupWizardDialog {
 
     $script:WizStep = 1
     $script:WizSum = $null
+    $wizState = @{}
     try {
         Ensure-Device
         $script:WizSum = Get-SetupWizardSummary
@@ -312,15 +313,15 @@ function Gui-SetupWizardDialog {
             1 {
                 $lblStep.Text = (T 'Шаг 1 из 5: Проверка телефона и точка восстановления')
                 $devText = if ($script:WizSum) {
-                    (T 'Подключено:') + ' ' + $script:WizSum.Profile.Brand + ' ' + $script:WizSum.Profile.Model + ' (' + $script:WizSum.Profile.Family + ' ' + $script:WizSum.Profile.OsVersion + ')' + "`r`n" +
+                    (T 'Подключено:') + ' ' + (Format-DeviceProfile $script:WizSum.Profile) + "`r`n" +
                     (T 'Безопасных кандидатов очистки (Tier 1 / Tier 2):') + ' ' + $script:WizSum.Tier1Count + ' / ' + $script:WizSum.Tier2Count + "`r`n`r`n" +
                     (T 'Перед любыми действиями рекомендуется создать точку восстановления — тогда всё можно будет откатить в один клик.')
                 } else {
                     (T 'Телефон не обнаружен! Подключите устройство по USB с включённой отладкой по USB и нажмите «Проверить телефон».')
                 }
-                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point(10, 10); $info.Size = New-Object Drawing.Size((S 690), (S 130)); $info.Text = $devText
+                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point((S 10), (S 10)); $info.Size = New-Object Drawing.Size((S 610), (S 130)); $info.Anchor = 'Top,Left,Right'; $info.Text = $devText
                 $btnCheck = New-Object System.Windows.Forms.Button; Style-ModalButton $btnCheck 'Проверить телефон и создать точку отката' -Width 320 -Accent
-                $btnCheck.Location = New-Object Drawing.Point(10, (S 155))
+                $btnCheck.Location = New-Object Drawing.Point((S 10), (S 155))
                 $btnCheck.Add_Click({
                     try {
                         Ensure-Device
@@ -337,18 +338,19 @@ function Gui-SetupWizardDialog {
             }
             2 {
                 $lblStep.Text = (T 'Шаг 2 из 5: Безопасная очистка китайского хлама (без root)')
-                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point(10, 10); $info.Size = New-Object Drawing.Size((S 690), (S 90))
+                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point((S 10), (S 10)); $info.Size = New-Object Drawing.Size((S 610), (S 90)); $info.Anchor = 'Top,Left,Right'
                 $t1 = if ($script:WizSum) { $script:WizSum.Tier1Count } else { 0 }
                 $t2 = if ($script:WizSum) { $script:WizSum.Tier2Count } else { 0 }
                 $info.Text = (T 'Тулкит отобрал только проверенный мусор (магазины приложений, китайские рекомендации, рекламные сервисы) с защитой звонилки, SMS, GMS и системных оболочек.') + "`r`n" +
                              (T 'Доступно к безопасному отключению: Tier 1 = ') + $t1 + ', Tier 2 = ' + $t2
-                $chkT2 = New-Object System.Windows.Forms.CheckBox; $chkT2.Text = (T 'Включать рекомендуемые Tier 2 (безопасные встроенные сервисы)'); $chkT2.Checked = $true; $chkT2.AutoSize = $true; $chkT2.Location = New-Object Drawing.Point(10, (S 110))
+                $chkT2 = New-Object System.Windows.Forms.CheckBox; $chkT2.Text = (T 'Включать рекомендуемые Tier 2 (безопасные встроенные сервисы)'); $chkT2.Checked = $true; $chkT2.AutoSize = $true; $chkT2.Location = New-Object Drawing.Point((S 10), (S 110))
+                $wizState.ChkT2 = $chkT2
                 $btnClean = New-Object System.Windows.Forms.Button; Style-ModalButton $btnClean 'Отключить найденный хлам (обратимо)' -Width 300 -Accent
-                $btnClean.Location = New-Object Drawing.Point(10, (S 150))
+                $btnClean.Location = New-Object Drawing.Point((S 10), (S 150))
                 $btnClean.Add_Click({
                     try {
-                        $tiers = if ($chkT2.Checked) { @('1', '2') } else { @('1') }
-                        Gui-Run 'Очистка (Мастер)' { Invoke-Debloat -Tiers $tiers -Action 'Disable' -Apply; Gui-Scan; Gui-FillRestore }
+                        $tiers = if ($wizState.ChkT2 -and $wizState.ChkT2.Checked) { @('1', '2') } else { @('1') }
+                        Gui-Run 'Очистка (Мастер)' { Invoke-DebloatCli -Tiers $tiers -Recommend -Apply -Yes; Gui-Scan; Gui-FillRestore }
                         $lblStatus.Text = (T 'Очистка выполнена!'); $lblStatus.ForeColor = $th.Ok
                     } catch { $lblStatus.Text = $_.Exception.Message; $lblStatus.ForeColor = $th.Bad }
                 })
@@ -356,23 +358,26 @@ function Gui-SetupWizardDialog {
             }
             3 {
                 $lblStep.Text = (T 'Шаг 3 из 5: Язык системы, глобализация и DNS без рекламы')
-                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point(10, 10); $info.Size = New-Object Drawing.Size((S 690), (S 66))
+                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point((S 10), (S 10)); $info.Size = New-Object Drawing.Size((S 610), (S 66)); $info.Anchor = 'Top,Left,Right'
                 $info.Text = (T 'Применяет настройки оболочки без root: отключение рекламы/аналитики, проверка APK, фиксы NFC (Mir Pay/SberPay), Link to Windows, поиск по точкам и Private DNS (герцовка Авто LTPO сохраняется).')
-                $lblLoc = New-Object System.Windows.Forms.Label; $lblLoc.Text = (T 'Язык системы:'); $lblLoc.AutoSize = $true; $lblLoc.Location = New-Object Drawing.Point(10, (S 86))
+                $lblLoc = New-Object System.Windows.Forms.Label; $lblLoc.Text = (T 'Язык системы:'); $lblLoc.AutoSize = $true; $lblLoc.Location = New-Object Drawing.Point((S 10), (S 86))
                 $cmbLoc = New-Object System.Windows.Forms.ComboBox; $cmbLoc.DropDownStyle = 'DropDownList'; $cmbLoc.Width = (S 230); $cmbLoc.Location = New-Object Drawing.Point((S 130), (S 82)); $cmbLoc.BackColor = $th.Panel; $cmbLoc.ForeColor = $th.Text; $cmbLoc.FlatStyle = 'Flat'
                 [void]$cmbLoc.Items.AddRange(@((T 'Не менять (текущий)'), 'Русский (ru-RU)', 'English (en-US)'))
                 $cmbLoc.SelectedIndex = 0
-                $chkDns = New-Object System.Windows.Forms.CheckBox; $chkDns.Text = (T 'Включить AdGuard Private DNS (dns.adguard-dns.com)'); $chkDns.Checked = $true; $chkDns.AutoSize = $true; $chkDns.Location = New-Object Drawing.Point(10, (S 118))
+                $chkDns = New-Object System.Windows.Forms.CheckBox; $chkDns.Text = (T 'Включить AdGuard Private DNS (dns.adguard-dns.com)'); $chkDns.Checked = $true; $chkDns.AutoSize = $true; $chkDns.Location = New-Object Drawing.Point((S 10), (S 118))
+                $wizState.CmbLoc = $cmbLoc
+                $wizState.ChkDns = $chkDns
                 $btnGlob = New-Object System.Windows.Forms.Button; Style-ModalButton $btnGlob 'Применить глобализацию без root' -Width 280 -Accent
-                $btnGlob.Location = New-Object Drawing.Point(10, (S 154))
+                $btnGlob.Location = New-Object Drawing.Point((S 10), (S 154))
                 $btnGlob.Add_Click({
                     try {
-                        $locIdx = $cmbLoc.SelectedIndex
+                        $locIdx = if ($wizState.CmbLoc) { $wizState.CmbLoc.SelectedIndex } else { 0 }
+                        $useDns = ($wizState.ChkDns -and $wizState.ChkDns.Checked)
                         Gui-Run 'Глобализация (Мастер)' {
                             if ($locIdx -eq 1) { Invoke-Sh 'settings put system system_locales ru-RU' -AllowFail | Out-Null; Ok 'Локаль системы: ru-RU' }
                             elseif ($locIdx -eq 2) { Invoke-Sh 'settings put system system_locales en-US' -AllowFail | Out-Null; Ok 'Локаль системы: en-US' }
                             Invoke-GlobalizePreset -Apply
-                            if ($chkDns.Checked) { Invoke-NetCli -Dns 'dns.adguard-dns.com' -NoScan -Apply }
+                            if ($useDns) { Invoke-NetCli -Dns 'dns.adguard-dns.com' -NoScan -Apply }
                             Gui-FillRestore
                         }
                         $lblStatus.Text = (T 'Глобализация и DNS применены!'); $lblStatus.ForeColor = $th.Ok
@@ -382,20 +387,21 @@ function Gui-SetupWizardDialog {
             }
             4 {
                 $lblStep.Text = (T 'Шаг 4 из 5: Установка стартовых FOSS / Global приложений')
-                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point(10, 10); $info.Size = New-Object Drawing.Size((S 690), (S 55))
+                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point((S 10), (S 10)); $info.Size = New-Object Drawing.Size((S 610), (S 55)); $info.Anchor = 'Top,Left,Right'
                 $info.Text = (T 'Отметьте базовые замены китайским приложениям и open-source инструменты. Всё скачается напрямую из GitHub / проверенного зеркала:')
-                $cStore = New-Object System.Windows.Forms.CheckBox; $cStore.Text = (T 'Droid-ify (быстрый магазин открытых приложений F-Droid)'); $cStore.Checked = $true; $cStore.AutoSize = $true; $cStore.Location = New-Object Drawing.Point(12, (S 72))
-                $cKey = New-Object System.Windows.Forms.CheckBox; $cKey.Text = (T 'HeliBoard (офлайновая клавиатура без телеметрии)'); $cKey.Checked = $true; $cKey.AutoSize = $true; $cKey.Location = New-Object Drawing.Point(12, (S 100))
-                $cBr = New-Object System.Windows.Forms.CheckBox; $cBr.Text = (T 'Cromite (быстрый браузер со встроенным AdBlock)'); $cBr.Checked = $true; $cBr.AutoSize = $true; $cBr.Location = New-Object Drawing.Point(12, (S 128))
-                $cShi = New-Object System.Windows.Forms.CheckBox; $cShi.Text = (T 'Shizuku + LocalSend (ADB-мост и обмен файлами с ПК по Wi-Fi)'); $cShi.Checked = $true; $cShi.AutoSize = $true; $cShi.Location = New-Object Drawing.Point(12, (S 156))
+                $cStore = New-Object System.Windows.Forms.CheckBox; $cStore.Text = (T 'Droid-ify (быстрый магазин открытых приложений F-Droid)'); $cStore.Checked = $true; $cStore.AutoSize = $true; $cStore.Location = New-Object Drawing.Point((S 12), (S 72))
+                $cKey = New-Object System.Windows.Forms.CheckBox; $cKey.Text = (T 'HeliBoard (офлайновая клавиатура без телеметрии)'); $cKey.Checked = $true; $cKey.AutoSize = $true; $cKey.Location = New-Object Drawing.Point((S 12), (S 100))
+                $cBr = New-Object System.Windows.Forms.CheckBox; $cBr.Text = (T 'Cromite (быстрый браузер со встроенным AdBlock)'); $cBr.Checked = $true; $cBr.AutoSize = $true; $cBr.Location = New-Object Drawing.Point((S 12), (S 128))
+                $cShi = New-Object System.Windows.Forms.CheckBox; $cShi.Text = (T 'Shizuku + LocalSend (ADB-мост и обмен файлами с ПК по Wi-Fi)'); $cShi.Checked = $true; $cShi.AutoSize = $true; $cShi.Location = New-Object Drawing.Point((S 12), (S 156))
+                $wizState.CStore = $cStore; $wizState.CKey = $cKey; $wizState.CBr = $cBr; $wizState.CShi = $cShi
                 $btnApps = New-Object System.Windows.Forms.Button; Style-ModalButton $btnApps 'Скачать и установить выбранное' -Width 260 -Accent
-                $btnApps.Location = New-Object Drawing.Point(10, (S 195))
+                $btnApps.Location = New-Object Drawing.Point((S 10), (S 195))
                 $btnApps.Add_Click({
                     $ids = @()
-                    if ($cStore.Checked) { $ids += 'droidify' }
-                    if ($cKey.Checked) { $ids += 'heliboard' }
-                    if ($cBr.Checked) { $ids += 'cromite' }
-                    if ($cShi.Checked) { $ids += @('shizuku', 'localsend') }
+                    if ($wizState.CStore -and $wizState.CStore.Checked) { $ids += 'droidify' }
+                    if ($wizState.CKey -and $wizState.CKey.Checked) { $ids += 'heliboard' }
+                    if ($wizState.CBr -and $wizState.CBr.Checked) { $ids += 'cromite' }
+                    if ($wizState.CShi -and $wizState.CShi.Checked) { $ids += @('shizuku', 'localsend') }
                     if ($ids.Count -eq 0) { return }
                     Gui-Run 'Стартовый софт (Мастер)' { Invoke-AppsCli -Ids $ids }
                     $lblStatus.Text = (T 'Выбранные приложения установлены!'); $lblStatus.ForeColor = $th.Ok
@@ -405,16 +411,18 @@ function Gui-SetupWizardDialog {
             5 {
                 $lblStep.Text = (T 'Шаг 5 из 5: Уведомления и батарея для мессенджеров')
                 $msgPkgs = if ($script:WizSum) { @($script:WizSum.MessengerPackages) } else { @() }
-                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point(10, 10); $info.Size = New-Object Drawing.Size((S 690), (S 90))
+                $wizState.MsgPkgs = $msgPkgs
+                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point((S 10), (S 10)); $info.Size = New-Object Drawing.Size((S 610), (S 90)); $info.Anchor = 'Top,Left,Right'
                 $info.Text = (T 'На китайских прошивках мессенджеры часто «засыпают» без пушей. Найдено мессенджеров/почты:') + ' ' + $msgPkgs.Count + "`r`n" +
                              ($(if ($msgPkgs.Count -gt 0) { ($msgPkgs -join ', ') } else { (T 'Установите мессенджеры и включите их на вкладках «Уведомления» и «Батарея».') }))
                 $btnMsg = New-Object System.Windows.Forms.Button; Style-ModalButton $btnMsg 'Разрешить пуши и «Без ограничений» для них' -Width 330 -Accent
-                $btnMsg.Location = New-Object Drawing.Point(10, (S 115)); $btnMsg.Enabled = ($msgPkgs.Count -gt 0)
+                $btnMsg.Location = New-Object Drawing.Point((S 10), (S 115)); $btnMsg.Enabled = ($msgPkgs.Count -gt 0)
                 $btnMsg.Add_Click({
-                    if ($msgPkgs.Count -eq 0) { return }
+                    $mp = @($wizState.MsgPkgs)
+                    if ($mp.Count -eq 0) { return }
                     Gui-Run 'Мессенджеры (Мастер)' {
-                        Invoke-Notify -Packages $msgPkgs -Apply
-                        Invoke-Battery -Packages $msgPkgs -Apply
+                        Invoke-NotifyCli -Packages $mp
+                        Invoke-BatteryCli -Packages $mp -Apply
                         Gui-FillOverview
                     }
                     $lblStatus.Text = (T 'Готово! Уведомления и батарея настроены.'); $lblStatus.ForeColor = $th.Ok
@@ -940,6 +948,7 @@ function Gui-GlobalizeChecklistDialog {
                     'power'       { Disable-PowerAssistant }
                     'anim_05'     { Invoke-DisplayTweaks -Action 'anim05' }
                     'dns_adguard' { Invoke-NetCli -Dns 'dns.adguard-dns.com' -NoScan -Apply }
+                    'vivo_aod'    { Invoke-CnPushBoost -Apply -AodWhitelist -AodMode 'important' -AodOnly }
                 }
             }
             Gui-FillRestore
@@ -1105,7 +1114,7 @@ function Gui-DisplayTweaksDialog {
         $b.Enabled = $btnDef.On
         if (-not $btnDef.On) { $b.BackColor = $th.Panel; $b.ForeColor = $th.Muted }
         if ($btnDef.Hint -and (Get-Command -Name 'Set-UiTooltip' -ErrorAction SilentlyContinue)) {
-            Set-UiTooltip -Control $b -Text (T $btnDef.Hint)
+            Set-UiTooltip -Control $b -Text $btnDef.Hint
         }
         $actCode = $btnDef.Act
         $b.Add_Click({
@@ -1522,14 +1531,15 @@ function Gui-RomGuideDialog {
 
 function Gui-CnPushBoostDialog {
     $th = $script:Gui.Theme
-    $dlg = New-ThemedModalForm -Title 'CN Пуш-буст и анти-заморозка уведомлений (без root)' -Width 720 -Height 490 -MinW 600 -MinH 400
+    $dlg = New-ThemedModalForm -Title 'CN Пуш-буст и анти-заморозка уведомлений (без root)' -Width 740 -Height 530 -MinW 620 -MinH 430
     $lay = New-Object System.Windows.Forms.TableLayoutPanel
     $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
-    $lay.ColumnCount = 1; $lay.RowCount = 5
+    $lay.ColumnCount = 1; $lay.RowCount = 6
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 30))))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 30))))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 30))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 34))))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
     $dlg.Controls.Add($lay)
 
@@ -1539,7 +1549,7 @@ function Gui-CnPushBoostDialog {
     $info.Text = ((T 'Что делает Пуш-буст без root (взамен CrossProfileTestApp + ADB AppControl + oppo_script):') + "`r`n" +
         (T '• Добавляет GMS/Play/Google Поиск и установленные сторонние программы в Doze whitelist и разрешает RUN_ANY_IN_BACKGROUND + RUN_IN_BACKGROUND + WAKE_LOCK [Постоянно].') + "`r`n" +
         (T '• Выключает агрессивное убийство дочерних процессов (settings_enable_monitor_phantom_procs=0) и заморозку кеша (use_freezer=false) [Постоянно, проверить после OTA].') + "`r`n" +
-        (T '• Для vivo OriginOS умеет добавлять приложения в белый список AOD (allow_notification_applist_v3) [Постоянно].') + "`r`n" +
+        (T '• Для vivo OriginOS умеет добавлять важные приложения или все сторонние в белый список AOD (allow_notification_applist_v3) [Постоянно].') + "`r`n" +
         (T '• Работает без установки сторонних мостов и без смены языка на английский, с точкой восстановления.') + "`r`n`r`n" +
         (T 'ВАЖНЫЕ РУЧНЫЕ ПРОВЕРКИ НА CN COLOROS / ORIGINOS:') + "`r`n" +
         (T '1. Если приложения переносились КЛОНИРОВАНИЕМ (Clone Phone), FCM-пуши часто ломаются — переустановите проблемные банки/мессенджеры с нуля.') + "`r`n" +
@@ -1557,18 +1567,33 @@ function Gui-CnPushBoostDialog {
     $chkFreezer.Checked = $true; $chkFreezer.AutoSize = $true; $chkFreezer.ForeColor = $th.Text
     $lay.Controls.Add($chkFreezer, 0, 2)
 
+    if (Get-Command -Name 'Sync-SelectedDeviceFromBox' -ErrorAction SilentlyContinue) { Sync-SelectedDeviceFromBox }
+    if (-not $script:DeviceProfile -and $script:Serial) { try { $script:DeviceProfile = Get-DeviceProfile } catch { } }
     $isVivoProf = ($script:DeviceProfile -and ($script:DeviceProfile.IsVivo -or $script:DeviceProfile.Family -eq 'vivo / iQOO'))
     $chkAod = New-Object System.Windows.Forms.CheckBox
     $chkAod.Text = (T 'OriginOS: добавить приложения в белый список иконок AOD (allow_notification_applist_v3)')
     $chkAod.Checked = [bool]$isVivoProf; $chkAod.Enabled = [bool]$isVivoProf; $chkAod.AutoSize = $true; $chkAod.ForeColor = $th.Text
     $lay.Controls.Add($chkAod, 0, 3)
 
+    $aodRow = New-Object System.Windows.Forms.FlowLayoutPanel; $aodRow.Dock = 'Fill'; $aodRow.WrapContents = $false
+    $lblAodMode = New-Object System.Windows.Forms.Label; $lblAodMode.Text = (T 'Режим AOD-списка:'); $lblAodMode.AutoSize = $true; $lblAodMode.ForeColor = $th.Muted; $lblAodMode.Margin = New-Object Windows.Forms.Padding(0, (S 7), (S 8), 0)
+    $cmbAodMode = New-Object System.Windows.Forms.ComboBox; $cmbAodMode.DropDownStyle = 'DropDownList'; $cmbAodMode.FlatStyle = 'Flat'; $cmbAodMode.Width = (S 320)
+    $cmbAodMode.BackColor = $th.Panel; $cmbAodMode.ForeColor = $th.Text
+    [void]$cmbAodMode.Items.Add((T 'Только важные приложения (рекомендуется)'))
+    [void]$cmbAodMode.Items.Add((T 'Все сторонние (-3)'))
+    $cmbAodMode.SelectedIndex = 0
+    $cmbAodMode.Enabled = [bool]($isVivoProf -and $chkAod.Checked)
+    if (Get-Command -Name 'Initialize-ThemedCombo' -ErrorAction SilentlyContinue) { Initialize-ThemedCombo $cmbAodMode }
+    $chkAod.Add_CheckedChanged({ $cmbAodMode.Enabled = ($chkAod.Enabled -and $chkAod.Checked) })
+    $aodRow.Controls.AddRange(@($lblAodMode, $cmbAodMode))
+    $lay.Controls.Add($aodRow, 0, 4)
+
     $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
     $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 100; $bClose.DialogResult = 'Cancel'
     $bApply = New-Object System.Windows.Forms.Button; Style-ModalButton $bApply 'Применить Пуш-буст' -Width 185 -Accent
     $bDry = New-Object System.Windows.Forms.Button; Style-ModalButton $bDry 'Проверить статус' -Width 155
     $bot.Controls.AddRange(@($bClose, $bApply, $bDry))
-    $lay.Controls.Add($bot, 0, 4)
+    $lay.Controls.Add($bot, 0, 5)
 
     $script:PushAct = ''
     $bDry.Add_Click({ $script:PushAct = 'check'; $dlg.DialogResult = 'OK' })
@@ -1578,12 +1603,66 @@ function Gui-CnPushBoostDialog {
         $gmsOnly = (-not $chkAllThird.Checked)
         $noFrz = (-not $chkFreezer.Checked)
         $doAod = [bool]($chkAod.Checked -and $chkAod.Enabled)
+        $aodMode = if ($cmbAodMode.SelectedIndex -eq 1) { 'all' } else { 'important' }
         $doApply = ($script:PushAct -eq 'apply')
         Gui-Run 'CN Пуш-буст' {
-            Invoke-CnPushBoost -Apply:$doApply -GmsOnly:$gmsOnly -NoFreezer:$noFrz -AodWhitelist:$doAod
+            Invoke-CnPushBoost -Apply:$doApply -GmsOnly:$gmsOnly -NoFreezer:$noFrz -AodWhitelist:$doAod -AodMode $aodMode
             if ($doApply) { Gui-FillRestore; Gui-UpdateJournal }
         }
     }
+    $dlg.Dispose()
+}
+
+function Gui-VivoQuickScreensDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'vivo OriginOS: быстрые экраны настроек и подсказки' -Width 680 -Height 460 -MinW 560 -MinH 380
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
+    $lay.ColumnCount = 1; $lay.RowCount = 3
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::AutoSize)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
+    $dlg.Controls.Add($lay)
+
+    $btnFlow = New-Object System.Windows.Forms.FlowLayoutPanel
+    $btnFlow.Dock = 'Top'; $btnFlow.WrapContents = $true; $btnFlow.AutoSize = $true; $btnFlow.AutoSizeMode = 'GrowAndShrink'
+    $screens = @(
+        @{ Text = 'Автозапуск и Связанный запуск'; Act = 'autostart'; Acc = $true }
+        @{ Text = 'Батарея и режим ожидания во сне'; Act = 'battery'; Acc = $true }
+        @{ Text = 'NFC-оплата (Mir Pay / SberPay)'; Act = 'nfc'; Acc = $false }
+        @{ Text = 'Приложения по умолчанию'; Act = 'defaults'; Acc = $false }
+        @{ Text = 'Настройки дисплея и AOD'; Act = 'aod'; Acc = $false }
+        @{ Text = 'Выдать WRITE_SECURE_SETTINGS для SetEdit'; Act = 'setedit'; Acc = $false }
+    )
+    foreach ($sc in $screens) {
+        $b = New-Object System.Windows.Forms.Button
+        Style-ModalButton $b $sc.Text -Width 305 -Height 36 -Accent:$sc.Acc
+        $b.Margin = New-Object Windows.Forms.Padding(0, 0, (S 8), (S 8))
+        $actCopy = $sc.Act
+        $b.Add_Click({
+            Gui-Run 'Экран OriginOS' { Invoke-VivoQuickScreen -Action $actCopy }
+        }.GetNewClosure())
+        $btnFlow.Controls.Add($b)
+    }
+    $lay.Controls.Add($btnFlow, 0, 0)
+
+    $info = New-Object System.Windows.Forms.TextBox
+    $info.Multiline = $true; $info.ReadOnly = $true; $info.ScrollBars = 'Vertical'; $info.Dock = 'Fill'
+    $info.BackColor = $th.Panel; $info.ForeColor = $th.Text; $info.BorderStyle = 'FixedSingle'
+    $info.Text = ((T 'Чеклист стабильных пушей и оплаты на CN vivo OriginOS:') + "`r`n" +
+        (T '1. Автозапуск и Связанный запуск: включите для мессенджеров, банков, часов и умного дома.') + "`r`n" +
+        (T '2. Батарея приложения: выберите «Высокое фоновое энергопотребление».') + "`r`n" +
+        (T '3. Управление энергосбережением: выключите «Оптимизацию режима ожидания во сне».') + "`r`n" +
+        (T '4. В меню недавних потяните карточку мессенджера вниз и поставьте замочек.') + "`r`n" +
+        (T '5. Для иконок на выключенном экране используйте «CN Пуш-буст» (режим «Только важные») или SetEdit (allow_notification_applist_v3).'))
+    $lay.Controls.Add($info, 0, 1)
+
+    $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 100; $bClose.DialogResult = 'Cancel'
+    $bot.Controls.Add($bClose)
+    $lay.Controls.Add($bot, 0, 2)
+
+    $null = $dlg.ShowDialog($script:Gui.Form)
     $dlg.Dispose()
 }
 
@@ -1670,7 +1749,7 @@ function Gui-ColorGoogleDialog {
             $ofd = New-Object System.Windows.Forms.OpenFileDialog
             $ofd.Filter = 'Android APK (*.apk)|*.apk|All files (*.*)|*.*'
             if ($ofd.ShowDialog($dlg) -eq 'OK' -and $ofd.FileName) {
-                Gui-Run 'ColorGoogle APK' { Install-SinglePackageFile -FilePath $ofd.FileName }
+                Gui-Run 'ColorGoogle APK' { Install-Apks -Paths @($ofd.FileName) }
                 & $refreshCg
             }
         }
@@ -1731,12 +1810,12 @@ function Gui-WikiDialog {
     $lay = New-Object System.Windows.Forms.TableLayoutPanel
     $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
     $lay.ColumnCount = 1; $lay.RowCount = 3
-    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 42))))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::AutoSize)))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
     $dlg.Controls.Add($lay)
 
-    $tabs = New-Object System.Windows.Forms.FlowLayoutPanel; $tabs.Dock = 'Fill'; $tabs.WrapContents = $false
+    $tabs = New-Object System.Windows.Forms.FlowLayoutPanel; $tabs.Dock = 'Top'; $tabs.WrapContents = $true; $tabs.AutoSize = $true; $tabs.AutoSizeMode = 'GrowAndShrink'
     $lay.Controls.Add($tabs, 0, 0)
 
     $txt = New-Object System.Windows.Forms.TextBox
@@ -1824,13 +1903,28 @@ function Gui-WikiDialog {
                 (T '  5) Вручную перенесите 2FA (Aegis/Authenticator), базы паролей (.kdbx), локальные сейвы и войдите в банки/Mir Pay.') + "`r`n`r`n" +
                 (T '• Когда нужен Temp-Root (Shark-en + SukiSU Nova) и чего его хватает: на Android 17 для 100% отключения рекламы (opos.ads), телеметрии (olc), Quick Glance и Breeno хватит ВРЕМЕННОГО root — отключения пакетов сохраняются НАВСЕГДА после ребута! Bind-mount (Android Auto / Discover) работает до перезагрузки. Перед прошивкой ищите свежие методы через «ИИ-промпт: Root / Temp-Root» и НЕ обновляйтесь по OTA без проверки (OTA закрывают Temp-Root).')
             )
+        },
+        @{
+            Title = '6. vivo / OriginOS'
+            File  = '05-vivo-originos-guide.md'
+            Body  = (
+                (T 'Настройка CN vivo / iQOO (OriginOS 5/6/7) без root:') + "`r`n`r`n" +
+                (T '1) Пуши (5 шагов): Автозапуск + Связанный запуск («Сервис» -> «vivo OriginOS: быстрые экраны»), Высокое фоновое энергопотребление, выкл. «Оптимизация режима ожидания во сне», замочек в недавних и «CN Пуш-буст».') + "`r`n" +
+                (T '2) Иконки на AOD: включите опцию AOD в «CN Пуш-буст» (режим «Только важные», по умолчанию) — запишет приложения в allow_notification_applist_v3.') + "`r`n" +
+                (T '3) Оплата Mir Pay / SberPay: запустите глобализацию или NFC-твик — отключит конфликтные vivo Pay / QuickPay.') + "`r`n" +
+                (T '4) Android 17: журнал обоев (com.vivo.magazine) и HiBoard запрещено отключать по ADB — отключайте штатно в настройках экрана блокировки и рабочего стола.')
+            )
         }
     )
 
     foreach ($sec in $sections) {
         $tb = New-Object System.Windows.Forms.Button
         Style-ModalButton $tb $sec.Title -Width 148 -Height 32
-        $tb.Margin = New-Object Windows.Forms.Padding(0, 0, (S 6), 0)
+        $tb.AutoSize = $true
+        $tb.AutoSizeMode = 'GrowAndShrink'
+        $tb.MinimumSize = New-Object Drawing.Size((S 105), (S 32))
+        $tb.Padding = New-Object Windows.Forms.Padding((S 8), (S 3), (S 8), (S 3))
+        $tb.Margin = New-Object Windows.Forms.Padding(0, 0, (S 6), (S 6))
         $bodyCopy = $sec.Body
         $tb.Add_Click({ $txt.Text = $bodyCopy }.GetNewClosure())
         $tabs.Controls.Add($tb)
