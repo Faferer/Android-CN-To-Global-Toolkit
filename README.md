@@ -106,7 +106,17 @@
 6. Вкладка «Очистка»: «Отметить рекомендованные» → «Применить».
 7. Если что-то не так — вкладка «Откат» или `toolkit.cmd restore -Point latest`.
 
-Подробное руководство — `docs\HOWTO.md`, а **[Вики для новичков простым языком — `docs\wiki\README.md`](docs/wiki/README.md)** (словарь ADB / Shizuku / Root / Zygisk, локальное обновление OTA с фиксом серой кнопки и ColorGoogle).
+Подробное руководство — `docs\HOWTO.md`, а **[Вики для новичков простым языком — `docs\wiki\README.md`](docs/wiki/README.md)**. В ней:
+
+* **[Словарь](docs/wiki/01-glossary-root-and-adb.md)** — ADB, Shizuku, Temp-Root, EDL, ARB, Zygisk простыми словами;
+* **[Локальное OTA](docs/wiki/02-local-ota-and-updates.md)** — установка `.zip` и что делать с серой кнопкой;
+* **[ColorOS 17 и ColorGoogle](docs/wiki/03-coloros-17-and-colorgogle.md)** — экран −1, NFC/SberPay, кнопка поиска → Gemini;
+* **[Перенос данных и Root](docs/wiki/04-migration-and-root-guide.md)** — когда root реально нужен;
+* **[vivo OriginOS](docs/wiki/05-vivo-originos-guide.md)** — пуши, AOD, NFC без root;
+* **[Morphe](docs/wiki/06-morphe-youtube-reddit.md)** — YouTube и Reddit без рекламы;
+* **[Plus Key и Circle to Search](docs/wiki/07-pluskey-and-circle.md)** — боковая кнопка и почему Circle на CN-прошивке недоступен;
+* **[Если что-то сломалось](docs/wiki/08-troubleshooting.md)** — чёрный экран, виджеты, китайский поиск, аккаунт OPPO;
+* **[Справочник команд](docs/wiki/09-cli-reference.md)** — все 60+ команд с параметрами и готовые сценарии.
 
 ## Команды
 

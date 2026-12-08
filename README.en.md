@@ -115,6 +115,18 @@ Details (Russian): `docs\REQUIREMENTS.md`.
 
 Full guide (Russian): `docs\HOWTO.md`.
 
+**[Beginner wiki (Russian)](docs/wiki/README.md)** covers every subsystem in plain language:
+
+* **[Glossary](docs/wiki/01-glossary-root-and-adb.md)** — ADB, Shizuku, Temp-Root, EDL, ARB, Zygisk explained;
+* **[Local OTA](docs/wiki/02-local-ota-and-updates.md)** — flashing a `.zip` and fixing the greyed-out install button;
+* **[ColorOS 17 & ColorGoogle](docs/wiki/03-coloros-17-and-colorgogle.md)** — Screen −1, NFC/SberPay, search button → Gemini;
+* **[Migration & Root](docs/wiki/04-migration-and-root-guide.md)** — when root actually helps;
+* **[vivo OriginOS](docs/wiki/05-vivo-originos-guide.md)** — push notifications, AOD, NFC without root;
+* **[Morphe](docs/wiki/06-morphe-youtube-reddit.md)** — YouTube and Reddit without ads;
+* **[Plus Key & Circle to Search](docs/wiki/07-pluskey-and-circle.md)** — the side button and why Circle is unavailable on CN firmware;
+* **[Troubleshooting](docs/wiki/08-troubleshooting.md)** — black screen after reboot, broken widgets, Chinese search coming back, OPPO account refusal;
+* **[CLI reference](docs/wiki/09-cli-reference.md)** — every command with its arguments plus ready-made scenarios.
+
 ## Commands
 
 ```

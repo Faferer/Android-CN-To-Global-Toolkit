@@ -1,6 +1,6 @@
-﻿# 🧩 Morphe: YouTube, YouTube Music и Reddit без рекламы
+# 🧩 Morphe: YouTube, YouTube Music и Reddit без рекламы
 
-[← Оглавление Вики](README.md) · [Словарь](01-glossary-root-and-adb.md) · [Локальное OTA](02-local-ota-and-updates.md) · [ColorOS 17 и ColorGoogle](03-coloros-17-and-colorgogle.md) · [Перенос данных и Root](04-migration-and-root-guide.md) · [vivo OriginOS](05-vivo-originos-guide.md)
+[← Оглавление Вики](README.md) · [Словарь](01-glossary-root-and-adb.md) · [Локальное OTA](02-local-ota-and-updates.md) · [ColorOS 17 и ColorGoogle](03-coloros-17-and-colorgogle.md) · [Перенос данных и Root](04-migration-and-root-guide.md) · [vivo OriginOS](05-vivo-originos-guide.md) · [Plus Key и Circle](07-pluskey-and-circle.md) · [Если что-то сломалось](08-troubleshooting.md) · [Справочник команд](09-cli-reference.md)
 
 **Morphe** — открытый патчер APK (форк ReVanced Manager). Патчит YouTube, YouTube Music и Reddit прямо на телефоне: убирает рекламу, включает фоновое воспроизведение и добавляет десятки своих патчей. Root не нужен, APK никуда не отправляются.
 

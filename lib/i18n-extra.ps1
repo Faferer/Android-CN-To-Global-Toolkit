@@ -1218,6 +1218,7 @@ $script:MsgEn['Резервное копирование vivo'] = 'vivo Backup &
 $script:MsgEn['EasyShare (перенос данных vivo)'] = 'EasyShare (vivo data transfer)'
 $script:MsgEn['Клавиатура Baidu (vivo)'] = 'Baidu Keyboard (vivo)'
 $script:MsgEn['Android CN-to-Global Toolkit 2.5 — настройка ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, OriginOS, One UI и Android без root.'] = 'Android CN-to-Global Toolkit 2.5 — tune ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, OriginOS, One UI & Android without root.'
+$script:MsgEn['настройка ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, OriginOS, One UI и Android без root.'] = 'tune ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, OriginOS, One UI & Android without root.'
 $script:MsgEn['  toolkit.cmd ads [-Apply] [-Remove]      реклама ColorOS / Xiaomi / vivo / Samsung'] = '  toolkit.cmd ads [-Apply] [-Remove]      ads ColorOS / Xiaomi / vivo / Samsung'
 $script:MsgEn['Прошивка (OriginOS / Android) запрещает отключать и удалять этот системный пакет без root.'] = 'Firmware (OriginOS / Android) does not allow disabling or removing this system package without root.'
 $script:MsgEn['  Android 17: системные пакеты нельзя удалить без root; отключаю пакет'] = '  Android 17: system packages cannot be uninstalled without root; disabling package instead'

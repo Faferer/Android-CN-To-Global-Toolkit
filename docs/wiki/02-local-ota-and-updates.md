@@ -1,6 +1,6 @@
-﻿# 🔄 Локальная установка прошивки (ColorOS / OxygenOS) и фикс серой кнопки
+# 🔄 Локальная установка прошивки (ColorOS / OxygenOS) и фикс серой кнопки
 
-[← Оглавление Вики](README.md) · [Словарь](01-glossary-root-and-adb.md) · [Локальное OTA](02-local-ota-and-updates.md) · [ColorOS 17](03-coloros-17-and-colorgogle.md) · [Перенос и Root](04-migration-and-root-guide.md) · [vivo](05-vivo-originos-guide.md) · [Morphe](06-morphe-youtube-reddit.md)
+[← Оглавление Вики](README.md) · [Словарь](01-glossary-root-and-adb.md) · [Локальное OTA](02-local-ota-and-updates.md) · [ColorOS 17](03-coloros-17-and-colorgogle.md) · [Перенос и Root](04-migration-and-root-guide.md) · [vivo](05-vivo-originos-guide.md) · [Morphe](06-morphe-youtube-reddit.md) · [Plus Key и Circle](07-pluskey-and-circle.md) · [Если что-то сломалось](08-troubleshooting.md) · [Справочник команд](09-cli-reference.md)
 
 Эта инструкция пригодится, когда вы скачали официальную прошивку `.zip` (например, через **OTA Pulse** из Каталога тулкита или с форума 4PDA) и хотите накатить её прямо на телефон без ПК.
 

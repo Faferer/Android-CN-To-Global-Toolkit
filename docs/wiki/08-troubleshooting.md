@@ -1,0 +1,213 @@
+# 🚑 Если что-то сломалось
+
+[← Оглавление Вики](README.md) · [Словарь](01-glossary-root-and-adb.md) · [Локальное OTA](02-local-ota-and-updates.md) · [ColorOS 17 и ColorGoogle](03-coloros-17-and-colorgogle.md) · [Перенос данных и Root](04-migration-and-root-guide.md) · [vivo OriginOS](05-vivo-originos-guide.md) · [Morphe](06-morphe-youtube-reddit.md) · [Plus Key и Circle](07-pluskey-and-circle.md) · [Справочник команд](09-cli-reference.md)
+
+Все симптомы ниже реально встречались на OnePlus 16 CN (ColorOS 17). Причина и лечение проверены на устройстве, а не взяты из теории.
+
+---
+
+## 🖤 Чёрный экран после перезагрузки, телефон не реагирует
+
+**Симптом.** После ребута экран чёрный, касания не работают, но телефон включён (виден в ADB, `sys.boot_completed=1`).
+
+**Причина.** Отключён `com.oplus.appplatform`. SystemUI при старте регистрирует observer на его провайдер `com.oplus.appplatform.settings` и падает с `SecurityException`. Дальше цикл: падение → перезапуск → падение. В логе это видно как сотни падений подряд.
+
+**Лечение:**
+
+```
+toolkit.cmd unfreeze com.oplus.appplatform
+```
+
+или напрямую:
+
+```
+adb shell cmd package install-existing com.oplus.appplatform
+adb shell am crash com.android.systemui
+```
+
+**Профилактика.** В актуальной базе `appplatform` помечен как `keep`. Если пользуетесь своей базой — не трогайте пакеты, объявляющие ContentProvider.
+
+> [!TIP]
+> Проверить, кто объявляет провайдера, можно до отключения:
+> `adb shell dumpsys package <пакет> | findstr provider`
+
+---
+
+## 🧩 Виджеты: «Загрузка не выполнена» или пустой список
+
+**Симптом.** В пикере виджетов пусто, либо при добавлении пишет «Загрузка не выполнена».
+
+**Причина.** Отключён движок виджетов. Отвечают за него: `com.oplus.aiwidgets`, `com.oplus.smartengine`, `com.oplus.pantanal.ums`, `com.oplus.ohome`, `com.oplus.customize.coreapp`.
+
+**Лечение:**
+
+```
+toolkit.cmd unfreeze com.oplus.aiwidgets
+toolkit.cmd unfreeze com.oplus.smartengine
+toolkit.cmd unfreeze com.oplus.pantanal.ums
+toolkit.cmd unfreeze com.oplus.ohome
+toolkit.cmd unfreeze com.oplus.customize.coreapp
+```
+
+Затем перезапустите лаунчер (`adb shell am force-stop com.android.launcher`).
+
+**Важно:** пустой список **карточек** в Shelf — это другое. См. следующий пункт.
+
+---
+
+## 📰 Левый экран пустой, нет карточек Buds / ПК
+
+**Симптом.** Левый экран включается, но кроме «Погоды» и «Здоровья» ничего нет. Кнопка «Добавление виджетов» открывает пустой магазин карточек.
+
+**Причина, по которой карточки не грузятся:** это **серверные** карточки, а не локальные виджеты. Им нужно три вещи:
+
+1. **Пакеты цепочки:** `com.oplus.metis`, `com.oplus.obrain`, `com.oplus.matrix`, `com.nearme.instant.card`. Если их нет — в логе `Unknown authority com.oplus.advice.settings.combine.external.ums` и Shelf падает.
+2. **Сеть до CN-серверов.** При включённом VPN с fake-IP (Clash, sing-box, INCY) запросы к `ias-feeds-cn.heytapmobi.com` уходят в `240.0.0.61` и таймаутят. Выключите VPN на время.
+3. **Вход в аккаунт OnePlus.** Карточки устройств (Buds, ПК) привязаны к аккаунту. Без входа список остаётся пустым: `Accounts: 0`.
+
+**Лечение по шагам:**
+
+```
+toolkit.cmd unfreeze com.oplus.metis
+toolkit.cmd unfreeze com.oplus.obrain
+toolkit.cmd unfreeze com.oplus.matrix
+toolkit.cmd unfreeze com.nearme.instant.card
+```
+
+Дальше: выключить VPN → открыть Shelf → принять экран согласия «Быстрый просмотр» → войти в аккаунт OnePlus.
+
+> [!NOTE]
+> Экран согласия Shelf — обязательный. После `pm clear` он появляется снова, и без «Согласиться и продолжить» карточки не грузятся вообще.
+
+---
+
+## 🔍 Поиск стал китайским
+
+**Симптом.** Кнопка «Поиск» или свайп открывает китайский поиск с лентами 全网热搜.
+
+**Причина.** Включён `com.heytap.quicksearchbox` — он рисует кнопку и открывает свой `SearchHomeActivity`. Отключить его — кнопка исчезнет совсем; оставить — откроется китайский поиск.
+
+**Решение — перехват.** Кнопка остаётся, но нажатие перенаправляется в Google:
+
+```
+toolkit.cmd colorgoogle -Action on
+toolkit.cmd colorgoogle -Action status
+```
+
+`status` должен показать `enabled=true` и живой `pid`. Если `enabled=false` — агент не запущен, и кнопка снова откроет китайский поиск.
+
+**Проверка:**
+
+```
+adb shell dumpsys activity activities | findstr ResumedActivity
+```
+
+Должно быть `GoogleAppActivity`, а не `SearchHomeActivity`.
+
+---
+
+## ⌨️ Вернулись китайские клавиатуры
+
+**Симптом.** В списке клавиатур появились `com.oplus.keyboard` и `com.baidu.input_oppo`.
+
+**Лечение (без root):**
+
+```
+adb shell pm disable-user --user 0 com.oplus.keyboard
+adb shell pm disable-user --user 0 com.baidu.input_oppo
+```
+
+Проверьте, что активна нормальная: `adb shell settings get secure default_input_method` — должно быть что-то вроде `helium314.keyboard/.latin.LatinIME`.
+
+---
+
+## 🔒 Аккаунт OPPO/OnePlus: «Среда устройства небезопасна»
+
+**Симптом.** При входе в аккаунт или получении кода пишет «Среда устройства небезопасна».
+
+**Причина.** Это **не** следствие очистки и не разблокированный загрузчик. Аккаунт проверяет наличие root-менеджеров через PackageManager:
+
+`me.weishu.kernelsu`, `com.shark.kty`, `com.sukisu.nova`, `roro.stellar.manager`
+
+Пока хотя бы один установлен, вход отбивается. Загрузчик при этом может быть полностью чистым (`verifiedbootstate=green`, `flash.locked=1`).
+
+**Лечение.** Удалить менеджеры на время входа:
+
+```
+adb shell pm uninstall --user 0 me.weishu.kernelsu
+adb shell pm uninstall --user 0 com.shark.kty
+adb shell pm uninstall --user 0 com.sukisu.nova
+adb shell pm uninstall --user 0 roro.stellar.manager
+```
+
+Войти в аккаунт. При необходимости поставить менеджеры заново — после успешного входа токен обычно кэшируется.
+
+> [!WARNING]
+> Спрятать эти пакеты от проверки **без root невозможно**: она идёт через обычный `PackageManager`, а не через SafetyNet. Обходов «аналогом без детекта» не существует.
+
+---
+
+## 🔋 Приложение не получает уведомления
+
+**Симптом.** Мессенджер молчит, хотя всё разрешено.
+
+**Что проверить по порядку:**
+
+1. `toolkit.cmd notify -Package <пакет>` — каналы и разрешения.
+2. `toolkit.cmd pushboost -Apply` — CN Пуш-буст: фон GMS и анти-заморозка.
+3. `toolkit.cmd battery -Apply -Package <пакет>` — режим «Без ограничений».
+4. Отдельно: ColorOS морозит приложения через **FastFreeze** (`OplusHansManager`). Вайтлист `deviceidle` его не перекрывает — нужен именно режим «Без ограничений» в настройках батареи.
+
+---
+
+## 📶 NFC-оплата не срабатывает на терминале
+
+**Симптом.** Mir Pay / SberPay не оплачивают, особенно на квадратных терминалах Сбера.
+
+**Что делает тулкит:**
+
+```
+toolkit.cmd nfc
+```
+
+Команда отключает китайские кошельки (`com.finshell.wallet`, `com.unionpay.tsmservice`) и поднимает приоритет оплаты (`nfc_payment_foreground=1`).
+
+**Чего тулкит НЕ делает:** не переключает маршрут `eSE1 → система`. Если проблема именно в этом (терминал обращается к чипу, а карта лежит в системе), нужен отдельный фикс. Пришлите его текст в issue — добавим.
+
+---
+
+## 🔎 Как собрать Support ZIP
+
+Если ничего не помогло — соберите диагностику:
+
+```
+toolkit.cmd support
+```
+
+Внутри: модель, прошивка, версия тулкита, список пакетов, последние логи. Приложите ZIP к issue на GitHub — по нему видно, что именно происходит, без десяти вопросов.
+
+---
+
+## 🆘 Аварийное возвращение всего
+
+```
+toolkit.cmd restore -List
+toolkit.cmd restore -Point latest
+```
+
+Если и это не помогло:
+
+```
+toolkit.cmd restore -All
+toolkit.cmd restore -Factory
+```
+
+`restore -All` возвращает всё, что убирал тулкит. `restore -Factory` — заводские приложения. Данные пользователя при этом не стираются.
+
+---
+
+## См. также
+
+- [Справочник команд](09-cli-reference.md) — все команды и ключи.
+- [Plus Key и Circle to Search](07-pluskey-and-circle.md) — почему Circle недоступен и что вместо него.
+- [ColorOS 17 и ColorGoogle](03-coloros-17-and-colorgogle.md) — перехват поиска и NFC.

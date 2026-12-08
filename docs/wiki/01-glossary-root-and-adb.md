@@ -1,6 +1,6 @@
-﻿# 🔑 Словарь: ADB, Shizuku, Root, Temp-Root, ARB и Zygisk простым языком
+# 🔑 Словарь: ADB, Shizuku, Root, Temp-Root, ARB и Zygisk простым языком
 
-[← Оглавление Вики](README.md) · [Словарь](01-glossary-root-and-adb.md) · [Локальное OTA](02-local-ota-and-updates.md) · [ColorOS 17](03-coloros-17-and-colorgogle.md) · [Перенос и Root](04-migration-and-root-guide.md) · [vivo](05-vivo-originos-guide.md) · [Morphe](06-morphe-youtube-reddit.md)
+[← Оглавление Вики](README.md) · [Словарь](01-glossary-root-and-adb.md) · [Локальное OTA](02-local-ota-and-updates.md) · [ColorOS 17](03-coloros-17-and-colorgogle.md) · [Перенос и Root](04-migration-and-root-guide.md) · [vivo](05-vivo-originos-guide.md) · [Morphe](06-morphe-youtube-reddit.md) · [Plus Key и Circle](07-pluskey-and-circle.md) · [Если что-то сломалось](08-troubleshooting.md) · [Справочник команд](09-cli-reference.md)
 
 Не пугайтесь терминов на вкладке **«Root»**. Ниже — обычное объяснение, зачем нужна каждая технология и стоит ли в неё лезть.
 

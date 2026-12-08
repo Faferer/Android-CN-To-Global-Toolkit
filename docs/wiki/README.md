@@ -1,6 +1,6 @@
 ﻿# 📖 Вики для новичков — Android CN-to-Global Toolkit
 
-[← Вернуться к README](../../README.md) · [Словарь (ADB, Shizuku, Temp-Root, EDL, Zygisk)](01-glossary-root-and-adb.md) · [Локальное OTA + серая кнопка](02-local-ota-and-updates.md) · [ColorOS 17, NFC/SberPay и ColorGoogle](03-coloros-17-and-colorgogle.md) · [Перенос данных и нужен ли Root](04-migration-and-root-guide.md) · [vivo OriginOS (Пуши / AOD / NFC)](05-vivo-originos-guide.md) · [Morphe: YouTube/Reddit без рекламы](06-morphe-youtube-reddit.md)
+[← Вернуться к README](../../README.md) · [Словарь (ADB, Shizuku, Temp-Root, EDL, Zygisk)](01-glossary-root-and-adb.md) · [Локальное OTA + серая кнопка](02-local-ota-and-updates.md) · [ColorOS 17, NFC/SberPay и ColorGoogle](03-coloros-17-and-colorgogle.md) · [Перенос данных и нужен ли Root](04-migration-and-root-guide.md) · [vivo OriginOS (Пуши / AOD / NFC)](05-vivo-originos-guide.md) · [Morphe: YouTube/Reddit без рекламы](06-morphe-youtube-reddit.md) · [Plus Key и Circle to Search](07-pluskey-and-circle.md) · [Если что-то сломалось](08-troubleshooting.md) · [Справочник команд](09-cli-reference.md)
 
 ---
 
@@ -37,3 +37,28 @@
 4. **[Перенос данных со старого телефона на новый и нужен ли Root](04-migration-and-root-guide.md)** — пошаговый маршрут переезда (например, Xiaomi HyperOS → OnePlus ColorOS), почему для переноса не нужен root на обоих телефонах и когда вообще стоит получать Temp-Root или постоянный Root.
 5. **[vivo / iQOO (OriginOS 5 / 6 / 7 CN) без root](05-vivo-originos-guide.md)** — 5-шаговый чеклист стабильных уведомлений, иконки AOD (`allow_notification_applist_v3`), фикс NFC (Mir Pay / SberPay), быстрые экраны и ограничения Android 17.
 6. **[Morphe: YouTube, YouTube Music и Reddit без рекламы](06-morphe-youtube-reddit.md)** — установка из каталога, первый патч в Simple/Expert mode, установщик через Shizuku/root и как расширить каталог патчей ссылкой из **Patch sources → Add source**.
+7. **[Боковая кнопка (Plus Key) и Circle to Search](07-pluskey-and-circle.md)** — 1 нажатие / 2 нажатия / удержание, два метода (`getevent` с 0% CPU и `macrodroid` с автозапуском), что делать после перезагрузки и **честный разбор, почему Circle to Search на CN ColorOS 17 недоступен**.
+8. **[Если что-то сломалось](08-troubleshooting.md)** — чёрный экран после ребута, «Загрузка не выполнена» в виджетах, пустой левый экран, вернувшийся китайский поиск, «Среда устройства небезопасна» в аккаунте OPPO, проблемы с пушами и NFC.
+9. **[Справочник команд (CLI)](09-cli-reference.md)** — все команды с параметрами, сгруппированные по задачам, и готовые сценарии: первый запуск, проверка после OTA, аварийный откат.
+
+---
+
+## 📌 Что важно понимать про очистку
+
+> [!WARNING]
+> **Не отключайте пакеты, которые объявляют ContentProvider.** Именно так ломается SystemUI: он регистрирует observer на провайдер и падает с `SecurityException`, если провайдера нет. Пример — `com.oplus.appplatform`: без него телефон после перезагрузки встречает чёрным экраном.
+
+> [!TIP]
+> **Проверить перед отключением:**
+> `adb shell dumpsys package <пакет> | findstr provider`
+> Если в выводе есть `ContentProvider` — пакет лучше оставить (`keep`), а не отключать.
+
+Ещё три вещи, которые ломаются от «лишней» очистки:
+
+| Что отключили | Что сломалось |
+|---|---|
+| `com.oplus.aiwidgets`, `com.oplus.smartengine` | Виджеты: «Загрузка не выполнена», пустой пикер |
+| `com.oplus.metis`, `com.oplus.obrain`, `com.oplus.matrix` | Левый экран: `Unknown authority`, пустые карточки |
+| `com.heytap.quicksearchbox` | Пропадает кнопка «Поиск» (либо открывается китайский поиск) |
+
+Свежая база `config/packages.csv` уже помечает такие пакеты как `keep`. Если правите её сами — сверяйтесь с [разбором проблем](08-troubleshooting.md).

@@ -58,7 +58,7 @@ function Split-List {
 
 function Show-Help {
     $lines = @(
-        'Android CN-to-Global Toolkit 2.5 — настройка ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, OriginOS, One UI и Android без root.'
+        ('Android CN-to-Global Toolkit ' + $script:Version + ' — ' + (T 'настройка ColorOS, OxygenOS, Realme UI, HyperOS, MIUI, OriginOS, One UI и Android без root.'))
         ''
         '  toolkit.cmd gui                         открыть окно (то же, что Start.cmd)'
         '  toolkit.cmd check                       сведения о телефоне и прошивке'

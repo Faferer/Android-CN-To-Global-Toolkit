@@ -6,6 +6,8 @@
 - Latest Release: https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest
 - Full AI Reference: https://github.com/Faferer/Android-CN-To-Global-Toolkit/blob/main/llms-full.txt
 - Beginner Wiki (RU): https://github.com/Faferer/Android-CN-To-Global-Toolkit/blob/main/docs/wiki/README.md
+- Troubleshooting guide: https://github.com/Faferer/Android-CN-To-Global-Toolkit/blob/main/docs/wiki/08-troubleshooting.md
+- Full CLI reference: https://github.com/Faferer/Android-CN-To-Global-Toolkit/blob/main/docs/wiki/09-cli-reference.md
 - Author: Faferer | License: MIT | Platform: Windows 10 / 11 (`AndroidToolkit.exe`, `Start.cmd`, `toolkit.cmd`)
 
 ## Core Capabilities
@@ -22,6 +24,6 @@
 
 - `AndroidToolkit.exe` / `Start.cmd` / `toolkit.cmd` / `toolkit.ps1`: GUI & CLI entrypoints
 - `config/`: `app-presets.json`, `catalog.json`, `packages.csv`, `packages-xiaomi.csv`, `packages-vivo.csv`, `names.json`, `ui-lexicon.json`
-- `lib/`: modular PowerShell logic (`core.ps1`, `device.ps1`, `debloat.ps1`, `globalize.ps1`, `presets.ps1`, `notify.ps1`, `battery.ps1`, `smartads.ps1`, `analyzer.ps1`, `apps.ps1`, `transfer.ps1`, `rootmod.ps1`, `gui.ps1`, `gui-tools.ps1`, `theme.ps1`, `i18n*.ps1`)
-- `docs/wiki/`: plain-language guides for beginners (`README.md`, glossary + Temp-Root/EDL, local OTA fix, ColorOS 17 + NFC/SberPay + ColorGoogle, migration & root decision guide)
-- `tests/run-tests.ps1`: 76 automated offline mock-ADB tests (RU + EN)
+- `lib/`: modular PowerShell logic (`core.ps1`, `device.ps1`, `debloat.ps1`, `globalize.ps1`, `presets.ps1`, `notify.ps1`, `battery.ps1`, `smartads.ps1`, `analyzer.ps1`, `apps.ps1`, `transfer.ps1`, `rootmod.ps1`, `pluskey.ps1`, `shelf.ps1`, `search.ps1`, `leftovers.ps1`, `wallpapers.ps1`, `gui.ps1`, `gui-tools.ps1`, `theme.ps1`, `i18n*.ps1`)
+- `docs/wiki/`: plain-language guides for beginners (`README.md`, glossary + Temp-Root/EDL, local OTA fix, ColorOS 17 + NFC/SberPay + ColorGoogle, migration & root decision guide, vivo OriginOS, Morphe patcher, Plus Key & Circle to Search, troubleshooting, full CLI reference)
+- `tests/run-tests.ps1`: 83 automated offline mock-ADB tests (RU + EN)
