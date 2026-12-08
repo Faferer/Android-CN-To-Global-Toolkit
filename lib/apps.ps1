@@ -876,6 +876,23 @@ function Install-LocalApkFile {
     param([string]$ApkPath, [string]$Serial = '', [switch]$AllowAlreadyNewer)
     $targetSerial = if ($Serial) { $Serial } else { $script:Serial }
     if (-not (Test-Path -LiteralPath $ApkPath)) { throw ('Файл не найден: ' + $ApkPath) }
+
+    $hasRoot = $false
+    try { $hasRoot = [bool](Test-DeviceRoot) } catch { $hasRoot = $false }
+    if ($hasRoot) {
+        $tmpRoot = '/data/local/tmp/actg_' + ([Guid]::NewGuid().ToString('N').Substring(0, 6)) + '.apk'
+        $rootOut = ''
+        try {
+            Invoke-Adb -Arguments @('-s', $targetSerial, 'push', $ApkPath, $tmpRoot) -Timeout 180 -AllowFail | Out-Null
+            $rootOut = Invoke-Adb -Arguments @('-s', $targetSerial, 'shell', ('su -c "pm install -r -d -t ' + $tmpRoot + '"')) -Timeout 240 -AllowFail
+            if ($rootOut -match 'Success') { return $true }
+            if ($AllowAlreadyNewer -and $rootOut -match 'INSTALL_FAILED_VERSION_DOWNGRADE') { return 'AlreadyNewer' }
+        } catch {
+        } finally {
+            try { Invoke-Adb -Arguments @('-s', $targetSerial, 'shell', ('su -c "rm -f ' + $tmpRoot + '"')) -AllowFail | Out-Null } catch { }
+        }
+    }
+
     $out = Invoke-Adb -Arguments @('-s', $targetSerial, 'install', '-r', '-d', $ApkPath) -Timeout 300 -AllowFail
     if ($out -match 'Success') { return $true }
     if ($AllowAlreadyNewer -and $out -match 'INSTALL_FAILED_VERSION_DOWNGRADE') { return 'AlreadyNewer' }
