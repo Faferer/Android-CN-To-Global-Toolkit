@@ -1,5 +1,34 @@
 ﻿# История версий
 
+## 2.7.10 — 09.12.2026
+
+* **Plus Key: удержание теперь открывает Gemini, а не MiCTS.** `MiCTS` с версии 2.x — Xposed-модуль (`io.github.libxposed.service.XposedProvider`): без LSPosed он не может вызвать оверлей Circle, а LSPosed требует постоянного root, которого на OnePlus 16 нет. Удержание отдано приложению Gemini (`com.google.android.apps.bard/.shellapp.BardEntryPointActivity`) — оно запускается обычным `am start` и работает без root.
+* **Проверено на OnePlus 16:** Gemini открывается и держит сессию; одно нажатие = скриншот, двойное = Google, удержание = Gemini. Диагностика `pluskey -Action status` показывает наличие Gemini вместо MiCTS.
+* **Убрано подтверждение запуска ColorOS** (`app_start_confirm_rus_enable=0`), из-за которого Gemini при каждом старте спрашивал разрешение.
+* **Обход AppDetail при установке APK**: `Install-LocalApkFile` при активном Temp-Root ставит через `su -c pm install`, поэтому китайский AppDetail больше не перехватывает установку своим экраном «Install».
+* **VERSION приведён в соответствие** — файл отставал и показывал 2.7.4 при коммитах 2.7.5–2.7.9.
+
+## 2.7.9 — 09.12.2026
+
+* **КРИТИЧНО: `com.oplus.appplatform` переведён в `keep`.** Без него SystemUI падал в цикле (`SecurityException: Failed to find provider com.oplus.appplatform.settings`, 416 падений подряд), экран оставался чёрным и не реагировал на касания. Это и была «китайская херня» после перезагрузки.
+
+## 2.7.8 — 09.12.2026
+
+* **Shelf-карточки: в `keep` добавлены `com.oplus.metis`, `com.oplus.obrain`, `com.oplus.matrix`, `com.nearme.instant.card`.** Их удаление ломало провайдер `com.oplus.advice.settings.combine.external.ums` (`Unknown authority`), из-за чего левый экран и пикер карточек оставались пустыми.
+
+## 2.7.7 — 09.12.2026
+
+* **Виджеты: `com.oplus.aiwidgets` и `com.oplus.smartengine` переведены в `keep`.** Деблоат их отключал, отсюда «Загрузка не выполнена» и пустой пикер виджетов. Также в `keep`: `com.oplus.ohome`, `com.oplus.customize.coreapp`, `com.heytap.accessory`.
+
+## 2.7.6 — 09.12.2026
+
+* **Установка APK через root в обход AppDetail**, чтобы диалог китайского установщика не блокировал `-Install`.
+
+## 2.7.5 — 09.12.2026
+
+* **Каталог: MiCTS и сторонние установщики.** Добавлены Universal Installer (`app.pwhs.universalinstaller`), App Manager и Package Manager (SmartPack).
+* **`pluskey -Action status`** показывает MiCTS/ассистента/доступ к экрану; в GUI появились кнопки «диагностика Circle» и «гайд Circle»; в вики разобраны все четыре варианта Circle с честным итогом по Android 17.
+
 ## 2.7.4 — 08.12.2026
 
 * **Новая категория каталога «Обои и темы» + команда `toolkit.cmd wallpapers [-Apply]`.**

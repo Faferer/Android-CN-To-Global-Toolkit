@@ -1,5 +1,5 @@
 ﻿# pluskey.ps1 - переназначение левой кнопки Плюс (OnePlus Action / Plus Key) через ADB getevent без root.
-# Одно нажатие -> скриншот (KEYCODE_SYSRQ), двойное -> Google, удержание -> Circle to Search (MiCTS). Живёт до перезагрузки.
+# Одно нажатие -> скриншот (KEYCODE_SYSRQ), двойное -> Google, удержание -> Gemini. Живёт до перезагрузки.
 
 function Get-PlusKeyStatus {
     Ensure-Device
@@ -45,7 +45,7 @@ function Start-PlusKeyDaemon {
         Warn 'Аппаратная кнопка Плюс (BTN_TRIGGER_HAPPY32) на этом устройстве не обнаружена.'
         return $false
     }
-    Head 'Запуск обработчика левой кнопки Плюс (Plus Key -> Скриншот / Google / Circle to Search)'
+    Head 'Запуск обработчика левой кнопки Плюс (Plus Key -> Скриншот / Google / Gemini)'
     [void](Stop-PlusKeyDaemon -Quiet)
     Reset-PlusKeyRuntimeFiles
 
@@ -77,8 +77,8 @@ echo "READY dev=$DEV pid=$$"
 fire_short()  { input keyevent 120 >/dev/null 2>&1 & }
 fire_double() { am start -n com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.activity.GoogleAppActivity >/dev/null 2>&1 & }
 fire_long()   {
-  if pm list packages com.parallelc.micts 2>/dev/null | grep -q com.parallelc.micts; then
-    am start -n com.parallelc.micts/.ui.activity.MainActivity >/dev/null 2>&1 &
+  if pm list packages com.google.android.apps.bard 2>/dev/null | grep -q com.google.android.apps.bard; then
+    am start -n com.google.android.apps.bard/com.google.android.apps.bard.shellapp.BardEntryPointActivity >/dev/null 2>&1 &
   else
     am start -n com.google.android.googlequicksearchbox/com.google.android.apps.search.googleapp.activity.GoogleAppActivity >/dev/null 2>&1 &
   fi
@@ -153,7 +153,7 @@ done
         if (Test-Path -LiteralPath $tmpLocal) { Remove-Item -LiteralPath $tmpLocal -Force }
     }
     [void](Invoke-Sh 'chmod 0755 /data/local/tmp/pluskey_daemon.sh' -AllowFail)
-    [void](Invoke-Sh 'cmd deviceidle whitelist +com.parallelc.micts >/dev/null 2>&1; am set-standby-bucket com.parallelc.micts active >/dev/null 2>&1; appops set com.parallelc.micts RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1' -AllowFail)
+    [void](Invoke-Sh 'cmd deviceidle whitelist +com.google.android.apps.bard >/dev/null 2>&1; am set-standby-bucket com.google.android.apps.bard active >/dev/null 2>&1; appops set com.google.android.apps.bard RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1' -AllowFail)
     $setsidHelp = (Invoke-Sh 'setsid --help 2>&1' -AllowFail | Out-String)
     $launchPrefix = if ($setsidHelp -match '-d') { 'setsid -d' } elseif ($setsidHelp -match 'new session') { 'setsid' } else { 'nohup' }
     [void](Invoke-Sh ($launchPrefix + ' /system/bin/sh /data/local/tmp/pluskey_daemon.sh </dev/null >/data/local/tmp/pluskey.log 2>&1 &') -Timeout 15 -AllowFail)
@@ -163,7 +163,7 @@ done
     $logOut = (Invoke-Sh 'tail -n 5 /data/local/tmp/pluskey.log 2>/dev/null || true' -AllowFail | Out-String).Trim()
     if ($logOut) { Say ('  ' + $logOut) }
     if ($after.Running) {
-        Ok 'Левая кнопка Плюс активна [До перезагрузки]: Короткое = Скриншот | Двойное = Google | Удержание = Circle to Search'
+        Ok 'Левая кнопка Плюс активна [До перезагрузки]: Короткое = Скриншот | Двойное = Google | Удержание = Gemini'
         return $true
     }
     Warn 'Не удалось подтвердить фоновый процесс pluskey_daemon — проверьте log выше.'
@@ -221,29 +221,18 @@ $readme = @'
 Plus Key (OnePlus Action) - запуск без ПК
 =========================================
 
-1 нажатие = скриншот, 2 = Google, удержание = Circle to Search (через MiCTS,
-com.parallelc.micts). Нужно: MiCTS установлен, Google - ассистент по умолчанию.
-Если MiCTS нет - открывается Google.
+1 нажатие = скриншот, 2 = Google, удержание = Gemini (приложение Gemini,
+com.google.android.apps.bard). Если Gemini не установлен - открывается Google.
 Простой: 0% CPU, Wake Locks = 0 (getevent спит в do_sys_poll).
 
-Circle to Search: почему может не работать
-------------------------------------------
-MiCTS - это только ТРИГГЕР. Сам поиск по экрану делает приложение Google,
-и Google может быть выключен для конкретной модели/прошивки.
-
-Проверка по шагам:
-1. Google назначен ассистентом по умолчанию:
-      Настройки -> Приложения -> Приложения по умолчанию -> Цифровой помощник -> Google
-2. Включён доступ к экрану (иначе MiCTS пишет "недоступно из-за настроек"):
-      Настройки -> Приложения -> Приложения по умолчанию -> Цифровой помощник -> Google
-      -> "Доступ к данным экрана и приложений" -> включить
-   Проверить через ADB:  adb shell appops get com.google.android.googlequicksearchbox READ_SCREEN_CONTEXT
-3. MiCTS не должен засыпать: снять ограничения батареи и добавить в вайтлист.
-   Наш тулкит делает это командой:  toolkit.cmd pluskey -Action start
-4. Если в logcat есть "Omni invocation failed: not enabled" - Google отключил
-   Circle для этой модели. Тогда нужен LSPosed + включённый модуль MiCTS
-   с опцией "Device spoof for Google", либо флаг 45631784 в GMS-Flags.
-   Без постоянного root/LSPosed на OnePlus 16 это не лечится.
+Circle to Search: почему его здесь нет
+--------------------------------------
+На CN ColorOS 17 системного contextual_search нет, а MiCTS без LSPosed не
+работает: начиная с 2.x он Xposed-модуль (io.github.libxposed.service.
+XposedProvider) и без хука в процессе Google не может вызвать оверлей VIS.
+LSPosed требует постоянного root, которого на OnePlus 16 нет.
+Поэтому удержание отдано Gemini - он открывается обычным am start и работает
+без root. Голосовой поиск Google доступен двойным нажатием.
 
 Как поднять после перезагрузки БЕЗ компьютера
 ---------------------------------------------
@@ -393,18 +382,18 @@ function Invoke-PlusKeyCli {
             $st = Get-PlusKeyStatus
             $persist = ((Invoke-Sh '[ -f /sdcard/PlusKey/start.sh ] && echo 1 || echo 0' -AllowFail | Out-String).Trim() -eq '1')
             $shiz = Test-ShizukuServer
-            Head 'Левая кнопка Плюс (Plus Key -> Скриншот / Google / Circle to Search)'
+            Head 'Левая кнопка Плюс (Plus Key -> Скриншот / Google / Gemini)'
             Say ('  Устройство ввода:   ' + $(if ($st.InputDev) { $st.InputDev + ' (BTN_TRIGGER_HAPPY32)' } else { 'не обнаружено' }))
             Say ('  Режим ColorOS:      ' + $(if ($st.SysState) { $st.SysState } else { '—' }))
             Say ('  Статус обработчика: ' + $(if ($st.Running) { 'ЗАПУЩЕН (PID ' + $st.Pid + ')' } else { 'остановлен' }))
             Say ('  Запуск без ПК:      ' + $(if ($persist) { 'подготовлен (/sdcard/PlusKey/start.sh)' } else { 'не подготовлен (pluskey -Action persist)' }))
             Say ('  Shizuku:            ' + $(if ($shiz) { 'запущен' } else { 'не запущен' }))
-            $mictsOk = ((Invoke-Sh 'pm list packages com.parallelc.micts' -AllowFail | Out-String) -match 'com\.parallelc\.micts')
+            $geminiOk = ((Invoke-Sh 'pm list packages com.google.android.apps.bard' -AllowFail | Out-String) -match 'com\.google\.android\.apps\.bard')
             $assist = ((Invoke-Sh 'cmd role get-role-holders android.app.role.ASSISTANT' -AllowFail | Out-String).Trim())
             $screen = ((Invoke-Sh 'appops get com.google.android.googlequicksearchbox READ_SCREEN_CONTEXT' -AllowFail | Out-String).Trim())
-            Say ('  MiCTS:              ' + $(if ($mictsOk) { 'установлен' } else { 'НЕ установлен (Circle не сработает)' }))
-            Say ('  Ассистент:          ' + $(if ($assist -match 'googlequicksearchbox') { 'Google' } elseif ($assist) { $assist } else { 'не назначен (нужен Google)' }))
-            Say ('  Доступ к экрану:    ' + $(if ($screen -match 'allow') { 'разрешён' } else { 'ВЫКЛЮЧЕН — включите "Доступ к данным экрана" для Google, иначе Circle не запустится' }))
+            Say ('  Gemini:             ' + $(if ($geminiOk) { 'установлен (удержание)' } else { 'НЕ установлен (удержание откроет Google)' }))
+            Say ('  Ассистент:          ' + $(if ($assist -match 'googlequicksearchbox') { 'Google' } elseif ($assist) { $assist } else { 'не назначен' }))
+            Say ('  Доступ к экрану:    ' + $(if ($screen -match 'allow') { 'разрешён' } else { 'выключен (влияет только на Circle, не на Gemini)' }))
         }
     }
 }
