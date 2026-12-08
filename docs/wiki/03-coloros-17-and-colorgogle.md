@@ -1,6 +1,6 @@
 ﻿# 🛡️ ColorOS 17: Частые вопросы, «Экран -1», USB-отладка и ColorGoogle
 
-[← Оглавление Вики](README.md)
+[← Оглавление Вики](README.md) · [Словарь](01-glossary-root-and-adb.md) · [Локальное OTA](02-local-ota-and-updates.md) · [ColorOS 17](03-coloros-17-and-colorgogle.md) · [Перенос и Root](04-migration-and-root-guide.md) · [vivo](05-vivo-originos-guide.md) · [Morphe](06-morphe-youtube-reddit.md)
 
 ---
 

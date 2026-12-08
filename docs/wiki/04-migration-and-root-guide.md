@@ -1,6 +1,6 @@
 ﻿# 📦 Перенос данных со старого телефона на новый и нужен ли Root
 
-[← Оглавление Вики](README.md)
+[← Оглавление Вики](README.md) · [Словарь](01-glossary-root-and-adb.md) · [Локальное OTA](02-local-ota-and-updates.md) · [ColorOS 17](03-coloros-17-and-colorgogle.md) · [Перенос и Root](04-migration-and-root-guide.md) · [vivo](05-vivo-originos-guide.md) · [Morphe](06-morphe-youtube-reddit.md)
 
 Переход со старого телефона (например, **Xiaomi / HyperOS** или **Samsung / One UI**) на новый (**OnePlus 16 / ColorOS 17**) вызывает два главных вопроса: **«нужен ли root для переноса?»** и **«нужен ли root вообще?»**.
 

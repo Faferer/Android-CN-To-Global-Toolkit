@@ -1,6 +1,6 @@
 ﻿# 📖 vivo / iQOO (OriginOS 5 / 6 / 7 CN) — настройка без root
 
-[← Вернуться к содержанию Вики](README.md) · [Словарь](01-glossary-root-and-adb.md) · [Локальное OTA](02-local-ota-and-updates.md) · [ColorOS 17 и NFC](03-coloros-17-and-colorgogle.md) · [Перенос данных и Root](04-migration-and-root-guide.md)
+[← Вернуться к содержанию Вики](README.md) · [Словарь](01-glossary-root-and-adb.md) · [Локальное OTA](02-local-ota-and-updates.md) · [ColorOS 17 и NFC](03-coloros-17-and-colorgogle.md) · [Перенос данных и Root](04-migration-and-root-guide.md) · [Morphe](06-morphe-youtube-reddit.md)
 
 На смартфонах **vivo и iQOO** официальная разблокировка загрузчика закрыта производителем, однако **все ключевые задачи** (уведомления, иконки AOD, NFC-оплата, реклама, GMS и очистка) полностью решаются через **ADB / Shizuku** и этот тулкит без root.
 

@@ -247,8 +247,8 @@
       "asset_regex": "^morphe-manager-.*\\.apk$",
       "file": "MorpheManager.apk",
       "icon_url": "",
-      "note": "Патчер Morphe (YouTube, патчи без слежки для RuStore и др. через morphe-patches.software)",
-      "note_en": "Morphe APK patcher (YouTube & anti-tracking patches via morphe-patches.software)"
+      "note": "Патчер APK: YouTube / YouTube Music / Reddit без рекламы (форк ReVanced). Каталог патчей расширяется ссылкой: Morphe → Patch sources → Add source → вставь GitHub-ссылку, скопированную с morphe.software или из morphe-patches.",
+      "note_en": "APK patcher: YouTube / YouTube Music / Reddit ad-free (ReVanced fork). Extend the patch catalog: Morphe → Patch sources → Add source → paste a GitHub link copied from morphe.software or morphe-patches."
     },
     {
       "id": "morphe_patches",
@@ -264,8 +264,8 @@
       "url": "https://morphe-patches.software/",
       "file": "",
       "icon_url": "",
-      "note": "Каталог патчей Morphe (включая форк RuStore с вырезанной слежкой) — открывает сайт",
-      "note_en": "Morphe patches repository (including privacy-patched de-tracked RuStore) — opens site"
+      "note": "Индекс сторонних патчей Morphe. Открой сайт, найди нужный бандл, скопируй его Repository URL и добавь в Morphe → Patch sources → Add source.",
+      "note_en": "Community index of Morphe patch bundles. Copy the bundle's Repository URL and add it in Morphe → Patch sources → Add source."
     },
     {
       "id": "revanced",
