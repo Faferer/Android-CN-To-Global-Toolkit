@@ -177,6 +177,7 @@
 "com.oplus.eid","2","1","oplus","","EidService — карты/идентификация CN","Китайская карточная идентификация (UAD: Recommended)","","disable","PYB110 17.0.0.134"
 "com.oplus.pay","2","1","oplus","","Secure Payment CN","Китайская платёжная система OPPO (UAD: Recommended)","Mir Pay","disable","PYB110 17.0.0.134"
 "com.coloros.securepay","2","1","oplus","","Secure Pay ColorOS","Китайская платёжная система ColorOS (UAD: Recommended)","Mir Pay","disable","PYB110 17.0.0.134"
+"com.oplus.stdsp","1","1","oplus","","StdSP Core (служба CN-обновлений)","Служба китайских сервисов и обновлений. На форумах её отключают из-за конфликтов с установщиком и пустых иконок. Карты и Mir Pay не затрагивает","","disable","PYB110 17.0.0.134"
 "com.oplus.smartengine","2","1","oplus","","SmartEngine — умные карточки","Фоновый движок карточек/виджетов; ломает только умные карточки (UAD: Expert)","","disable","PYB110 17.0.0.134"
 "com.coloros.sceneservice","2","1","oplus","","Data Services Platform (Breeno)","После отключения пропадает раздел Breeno в настройках (UAD: Recommended)","","disable","PYB110 17.0.0.134"
 "com.heytap.colorfulengine","2","0","oplus","","ColorfulEngine — движок обоев и виджетов","НЕ удалять и не отключать: без него ломаются живые обои и часть виджетов ColorOS","","keep","PYB110 17.0.1.201"

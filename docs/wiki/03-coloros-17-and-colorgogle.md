@@ -4,6 +4,56 @@
 
 ---
 
+## 6. Circle to Search («Обвести и найти») на CN ColorOS 17 — все варианты
+
+Коротко: **на китайской прошивке Circle to Search нет системно.** Пакет `contextual_search` отсутствует, `google_assistant_supported=false`. Ниже — все способы, от простого к сложному, и честно: где работает, а где нет.
+
+### Вариант 1. Ничего не делать, пользоваться Google-поиском
+
+Боковая кнопка Plus Key → Google. Без root, работает всегда. Circle не будет, но поиск по экрану можно сделать через скриншот + Google Lens.
+
+### Вариант 2. MiCTS без Xposed (Android 9–16)
+
+**MiCTS** ([parallelcc/MiCTS](https://github.com/parallelcc/MiCTS)) — триггер Circle to Search. Схема:
+
+1. Установить свежий Google, сделать его ассистентом по умолчанию, включить автозапуск и снять ограничения батареи.
+2. Включить **«Доступ к данным экрана и приложений»** для Google: Настройки → Приложения по умолчанию → Цифровой помощник → Google. Без этого MiCTS скажет «Функция недоступна из-за ваших настроек».
+3. Запустить MiCTS — Circle должен открыться поверх экрана.
+
+Ограничение: MiCTS использует сервис **VIS**, который поддерживает **Android 9–16**. На **Android 17** он не работает. Плюс Google может отключить Circle для конкретной модели — в logcat это видно как `Omni invocation failed: not enabled`.
+
+Проверка через ADB:
+
+```
+adb shell appops get com.google.android.googlequicksearchbox READ_SCREEN_CONTEXT   # должно быть allow
+adb shell logcat | grep -i "Omni invocation"
+```
+
+### Вариант 3. MiCTS как Xposed-модуль (нужен LSPosed)
+
+С версии 2.6 MiCTS ставится как Xposed-модуль и в настройках показывает «Нет доступа к сервису xposed». Что даёт:
+
+- сервис **CSHelper / CSService** — прямой вызов Circle без ассистента и без мигания краёв экрана (Android 14 QPR3+);
+- **«Device spoof for Google»** — подменяет производителя/модель, чтобы Google считал устройство поддерживаемым;
+- триггеры по долгому нажатию (для Xiaomi).
+
+Нужен **постоянный root + LSPosed** (scope: System Framework, Google). На OnePlus 16 CN постоянного root нет, Temp-Root не даёт смонтировать Zygisk-модули после перезагрузки, поэтому **этот вариант нам недоступен**.
+
+### Вариант 4. Флаг GMS
+
+В [GMS-Flags](https://github.com/polodarb/GMS-Flags) включить флаг `45631784` для `com.google.android.apps.search.omnient.device`. Приложение требует root для записи флагов; на Temp-Root запись не сохраняется после перезагрузки.
+
+### Что делает наш тулкит
+
+- `toolkit.cmd pluskey -Action start` — вешает Circle на удержание Plus Key через MiCTS, добавляет MiCTS в вайтлист батареи, чтобы система его не замораживала.
+- `toolkit.cmd pluskey -Action status` — показывает диагностику: установлен ли MiCTS, назначен ли Google ассистентом, включён ли доступ к экрану.
+- `toolkit.cmd pluskey -Mode macrodroid -Action prep` — вариант через MacroDroid, если не хочется держать ADB-демон.
+
+**Честный итог для OnePlus 16 CN / ColorOS 17:** Circle to Search штатно не работает. Работает Google по кнопке (вариант 1) и, на некоторых сборках, разовый запуск через MiCTS (вариант 2). Полноценный Circle требует LSPosed и постоянного root.
+
+---
+
+
 ## 1. Какие пункты в «Для разработчиков» действительно обязательны?
 
 Пользователи часто пугаются, если не находят в китайской ColorOS 17 пунктов *«Отключить мониторинг разрешений»* или *«Отключить тайм-аут авторизации ADB»*.
