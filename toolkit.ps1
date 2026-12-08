@@ -37,6 +37,7 @@ Initialize-Paths
 . (Join-Path $script:Root 'lib\search.ps1')
 . (Join-Path $script:Root 'lib\leftovers.ps1')
 . (Join-Path $script:Root 'lib\pluskey.ps1')
+. (Join-Path $script:Root 'lib\wallpapers.ps1')
 . (Join-Path $script:Root 'lib\theme.ps1')
 . (Join-Path $script:Root 'lib\i18n.ps1')
 foreach ($dict in @('lib\i18n-dict.ps1', 'lib\i18n-extra.ps1')) {
@@ -87,6 +88,7 @@ function Show-Help {
         '  toolkit.cmd autostart                   открыть экран автозапуска Xiaomi / vivo'
         '  toolkit.cmd globalize [-Apply]          безопасная глобализация ColorOS / vivo OriginOS (без root)'
         '  toolkit.cmd globalstock [-Apply]        замена CN-стока на глобальные аналоги 1:1 (без CN)'
+        '  toolkit.cmd wallpapers [-Apply]         каталог обоев (WallFlow/Muzei) + отключение CN Theme Store'
         '  toolkit.cmd apksources [-Import <папка>] [-Refresh]  источники APK: своя папка, кэш, Global Pack, F-Droid'
         '  toolkit.cmd shelf [-Mode cn|global|off] [-Apply]      левый экран: китайский / Shelf / убрать'
         '  toolkit.cmd globalsearch [-Mode global|google|off] [-Apply]  поиск при свайпе вниз'
@@ -249,6 +251,9 @@ try {
         'globalstock' {
             $gsIds = Split-List $Opt['id']
             Invoke-GlobalStockReplace -Apply:(Has-Opt 'apply') -Ids $gsIds
+        }
+        'wallpapers' {
+            Invoke-WallpaperPack -Apply:(Has-Opt 'apply') -Json:(Has-Opt 'json')
         }
         'locale' {
             $langVal = if ($Opt['lang']) { [string]$Opt['lang'] } else { 'ru-RU' }

@@ -13,7 +13,8 @@
     { "id": "office", "title": "Клавиатура, почта и пароли", "title_en": "Keyboards, Mail & Passwords" },
     { "id": "system", "title": "Система, SAI, карты и ADB", "title_en": "System, SAI, Maps & ADB" },
     { "id": "global", "title": "Global Google / MicroG", "title_en": "Global Google / MicroG" },
-    { "id": "root", "title": "Root, LSPosed и менеджеры", "title_en": "Root, LSPosed & Managers" }
+    { "id": "root", "title": "Root, LSPosed и менеджеры", "title_en": "Root, LSPosed & Managers" },
+    { "id": "wallpapers", "title": "Обои и темы (замена CN)", "title_en": "Wallpapers & Themes (CN replacement)" }
   ],
   "items": [
     {
@@ -1530,6 +1531,38 @@
       "icon_url": "",
       "note": "Magisk/KernelSU root-модуль от krilikd-factory для OnePlus: адаптивные профили (Smart/Balanced/Battery), governor, нагрев, Doze, DSP звука, WebUI на 13 языках. Для деблоата не нужен.",
       "note_en": "Magisk/KernelSU tuning module for rooted OnePlus (adaptive profiles, governor, thermals, Doze, DSP, WebUI). Optional — not for rootless debloat."
+    },
+    {
+      "id": "wallflow",
+      "title": "WallFlow (каталог обоев)",
+      "title_en": "WallFlow (Wallpaper Catalog)",
+      "category": "foss",
+      "group": "wallpapers",
+      "tags": ["wallpaper", "обои", "wallhaven", "reddit", "foss"],
+      "package": "com.ammar.wallflow",
+      "cn_pkg": "",
+      "safe_keep_cn": true,
+      "source_type": "fdroid_api",
+      "file": "WallFlow.apk",
+      "icon_url": "https://f-droid.org/repo/com.ammar.wallflow/en-US/icon.png",
+      "note": "Каталог обоев Wallhaven/Reddit: поиск, скачивание, установка и автосмена. Заменяет китайский Theme Store.",
+      "note_en": "Wallhaven/Reddit wallpaper catalog: search, download, set and auto-rotate. Replaces the CN Theme Store."
+    },
+    {
+      "id": "muzei",
+      "title": "Muzei (живые обои с искусством)",
+      "title_en": "Muzei (Art Live Wallpaper)",
+      "category": "foss",
+      "group": "wallpapers",
+      "tags": ["wallpaper", "обои", "live", "foss"],
+      "package": "net.nurik.roman.muzei",
+      "cn_pkg": "",
+      "safe_keep_cn": true,
+      "source_type": "fdroid_api",
+      "file": "Muzei.apk",
+      "icon_url": "https://f-droid.org/repo/net.nurik.roman.muzei/en-US/icon.png",
+      "note": "Живые обои с автоматической ротацией картин из источников (Met Museum, Unsplash и др.).",
+      "note_en": "Live wallpaper that rotates art from sources (Met Museum, Unsplash, etc.)."
     }
   ]
 }

@@ -1,5 +1,14 @@
 ﻿# История версий
 
+## 2.7.4 — 08.12.2026
+
+* **Новая категория каталога «Обои и темы» + команда `toolkit.cmd wallpapers [-Apply]`.**
+  * Ставит FOSS-каталог обоев: **WallFlow** (Wallhaven/Reddit — поиск, скачивание, автосмена) и **Muzei** (живые обои с искусством) из F-Droid.
+  * Автоматически **заменяет китайский магазин**: отключает `com.oplus.themestore` и ленту `com.heytap.pictorial` (ColorfulEngine и системный выбор обоев остаются).
+  * Кнопка в GUI «Обои: каталог (WallFlow/Muzei) + замена CN», справка и EN-переводы.
+* **Theme Store CN — урезанный стаб**: в APK нет ни одной нативной библиотеки (`libconscrypt_jni.so` отсутствует), поэтому его онлайн-загрузка не работает в принципе; заменяется каталогом.
+* **Проверено на OnePlus 16:** WallFlow открывается (русский), встроенные «Классические/ColorOS» и выбор фото из галереи работают после отключения Pictorial.
+
 ## 2.7.3 — 08.12.2026
 
 * **Починены обои ColorOS.** Причина: `com.heytap.colorfulengine` (движок живых обоев и виджетов) был удалён, и система свалилась на дефолтные живые обои `com.android.wallpaper.livepicker/...MoonWallpaperService`. Пакет восстановлен (`cmd package install-existing com.heytap.colorfulengine`).
