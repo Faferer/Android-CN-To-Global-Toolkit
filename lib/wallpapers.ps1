@@ -36,6 +36,6 @@ function Invoke-WallpaperPack {
             Warn ('  ' + $it.title + ': ' + $_.Exception.Message)
         }
     }
-    [void](Invoke-PackageToggleBatch -Packages $cn -Action 'Disable' -Reason 'wallpapers' -Note 'Заменено каталогом обоев (WallFlow/Muzei)')
+    [void](Invoke-PackageToggleBatch -Packages $cn -Action 'Disable' -Reason 'wallpapers' -Note 'Заменено Wallpaper Engine')
     Ok ('Готово: установлено ' + $okCount + ' из ' + $items.Count + '; китайский магазин/лента отключены.')
 }

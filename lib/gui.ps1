@@ -2597,10 +2597,10 @@ public class Op16Dpi {
             $ans = Show-Msg 'Установить глобальные стоковые аналоги 1:1 без китайского языка (для ColorOS: Калькулятор, Часы, Погода, Файлы, Диктофон, Компас, Панель, Заметки + Chrome/Календарь; для Xiaomi/vivo: Google/FOSS-замены и Chrome)? Более новые версии на телефоне не затираются.', 'Глобальные аналоги 1:1', 'YesNo', 'Question'
             if ($ans -eq 'Yes') { Gui-Run 'Глобальные аналоги 1:1' { Invoke-GlobalStockReplace -Apply; Gui-Scan; Gui-FillRestore; Gui-UpdateJournal } }
         } -Accent -Hint 'На ColorOS 16/17 ставит 1:1 глобальные версии OxygenOS/ColorOS из Global Pack (обновления -r с тем же ключом проходят без root), а также Chrome/Календарь; для HyperOS и OriginOS ставит глобальные аналоги и отключает CN-браузер. [Постоянно / без root]'),
-        (New-ServiceButton 'Обои: каталог (WallFlow/Muzei) + замена CN' {
-            $ans = Show-Msg 'Установить каталог обоев (WallFlow — Wallhaven/Reddit, Muzei — живые обои с искусством) и отключить китайский Theme Store и Pictorial-ленту? Обои меняются в самих приложениях и в «Обои и стиль».', 'Обои', 'YesNo', 'Question'
+        (New-ServiceButton 'Обои: Wallpaper Engine + замена CN' {
+            $ans = Show-Msg 'Установить Wallpaper Engine (живые обои с ПК по Wi-Fi и локальные видео/GIF) и отключить китайский Theme Store и Pictorial-ленту? Обои меняются в самом приложении и в «Обои и стиль».', 'Обои', 'YesNo', 'Question'
             if ($ans -eq 'Yes') { Gui-Run 'Обои' { Invoke-WallpaperPack -Apply; Gui-Scan; Gui-FillRestore; Gui-UpdateJournal } }
-        } -Hint 'Ставит FOSS-каталог обоев из F-Droid и автоматически отключает CN Theme Store и Pictorial. ColorfulEngine и системный выбор обоев остаются. [Постоянно / без root]'),
+        } -Hint 'Ставит официальный Wallpaper Engine для Android и автоматически отключает CN Theme Store и Pictorial. ColorfulEngine и системный выбор обоев остаются. [Постоянно / без root]'),
         (New-ServiceButton 'Левый экран: китайский / Shelf / убрать' {
             $pick = 'off'
             if ((Show-Msg 'Оставить китайский левый экран (Экран -1 / Breeno Feed)? Да = оставить китайский, Нет = убрать/заменить.' 'Левый экран' 'YesNo' 'Question') -eq 'Yes') {

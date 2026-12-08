@@ -88,7 +88,7 @@ function Show-Help {
         '  toolkit.cmd autostart                   открыть экран автозапуска Xiaomi / vivo'
         '  toolkit.cmd globalize [-Apply]          безопасная глобализация ColorOS / vivo OriginOS (без root)'
         '  toolkit.cmd globalstock [-Apply]        замена CN-стока на глобальные аналоги 1:1 (без CN)'
-        '  toolkit.cmd wallpapers [-Apply]         каталог обоев (WallFlow/Muzei) + отключение CN Theme Store'
+        '  toolkit.cmd wallpapers [-Apply]         Wallpaper Engine + отключение CN Theme Store'
         '  toolkit.cmd apksources [-Import <папка>] [-Refresh]  источники APK: своя папка, кэш, Global Pack, F-Droid'
         '  toolkit.cmd shelf [-Mode cn|global|off] [-Apply]      левый экран: китайский / Shelf / убрать'
         '  toolkit.cmd globalsearch [-Mode global|google|off] [-Apply]  поиск при свайпе вниз'

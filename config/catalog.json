@@ -1219,7 +1219,7 @@
       "safe_keep_cn": true,
       "source_type": "github_release",
       "repo": "kpgc10kai/Shark-en",
-      "asset_regex": "^Shark-en_.*\\.apk$",
+      "asset_regex": "^Shark-en.*\\.apk$",
       "file": "Shark-en.apk",
       "icon_url": "",
       "note": "Временный root до перезагрузки без unlock загрузчика (через Stellar/Shizuku + SukiSU Nova/KSU) для поддерживаемых ядер OnePlus 12–16, OPPO, realme, vivo, Xiaomi",
@@ -1537,7 +1537,7 @@
       "title": "WallFlow (каталог обоев)",
       "title_en": "WallFlow (Wallpaper Catalog)",
       "category": "foss",
-      "group": "wallpapers",
+      "group": "media",
       "tags": ["wallpaper", "обои", "wallhaven", "reddit", "foss"],
       "package": "com.ammar.wallflow",
       "cn_pkg": "",
@@ -1545,15 +1545,15 @@
       "source_type": "fdroid_api",
       "file": "WallFlow.apk",
       "icon_url": "https://f-droid.org/repo/com.ammar.wallflow/en-US/icon.png",
-      "note": "Каталог обоев Wallhaven/Reddit: поиск, скачивание, установка и автосмена. Заменяет китайский Theme Store.",
-      "note_en": "Wallhaven/Reddit wallpaper catalog: search, download, set and auto-rotate. Replaces the CN Theme Store."
+      "note": "Каталог обоев Wallhaven/Reddit: поиск, скачивание, установка и автосмена.",
+      "note_en": "Wallhaven/Reddit wallpaper catalog: search, download, set and auto-rotate."
     },
     {
       "id": "muzei",
       "title": "Muzei (живые обои с искусством)",
       "title_en": "Muzei (Art Live Wallpaper)",
       "category": "foss",
-      "group": "wallpapers",
+      "group": "media",
       "tags": ["wallpaper", "обои", "live", "foss"],
       "package": "net.nurik.roman.muzei",
       "cn_pkg": "",
@@ -1563,6 +1563,23 @@
       "icon_url": "https://f-droid.org/repo/net.nurik.roman.muzei/en-US/icon.png",
       "note": "Живые обои с автоматической ротацией картин из источников (Met Museum, Unsplash и др.).",
       "note_en": "Live wallpaper that rotates art from sources (Met Museum, Unsplash, etc.)."
+    },
+    {
+      "id": "wallpaper_engine",
+      "title": "Wallpaper Engine (живые обои с ПК)",
+      "title_en": "Wallpaper Engine (PC Live Wallpapers)",
+      "category": "app",
+      "group": "wallpapers",
+      "tags": ["wallpaper", "обои", "live", "steam", "windows"],
+      "package": "io.wallpaperengine.weclient",
+      "cn_pkg": "",
+      "safe_keep_cn": true,
+      "source_type": "direct_url",
+      "url": "https://www.wallpaperengine.io/android/apk/wallpaper-engine.apk",
+      "file": "WallpaperEngine.apk",
+      "icon_url": "",
+      "note": "Официальный клиент Wallpaper Engine для Android: перенос живых обоев с ПК по Wi-Fi и локальные видео/GIF. Бесплатный; для коллекции нужен Wallpaper Engine на Windows.",
+      "note_en": "Official Wallpaper Engine companion for Android: transfer live wallpapers from a PC over Wi-Fi or use local videos/GIFs. Free; a Windows copy is needed for the collection."
     }
   ]
 }

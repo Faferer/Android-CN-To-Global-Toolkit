@@ -1774,7 +1774,7 @@ $script:MsgEn['App Market — реклама и рекомендации на э
 $script:MsgEn['AppDetail — страница установки с рекламой'] = 'AppDetail — install screen with ads'
 $script:MsgEn['AppPlatform — рекомендации приложений'] = 'AppPlatform — app recommendations'
 $script:MsgEn['ContentPortal — лента контента'] = 'ContentPortal — content feed'
-$script:MsgEn['  toolkit.cmd wallpapers [-Apply]         каталог обоев (WallFlow/Muzei) + отключение CN Theme Store'] = '  toolkit.cmd wallpapers [-Apply]         wallpaper catalog (WallFlow/Muzei) + disable CN Theme Store'
+$script:MsgEn['  toolkit.cmd wallpapers [-Apply]         Wallpaper Engine + отключение CN Theme Store'] = '  toolkit.cmd wallpapers [-Apply]         Wallpaper Engine + disable CN Theme Store'
 $script:MsgEn['Обои: каталог приложений + замена китайского магазина'] = 'Wallpapers: app catalog + CN store replacement'
 $script:MsgEn['В каталоге нет приложений обоев.'] = 'No wallpaper apps in the catalog.'
 $script:MsgEn['  Установить: '] = '  Install:          '
