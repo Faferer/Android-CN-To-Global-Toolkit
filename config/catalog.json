@@ -510,13 +510,12 @@
       "package": "com.android.cts.crossprofilepermissioncontrol",
       "cn_pkg": "",
       "safe_keep_cn": true,
-      "source_type": "github_release",
-      "repo": "Faferer/fake-cross-profile-test",
-      "asset_regex": "^FakeCrossProfileTest-ru\\.apk$",
-      "file": "FakeCrossProfileTest-ru.apk",
+      "source_type": "direct_url",
+      "url": "https://raw.githubusercontent.com/Faferer/fake-cross-profile-test/main/app/release/FakeCrossProfileTest.apk",
+      "file": "FakeCrossProfileTest.apk",
       "icon_url": "",
-      "note": "ЭКСПЕРИМЕНТ (форк, RU): та же тестовая подпись и имя пакета, что у оригинала, поэтому ставится поверх него. Русский язык, исправлена тёмная тема (белый текст на белом фоне). Переключает ColorOS на нативный установщик — без рекламы и сканирования. После установки перезагрузите телефон. Может необратимо изменить систему: удаление + ребут обычно всё возвращают, но не всегда.",
-      "note_en": "EXPERIMENTAL (fork, RU): same test signature and package name as the original, so it updates over it. Russian UI, dark theme fixed (white text on white background). Switches ColorOS to the vanilla APK installer with no ads or scan. Reboot after install. May change the system irreversibly: uninstall + reboot usually reverts it, but not always."
+      "note": "ЭКСПЕРИМЕНТ (форк, RU): та же тестовая подпись и имя пакета, что у оригинала, поэтому ставится поверх него. Русский язык, исправлена тёмная тема. Переключает ColorOS на нативный установщик — без рекламы и сканирования. После установки перезагрузите телефон. ПОБОЧКА: на части прошивок перестаёт адаптироваться полоска жестов (чёрная/белая) и ломаются некоторые вендорские настройки — удаление + ребут возвращают. Может необратимо изменить систему.",
+      "note_en": "EXPERIMENTAL (fork, RU): same test signature and package name as the original, so it updates over it. Russian UI, dark theme fixed. Switches ColorOS to the vanilla APK installer with no ads or scan. Reboot after install. SIDE EFFECT: on some ROMs the gesture bar stops adapting (black/white) and some vendor settings break — uninstall + reboot restores them. May change the system irreversibly."
     },
     {
       "id": "shizuku",

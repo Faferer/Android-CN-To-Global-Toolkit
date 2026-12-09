@@ -857,7 +857,17 @@ function Get-CatalogFile {
     $tmp = $local + '.part'
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing -TimeoutSec 180 -Headers @{ 'User-Agent' = 'OnePlus16-Toolkit' }
+        try {
+            Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing -TimeoutSec 180 -Headers @{ 'User-Agent' = 'OnePlus16-Toolkit' }
+        } catch {
+            $firstError = $_.Exception.Message
+            $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
+            if (-not $curl) { throw }
+            Say '  Прямая загрузка не удалась, пробую curl…'
+            if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+            & $curl.Source --silent --show-error --location --fail --retry 2 --max-time 180 -A 'OnePlus16-Toolkit' -o $tmp $url
+            if ($LASTEXITCODE -ne 0) { throw ('curl: ' + $firstError) }
+        }
         if (-not (Test-Path -LiteralPath $tmp) -or (Get-Item -LiteralPath $tmp).Length -le 1024) {
             throw 'Скачанный файл пустой или повреждён.'
         }
