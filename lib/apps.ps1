@@ -809,9 +809,18 @@ function Resolve-CatalogDownloadUrl {
         'github_release' {
             $repo = [string]$Item.repo
             if ($repo -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { throw ('Некорректный репозиторий: ' + $repo) }
-            $api = 'https://api.github.com/repos/' + $repo + '/releases/latest'
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-            $rel = Invoke-RestMethod -Uri $api -TimeoutSec 30 -Headers @{ 'User-Agent' = 'OnePlus16-Toolkit'; 'Accept' = 'application/vnd.github+json' }
+            $headers = @{ 'User-Agent' = 'OnePlus16-Toolkit'; 'Accept' = 'application/vnd.github+json' }
+            if ([bool]$Item.include_prerelease) {
+                $api = 'https://api.github.com/repos/' + $repo + '/releases?per_page=20'
+                $rels = Invoke-RestMethod -Uri $api -TimeoutSec 30 -Headers $headers
+                $rels = @($rels)
+                $rel = $rels | Where-Object { -not [bool]$_.draft } | Select-Object -First 1
+            } else {
+                $api = 'https://api.github.com/repos/' + $repo + '/releases/latest'
+                $rel = Invoke-RestMethod -Uri $api -TimeoutSec 30 -Headers $headers
+            }
+            if (-not $rel) { throw ('У ' + $repo + ' нет подходящего релиза.') }
             $rx = [string]$Item.asset_regex
             foreach ($a in @($rel.assets)) {
                 if (-not $rx -or ([string]$a.name -match $rx)) {
@@ -834,25 +843,41 @@ function Get-CatalogFile {
     $safeName = [IO.Path]::GetFileName([string]$Item.file)
     if (-not $safeName) { $safeName = [string]$Item.id + '.apk' }
 
-    if (-not $ForceDownload) {
-        $local = Get-LocalApkPath -Package ([string]$Item.package) -FileName $safeName
-        if ($local) { return $local }
-    }
-
     $dir = Get-DownloadsDir
     $local = Join-Path $dir $safeName
-    if (-not $ForceDownload -and (Test-Path -LiteralPath $local)) {
-        if ((Get-Item -LiteralPath $local).Length -gt 1024) {
-            return $local
+    $isGithub = ([string]$Item.source_type -eq 'github_release')
+    $url = $null
+
+    if ($isGithub) {
+        try { $url = Resolve-CatalogDownloadUrl -Item $Item } catch { $url = $null }
+        if ($url) {
+            $meta = $local + '.source'
+            $cachedUrl = if (Test-Path -LiteralPath $meta) { ([string](Get-Content -LiteralPath $meta -Raw)).Trim() } else { '' }
+            if (-not $ForceDownload -and (Test-Path -LiteralPath $local) -and (Get-Item -LiteralPath $local).Length -gt 1024 -and $cachedUrl -eq $url) {
+                return $local
+            }
         }
     }
-    $apkDirLocal = Join-Path $script:ApkDir $safeName
-    if (-not $ForceDownload -and (Test-Path -LiteralPath $apkDirLocal)) {
-        if ((Get-Item -LiteralPath $apkDirLocal).Length -gt 1024) {
-            return $apkDirLocal
+
+    if (-not $url) {
+        if (-not $ForceDownload) {
+            $hit = Get-LocalApkPath -Package ([string]$Item.package) -FileName $safeName
+            if ($hit) { return $hit }
         }
+
+        if (-not $ForceDownload -and (Test-Path -LiteralPath $local)) {
+            if ((Get-Item -LiteralPath $local).Length -gt 1024) {
+                return $local
+            }
+        }
+        $apkDirLocal = Join-Path $script:ApkDir $safeName
+        if (-not $ForceDownload -and (Test-Path -LiteralPath $apkDirLocal)) {
+            if ((Get-Item -LiteralPath $apkDirLocal).Length -gt 1024) {
+                return $apkDirLocal
+            }
+        }
+        $url = Resolve-CatalogDownloadUrl -Item $Item
     }
-    $url = Resolve-CatalogDownloadUrl -Item $Item
     Say ('  Скачиваю ' + $Item.title + ': ' + $url)
     $tmp = $local + '.part'
     try {
@@ -872,6 +897,9 @@ function Get-CatalogFile {
             throw 'Скачанный файл пустой или повреждён.'
         }
         Move-Item -LiteralPath $tmp -Destination $local -Force
+        if ($isGithub -and $url) {
+            try { Set-Content -LiteralPath ($local + '.source') -Value $url -Encoding ASCII } catch { }
+        }
         $cache = Get-ApkCacheDir
         try { Copy-Item -LiteralPath $local -Destination (Join-Path $cache $safeName) -Force } catch { }
         Ok ('  Сохранён: ' + $local)

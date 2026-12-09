@@ -1,5 +1,13 @@
 ﻿# История версий
 
+## 2.7.17 — 09.12.2026
+
+* **Каталог снова обновляется.** Для GitHub-пунктов тулкит при каждой установке запрашивает `releases/latest`, сверяет URL с сохранённым в `*.apk.source` и перекачивает файл, если релиз сменился. Раньше он брал старый APK из `data\downloads` / `data\apk-cache` и не проверял новые версии.
+* **Morphe:** стабильный 2.10.2 + новый пункт `Morphe Manager (dev/pre-release)` (2.11.0-dev.x). Если Morphe просит обновление на dev — это pre-release, а не «устаревший пакет».
+* **MicroG RE:** добавлен пункт `MicroG RE (для Morphe)` — MorpheApp/MicroG-RE 7.5.0 (пакет `app.revanced.android.gms`). ReVanced GmsCore переименован и описан отдельно; `microG Services` помечен как только для прошивок без GMS.
+* **Вики:** раздел про обновления Morphe/microG и про SAI/сторонние установщики (без Shizuku/root они всё равно показывают системный экран установки).
+* **Проверка:** 83/83 тестов.
+
 ## 2.7.16 — 09.12.2026
 
 * **Исправлена диагностика белого окна установки.** «App installed / App updated» — это системный экран ColorOS, а не Fake Cross Profile Test. Проверено на обоих установщиках: `com.oplus.appdetail` (`InstallFinishActivity`, `layout_process_success`) и `com.android.packageinstaller`. В ночной теме `coui_color_label_primary` = `#e6ffffff` (белый), `coui_color_background_with_card` = `#ffffffff` (белая карточка) — белое на белом. Приложение этот экран не рисует и не может изменить.

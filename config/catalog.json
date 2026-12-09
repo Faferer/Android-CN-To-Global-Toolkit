@@ -247,8 +247,27 @@
       "asset_regex": "^morphe-manager-.*\\.apk$",
       "file": "MorpheManager.apk",
       "icon_url": "",
-      "note": "Патчер APK: YouTube / YouTube Music / Reddit без рекламы (форк ReVanced). Каталог патчей расширяется ссылкой: Morphe → Patch sources → Add source → вставь GitHub-ссылку, скопированную с morphe.software или из morphe-patches.",
-      "note_en": "APK patcher: YouTube / YouTube Music / Reddit ad-free (ReVanced fork). Extend the patch catalog: Morphe → Patch sources → Add source → paste a GitHub link copied from morphe.software or morphe-patches."
+      "note": "Патчер APK: YouTube / YouTube Music / Reddit без рекламы (форк ReVanced). Каталог патчей расширяется ссылкой: Morphe → Patch sources → Add source → вставь GitHub-ссылку, скопированную с morphe.software или из morphe-patches. Это стабильная сборка; если Morphe предлагает 2.11.0-dev — это pre-release, для него отдельный пункт «Morphe (dev)».",
+      "note_en": "APK patcher: YouTube / YouTube Music / Reddit ad-free (ReVanced fork). Extend the patch catalog: Morphe → Patch sources → Add source → paste a GitHub link copied from morphe.software or morphe-patches. This is the stable build; if Morphe offers 2.11.0-dev, that is a pre-release — see the separate 'Morphe (dev)' item."
+    },
+    {
+      "id": "morphe_dev",
+      "title": "Morphe Manager (dev/pre-release)",
+      "title_en": "Morphe Manager (dev/pre-release)",
+      "category": "foss",
+      "group": "media",
+      "tags": ["patcher", "morphe", "dev"],
+      "package": "app.morphe.manager",
+      "cn_pkg": "",
+      "safe_keep_cn": true,
+      "source_type": "github_release",
+      "repo": "MorpheApp/morphe-manager",
+      "include_prerelease": true,
+      "asset_regex": "^morphe-manager-.*\\.apk$",
+      "file": "MorpheManager-dev.apk",
+      "icon_url": "",
+      "note": "Нестабильная dev-сборка Morphe (сейчас 2.11.0-dev.x). Нужна, только если Morphe предлагает обновление на dev-канал. Может ломаться; для повседневного использования ставьте стабильный Morphe 2.10.2.",
+      "note_en": "Unstable Morphe dev build (currently 2.11.0-dev.x). Only needed if Morphe offers a dev-channel update. May break; use stable Morphe 2.10.2 for daily use."
     },
     {
       "id": "morphe_patches",
@@ -287,8 +306,8 @@
     },
     {
       "id": "revanced_gmscore",
-      "title": "MicroG RE (ReVanced GmsCore)",
-      "title_en": "MicroG RE (ReVanced GmsCore)",
+      "title": "ReVanced GmsCore (для ReVanced)",
+      "title_en": "ReVanced GmsCore (for ReVanced)",
       "category": "foss",
       "group": "global",
       "tags": ["microg", "revanced", "youtube", "google"],
@@ -300,8 +319,26 @@
       "asset_regex": "app\\.revanced\\.android\\.gms-.*(?<!hw)-signed\\.apk$",
       "file": "ReVanced-GmsCore.apk",
       "icon_url": "",
-      "note": "Обязательный MicroG RE (GmsCore) для входа в аккаунт в YouTube ReVanced/Morphe",
-      "note_en": "Required MicroG RE / GmsCore for Google login inside ReVanced/Morphe apps"
+      "note": "GmsCore для ReVanced-патчей. Для Morphe нужен MicroG RE — это тот же пакет app.revanced.android.gms, но другая подпись, поэтому две версии одновременно не встанут: сначала удалите старый microG.",
+      "note_en": "GmsCore for ReVanced patches. Morphe needs MicroG RE instead — same app.revanced.android.gms package but a different signature, so only one can be installed: uninstall the old microG first."
+    },
+    {
+      "id": "microg_re",
+      "title": "MicroG RE (для Morphe)",
+      "title_en": "MicroG RE (for Morphe)",
+      "category": "foss",
+      "group": "global",
+      "tags": ["microg", "morphe", "gms", "google"],
+      "package": "app.revanced.android.gms",
+      "cn_pkg": "",
+      "safe_keep_cn": true,
+      "source_type": "github_release",
+      "repo": "MorpheApp/MicroG-RE",
+      "asset_regex": "^microg-[0-9.]+\\.apk$",
+      "file": "MicroG-RE.apk",
+      "icon_url": "",
+      "note": "MicroG для Morphe-патчей (сейчас 7.5.0). Тот же пакет app.revanced.android.gms, что у ReVanced GmsCore: подписи разные, две версии одновременно не встанут — сначала удалите старый microG. На ColorOS с официальным Google Play Services ставится отдельно и не заменяет GMS.",
+      "note_en": "MicroG for Morphe patches (currently 7.5.0). Same app.revanced.android.gms package as ReVanced GmsCore; signatures differ, so only one can be installed — uninstall the old microG first. On ColorOS with official Google Play Services it installs alongside and does not replace GMS."
     },
     {
       "id": "microg_services",
@@ -318,8 +355,8 @@
       "asset_regex": "^com\\.google\\.android\\.gms-[0-9]+\\.apk$",
       "file": "microG-GmsCore.apk",
       "icon_url": "",
-      "note": "Свободная открытая реализация Google Play Services для прошивок без GMS",
-      "note_en": "Free & open-source Google Play Services re-implementation"
+      "note": "Свободная открытая реализация Google Play Services для прошивок без GMS. На ColorOS с официальным Google Play Services не установится — подпись не та; для Morphe/ReVanced используйте MicroG RE.",
+      "note_en": "Free & open-source Google Play Services re-implementation for ROMs without GMS. On ColorOS with official Google Play Services it will not install due to the signature mismatch; use MicroG RE for Morphe/ReVanced."
     },
     {
       "id": "tiktok_you",
