@@ -189,6 +189,29 @@ toolkit.cmd nfc
 
 ---
 
+## ⬜ Белое окно «App installed / App updated» при установке APK
+
+**Симптом.** В тёмной теме после установки APK появляется белая карточка, а заголовок «App installed» / «App updated» — белый и почти не виден. Кнопки и имя приложения читаются.
+
+**Причина.** Это системный экран ColorOS, а не Fake Cross Profile Test. Проверено на двух установщиках:
+
+- `com.oplus.appdetail` — `InstallFinishActivity`, layout `layout_process_success`;
+- `com.android.packageinstaller` — нативный установщик, тот же COUI-стиль.
+
+В ночной теме `color/coui_color_label_primary` = `#e6ffffff` (белый), а `color/coui_color_background_with_card` = `#ffffffff` (белая карточка). Белый текст на белом фоне — баг ресурсов ColorOS. Приложение этот экран не рисует и не может его изменить.
+
+**Что делать.**
+
+- Ставить APK через тулкит: `toolkit.cmd install -Path C:\path\app.apk` или кнопка «Установить .apk / .apks / .xapk» в GUI. Установка идёт через `pm install` / `adb install` — финальное окно не показывается вообще.
+- При установке тапом окно будет всегда, пока ColorOS не поправит ресурсы.
+- Временный костыль: включить светлую тему на время установки — тогда заголовок чёрный.
+- Патч ресурсов через root/overlay возможен (`cmd overlay fabricate`), но не рекомендуется: требует root, влияет на все подписи AppDetail и может сломать OTA.
+
+> [!NOTE]
+> Тёмная тема самого Fake Cross Profile Test (его информационный экран) — отдельный баг, он исправлен в RU-сборке. Белое окно после установки APK к ней отношения не имеет.
+
+---
+
 ## 🔎 Как собрать Support ZIP
 
 Если ничего не помогло — соберите диагностику:

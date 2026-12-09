@@ -1,5 +1,12 @@
 ﻿# История версий
 
+## 2.7.16 — 09.12.2026
+
+* **Исправлена диагностика белого окна установки.** «App installed / App updated» — это системный экран ColorOS, а не Fake Cross Profile Test. Проверено на обоих установщиках: `com.oplus.appdetail` (`InstallFinishActivity`, `layout_process_success`) и `com.android.packageinstaller`. В ночной теме `coui_color_label_primary` = `#e6ffffff` (белый), `coui_color_background_with_card` = `#ffffffff` (белая карточка) — белое на белом. Приложение этот экран не рисует и не может изменить.
+* **Как убрать окно:** ставить APK через тулкит — `toolkit.cmd install -Path C:\path\app.apk` или кнопка «Установить .apk…» в GUI. `pm install` / `adb install` не показывают финальный экран вообще. Обновлены подсказки кнопок, каталог и [вики](wiki/08-troubleshooting.md).
+* **Fake Cross Profile Test RU:** исправлена именно его собственная тёмная тема и добавлен русский; белое окно после установки APK к нему отношения не имеет. README форка и issue автора обновлены.
+* **Проверка:** 83/83 тестов.
+
 ## 2.7.15 — 09.12.2026
 
 * **Исправлена загрузка Fake Cross Profile Test RU.** Пункт каталога переведён с GitHub Releases на `raw.githubusercontent.com` (у части пользователей release-ассеты не открываются из-за редиректа на `objects.githubusercontent.com`). Плюс в `Get-CatalogFile` добавлен fallback на `curl.exe`, если `Invoke-WebRequest` не смог скачать файл — это помогает и остальным пунктам каталога.
