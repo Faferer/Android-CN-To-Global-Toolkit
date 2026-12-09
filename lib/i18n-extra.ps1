@@ -1786,3 +1786,6 @@ $script:MsgEn['Готово: установлено '] = 'Done: installed '
 $script:MsgEn[' из '] = ' of '
 $script:MsgEn['; китайский магазин/лента отключены.'] = '; CN store/feed disabled.'
 
+$script:MsgEn['#установщик'] = '#installer'
+$script:MsgEn['Нативный установщик APK (Fake Cross Profile Test) [ЭКСПЕРИМЕНТ]'] = 'Native APK installer (Fake Cross Profile Test) [EXPERIMENTAL]'
+$script:MsgEn['В каталоге открывается Fake Cross Profile Test: 50 КБ пакет с подписью тестового ключа CTS. На CN ColorOS переключает установку APK на нативный Android-установщик — без рекламы, сканирования и китайских проверок. Установить -> перезагрузить телефон. ВНИМАНИЕ: может необратимо изменить систему; удаление + ребут обычно возвращают всё, но не всегда. Не входит в рекомендованные.'] = 'Opens Fake Cross Profile Test in the catalog: a 50 KB package signed with the CTS test key. On CN ColorOS it switches APK installs to the native Android installer — no ads, no scan, no Chinese checks. Install -> reboot the phone. WARNING: may change the system irreversibly; uninstall + reboot usually reverts it, but not always. Not part of the recommended set.'

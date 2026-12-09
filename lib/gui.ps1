@@ -2632,6 +2632,7 @@ public class Op16Dpi {
 
     $gApk = Gui-ServiceGroup -Title 'Программы, APK и Shizuku (без root)' -Buttons @(
         (New-ServiceButton 'Каталог приложений (FOSS / Izzy / GCam / Global)' { Gui-CatalogDialog } -Accent -Hint 'Магазин v6: 64+ проверенных программ + живой поиск по F-Droid, IzzyOnDroid (~1 400 APK), GitHub Releases, GCam Hub, APKMirror и Global Pack (288 APK).'),
+        (New-ServiceButton 'Нативный установщик APK (Fake Cross Profile Test) [ЭКСПЕРИМЕНТ]' { Gui-CatalogDialog -InitialTag 'installer' } -Hint 'В каталоге открывается Fake Cross Profile Test: 50 КБ пакет с подписью тестового ключа CTS. На CN ColorOS переключает установку APK на нативный Android-установщик — без рекламы, сканирования и китайских проверок. Установить -> перезагрузить телефон. ВНИМАНИЕ: может необратимо изменить систему; удаление + ребут обычно возвращают всё, но не всегда. Не входит в рекомендованные.'),
         (New-ServiceButton 'Shizuku: скачать и запустить по ADB  [До ребута]' { Gui-ShizukuDialog } -Accent -Hint 'Скачивает актуальный Shizuku с GitHub, ставит на телефон и запускает ADB-демон без root для Canta и системных утилит. ДЕЙСТВУЕТ ДО ПЕРЕЗАГРУЗКИ телефона — после ребута нажмите запуск снова.'),
         (New-ServiceButton 'Morphe Desktop (патчер APK на ПК, Java 21+)' { Gui-Run 'Morphe Desktop' { Invoke-AppsCli -Ids @('morphe_desktop') } } -Hint 'Скачивает morphe-desktop-all.jar с GitHub. Если Java 21+ отсутствует, предлагает автоустановку Eclipse Temurin JRE 21 (.msi) или открывает сайт загрузки.'),
         (New-ServiceButton 'Установить .apk / .apks / .apkm / .xapk (Анализ -> Установка)' { Gui-ApkAnalyzerDialog } -Hint 'Выбирает .apk / .apks / .apkm / .xapk, проверяет права/подпись/версию и устанавливает с автообходом Streamed Install. Даже при предупреждениях установку не блокирует.'),
@@ -3128,7 +3129,7 @@ public class Op16Dpi {
 }
 
 function Gui-CatalogDialog {
-    param([int]$InitialCategory = 0)
+    param([int]$InitialCategory = 0, [string]$InitialTag = '')
     $th = $script:Gui.Theme
     $dlg = New-Object System.Windows.Forms.Form
     $dlg.Text = (T 'Каталог приложений (FOSS, Global и Root — с GitHub)')
@@ -3241,7 +3242,7 @@ function Gui-CatalogDialog {
     $tagBar.Padding = New-Object Windows.Forms.Padding(0, (S 2), 0, (S 4))
     $lay.Controls.Add($tagBar, 0, 1)
 
-    $script:CatActiveTag = ''
+    $script:CatActiveTag = $InitialTag
     $script:CatOnlineItems = $null
     $script:CatStopIcons = $false
     $script:CatLoadingIcons = $false
@@ -3257,6 +3258,7 @@ function Gui-CatalogDialog {
         @{ Key = 'passwords'; Label = '#пароли' },
         @{ Key = 'keyboard'; Label = '#клавиатура' },
         @{ Key = 'shizuku'; Label = '#shizuku' },
+        @{ Key = 'installer'; Label = '#установщик' },
         @{ Key = 'adblock'; Label = '#adblock' },
         @{ Key = 'global'; Label = '#global' },
         @{ Key = 'root'; Label = '#root' }
@@ -3396,7 +3398,7 @@ function Gui-CatalogDialog {
             }
             & $fillCatalog
         })
-        $actInit = ($td.Key -eq '')
+        $actInit = ($td.Key -eq $script:CatActiveTag)
         $tb.BackColor = if ($actInit) { $th.Accent } else { $th.Panel }
         $tb.ForeColor = if ($actInit) { [Drawing.Color]::White } else { $th.Text }
         $tb.FlatAppearance.BorderColor = $th.Border
