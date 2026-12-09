@@ -502,20 +502,21 @@
     },
     {
       "id": "crossprofile",
-      "title": "Fake Cross Profile Test (нативный установщик APK)",
-      "title_en": "Fake Cross Profile Test (vanilla APK installer)",
+      "title": "Fake Cross Profile Test RU (нативный установщик APK)",
+      "title_en": "Fake Cross Profile Test RU (vanilla APK installer)",
       "category": "app",
       "group": "system",
       "tags": ["installer", "experimental", "apk", "coloros"],
       "package": "com.android.cts.crossprofilepermissioncontrol",
       "cn_pkg": "",
       "safe_keep_cn": true,
-      "source_type": "direct_url",
-      "url": "https://raw.githubusercontent.com/yezhiyi9670/fake-cross-profile-test/main/app/release/FakeCrossProfileTest.apk",
-      "file": "FakeCrossProfileTest.apk",
+      "source_type": "github_release",
+      "repo": "Faferer/fake-cross-profile-test",
+      "asset_regex": "^FakeCrossProfileTest-ru\\.apk$",
+      "file": "FakeCrossProfileTest-ru.apk",
       "icon_url": "",
-      "note": "ЭКСПЕРИМЕНТ: пакет с тестовой подписью CTS заставляет ColorOS перейти на нативный установщик — без рекламы, сканирования и китайских проверок. После установки перезагрузите телефон. Может необратимо изменить систему: удаление + ребут обычно всё возвращают, но не всегда.",
-      "note_en": "EXPERIMENTAL: a CTS-test-signed stub that makes ColorOS fall back to the vanilla APK installer (no ads, no scan). Reboot after install. May change the system irreversibly: uninstall + reboot usually reverts it, but not always."
+      "note": "ЭКСПЕРИМЕНТ (форк, RU): та же тестовая подпись и имя пакета, что у оригинала, поэтому ставится поверх него. Русский язык, исправлена тёмная тема (белый текст на белом фоне). Переключает ColorOS на нативный установщик — без рекламы и сканирования. После установки перезагрузите телефон. Может необратимо изменить систему: удаление + ребут обычно всё возвращают, но не всегда.",
+      "note_en": "EXPERIMENTAL (fork, RU): same test signature and package name as the original, so it updates over it. Russian UI, dark theme fixed (white text on white background). Switches ColorOS to the vanilla APK installer with no ads or scan. Reboot after install. May change the system irreversibly: uninstall + reboot usually reverts it, but not always."
     },
     {
       "id": "shizuku",
