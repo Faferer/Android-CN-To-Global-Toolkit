@@ -146,6 +146,7 @@ toolkit.cmd autostart                   экран автозапуска Xiaomi
 toolkit.cmd globalize [-Apply]          безопасная глобализация ColorOS (без root)
 toolkit.cmd apkcheck                    отключить китайскую проверку APK
 toolkit.cmd nfc                         приоритет NFC-оплаты (Mir Pay / SberPay)
+toolkit.cmd edgelight [-Action status|enable|disable|restore]  световой сигнал на кромке / AOD: мессенджеры
 toolkit.cmd linkwin                     исправить работу Link to Windows
 toolkit.cmd roles                       назначить Google Телефон / SMS / Chrome
 toolkit.cmd deeptesting [-Apply]        проверить/вернуть службы Deep Testing

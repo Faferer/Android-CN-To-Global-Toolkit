@@ -214,6 +214,31 @@ toolkit.cmd nfc
 
 ---
 
+## 🔔 Световой сигнал на кромке и AOD: мессенджеры на CN ColorOS
+
+CN ColorOS показывает на кромке и AOD только звонки, SMS и китайские чаты. Список приложений хранится в `Settings.Secure → settings_special_lights` (JSON), компонент — `com.oplus.notificationmanager` (`SpecialLightSettingsActivity`). Глобальная прошивка просто заполняет этот список шире.
+
+Добавить мессенджеры без root:
+
+```
+toolkit.cmd edgelight -Action status
+toolkit.cmd edgelight -Action backup
+toolkit.cmd edgelight -Action enable -Package org.telegram.messenger,com.exteragram.messenger,ru.oneme.app
+```
+
+`enable` без `-Package` включает встроенный список: Telegram, exteraGram, WhatsApp, Signal, Viber, Discord, MAX, Google Messages, Teams, Slack, Instagram. Команда пишет `settings_special_lights` для пользователей 0 и 999 и делает бэкап в `data\edgelight-backup.json`. Вернуть: `-Action restore`.
+
+Что важно:
+
+- Откройте «Настройки → Главный экран → Световой сигнал на кромке» и проверьте, появились ли приложения. Экран защищён signature-permission, через ADB его не открыть.
+- ColorOS может фильтровать по типу уведомления: нужен канал «Сообщения»/высокий приоритет. Если приложение в списке есть, но сигнала нет — проверьте канал уведомлений.
+- AOD-иконки и текст на некоторых сборках используют тот же список; после включения проверьте AOD.
+- Задняя «светяшка» (breathing light) — отдельная настройка, не этот список.
+
+**Lenovo Legion / ZUI.** Тулкит не поддерживает Lenovo Legion (ZUI): нет профиля и базы пакетов. `check`, `install`, `backup`, `screenshot` работают через ADB, но `debloat` / `globalize` / `ads` рассчитаны на ColorOS, OxygenOS, HyperOS, MIUI, OriginOS и One UI — на ZUI их запускать нельзя. Для поддержки нужен дамп `pm list packages` и тесты.
+
+---
+
 ## 🔎 Как собрать Support ZIP
 
 Если ничего не помогло — соберите диагностику:

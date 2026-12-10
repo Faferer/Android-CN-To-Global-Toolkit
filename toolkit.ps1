@@ -37,6 +37,7 @@ Initialize-Paths
 . (Join-Path $script:Root 'lib\search.ps1')
 . (Join-Path $script:Root 'lib\leftovers.ps1')
 . (Join-Path $script:Root 'lib\pluskey.ps1')
+. (Join-Path $script:Root 'lib\edgelight.ps1')
 . (Join-Path $script:Root 'lib\wallpapers.ps1')
 . (Join-Path $script:Root 'lib\theme.ps1')
 . (Join-Path $script:Root 'lib\i18n.ps1')
@@ -111,6 +112,7 @@ function Show-Help {
         '  toolkit.cmd gms                         включить сервисы Google'
         '  toolkit.cmd colorgoogle [-Action status|start|stop|on|off]  CN ColorOS: Search -> Gemini / Google'
         '  toolkit.cmd pluskey [-Action status|start|stop|persist|guide] [-Mode getevent|macrodroid]  Plus Key: getevent (0% CPU, до ребута) или MacroDroid (переживает ребут)'
+        '  toolkit.cmd edgelight [-Action status|enable|disable|backup|restore] [-Package a,b]  Световой сигнал на кромке / AOD: включить мессенджеры (ColorOS, эксперимент)'
         '  toolkit.cmd install [-Path a.apks,b.xapk]          установить .apk / .apks / .xapk из apks\ или по пути'
         '  toolkit.cmd transfer -Export|-Import dir [-Mode rootless|rooted] [-AcceptRisk]  перенос приложений (без дублей)'
         '  toolkit.cmd preset [-Import file.json [-Apply]]     профили очистки и батареи'
@@ -299,6 +301,10 @@ try {
             $pkAct = if ($Opt['action']) { [string]$Opt['action'] } elseif ($Pos.Count -gt 0) { [string]$Pos[0] } else { 'status' }
             $pkMode = if ($Opt['mode']) { [string]$Opt['mode'] } else { 'getevent' }
             Invoke-PlusKeyCli -Action $pkAct -Mode $pkMode
+        }
+        'edgelight' {
+            $elAct = if ($Opt['action']) { [string]$Opt['action'] } elseif ($Pos.Count -gt 0) { [string]$Pos[0] } else { 'status' }
+            Invoke-EdgeLightCli -Action $elAct -Packages (Split-List $Opt['package'])
         }
         'apksources' {
             if (Has-Opt 'import') { Import-UserApkFolder -Path ([string]$Opt['import']) | Out-Null }

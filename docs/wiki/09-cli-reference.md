@@ -131,6 +131,7 @@
 | Команда | Что делает |
 |---|---|
 | `toolkit.cmd pluskey [-Action status\|start\|stop\|persist\|guide] [-Mode getevent\|macrodroid]` | Боковая кнопка: 1 нажатие — скриншот, 2 — Google, удержание — Gemini. |
+| `toolkit.cmd edgelight [-Action status\|enable\|disable\|backup\|restore] [-Package a,b]` | Световой сигнал на кромке / AOD: включить мессенджеры на CN ColorOS (эксперимент). |
 | `toolkit.cmd circle` | Проверка и настройка Circle to Search. |
 | `toolkit.cmd colorgoogle [-Action status\|start\|stop\|on\|off]` | CN ColorOS: кнопка поиска → Gemini / Google. |
 
