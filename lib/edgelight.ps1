@@ -139,6 +139,15 @@ function Invoke-EdgeLightCli {
         }
         [void](Invoke-Sh 'settings put secure Setting_AodSwitchEnable 1' -AllowFail)
         [void](Invoke-Sh 'settings put secure Setting_AodEnableNotification 1' -AllowFail)
+        foreach ($k in @('support_notification_light_app', 'support_custom_notification_light_app')) {
+            [void](Invoke-Sh ('settings put secure ' + $k + ' 1') -AllowFail)
+            [void](Invoke-Sh ('settings put system ' + $k + ' 1') -AllowFail)
+            [void](Invoke-Sh ('settings put global ' + $k + ' 1') -AllowFail)
+        }
+        $color = ([string](Invoke-Sh 'settings get secure oplus_customize_comm_incallui_curved_display_notification_color' -AllowFail)).Trim()
+        if (-not $color -or $color -eq 'null' -or $color -eq 'none') {
+            [void](Invoke-Sh 'settings put secure oplus_customize_comm_incallui_curved_display_notification_color blue' -AllowFail)
+        }
         Ok ('Включено для ' + $list.Count + ' пакетов (пользователи 0 и 999).')
         Say '  Переключатели кромки и AOD включены.'
         Say '  Перезагрузите телефон или выполните: toolkit.cmd edgelight -Action restartui'

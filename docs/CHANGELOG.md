@@ -1,5 +1,11 @@
 ﻿# История версий
 
+## 2.7.20 — 09.12.2026
+
+* **`edgelight`:** включает `support_notification_light_app` и `support_custom_notification_light_app`, а если цвет кромки `none` — ставит `blue`. В логах `NotificationService` для exteraGram уже видно `isSpecialLightCase, isInList: true`; оставались только мастер-переключатели и цвет.
+* **Важно:** кромка рисуется только в doze (экран выключен, AOD), а не на включённом/заблокированном экране. После блокировки подождите 2–3 секунды.
+* **Проверка:** 83/83 тестов.
+
 ## 2.7.19 — 09.12.2026
 
 * **`edgelight` теперь включает мастер-переключатели кромки и AOD:** `oplus_customize_aod_curved_display_notification_switch`, `oplus_customize_aod_display_notification_msg_switch`, `aod_curved_notification_switch`, `Setting_AodSwitchEnable`. Без них список приложений не давал эффекта.
