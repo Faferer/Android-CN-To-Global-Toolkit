@@ -53,7 +53,16 @@ Verify a release:
    - Kaspersky: https://opentip.kaspersky.com/
    - VirusTotal: "Report false positive" on the file page.
 
-Code signing is planned through a free OSS certificate (Certum Open Source Code Signing or SignPath Foundation). See [docs/code-signing.md](docs/code-signing.md). Signing removes SmartScreen warnings and reduces false positives, but cannot guarantee zero AV detections: ADB and the test-key APK remain heuristically suspicious.
+Free ways to reduce warnings:
+
+- Run from source: `git clone` (no Mark-of-the-Web) + `Start.cmd`; no unsigned launcher.
+- If using the ZIP: `Unblock-File`, extract, and run `Start.cmd` instead of `AndroidToolkit.exe`.
+- Use official Android platform-tools/ADB; do not use random ADB builds.
+- Report false positives; add a folder exclusion only if SHA256 matches and you trust the build.
+
+The project is not code-signed yet: a certificate costs money and requires identity verification. If you want to sponsor a certificate or help with the application, contact [@faferer](https://t.me/faferer) or open an Issue. Signing reduces SmartScreen warnings and some detections, but cannot guarantee zero AV detections: ADB and the test-key APK remain heuristically suspicious.
+
+Step-by-step user guide (RU): [docs/wiki/10-antivirus.md](docs/wiki/10-antivirus.md).
 
 ## Code signing policy / Политика код-подписи
 
@@ -61,4 +70,4 @@ Code signing is planned through a free OSS certificate (Certum Open Source Code 
 - **Approvers:** [Faferer](https://github.com/Faferer)
 - Only artifacts built from this repository are signed; third-party `adb.exe`/APKs are not signed by this project.
 - **Privacy:** the toolkit has no backend, no telemetry, and transfers no data unless the user explicitly runs a network command (GitHub/F-Droid download, update check).
-- If SignPath Foundation is used, the release page will state: “Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)”.
+- If a certificate is sponsored, the release page will state the CA and the signing policy.

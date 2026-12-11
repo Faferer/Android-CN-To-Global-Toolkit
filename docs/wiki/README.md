@@ -1,6 +1,6 @@
 ﻿# 📖 Вики для новичков — Android CN-to-Global Toolkit
 
-[← Вернуться к README](../../README.md) · [Словарь (ADB, Shizuku, Temp-Root, EDL, Zygisk)](01-glossary-root-and-adb.md) · [Локальное OTA + серая кнопка](02-local-ota-and-updates.md) · [ColorOS 17, NFC/SberPay и ColorGoogle](03-coloros-17-and-colorgogle.md) · [Перенос данных и нужен ли Root](04-migration-and-root-guide.md) · [vivo OriginOS (Пуши / AOD / NFC)](05-vivo-originos-guide.md) · [Morphe: YouTube/Reddit без рекламы](06-morphe-youtube-reddit.md) · [Plus Key и Circle to Search](07-pluskey-and-circle.md) · [Если что-то сломалось](08-troubleshooting.md) · [Справочник команд](09-cli-reference.md)
+[← Вернуться к README](../../README.md) · [Словарь (ADB, Shizuku, Temp-Root, EDL, Zygisk)](01-glossary-root-and-adb.md) · [Локальное OTA + серая кнопка](02-local-ota-and-updates.md) · [ColorOS 17, NFC/SberPay и ColorGoogle](03-coloros-17-and-colorgogle.md) · [Перенос данных и нужен ли Root](04-migration-and-root-guide.md) · [vivo OriginOS (Пуши / AOD / NFC)](05-vivo-originos-guide.md) · [Morphe: YouTube/Reddit без рекламы](06-morphe-youtube-reddit.md) · [Plus Key и Circle to Search](07-pluskey-and-circle.md) · [Если что-то сломалось](08-troubleshooting.md) · [Справочник команд](09-cli-reference.md) · [Антивирус и запуск без ZIP](10-antivirus.md)
 
 ---
 
@@ -40,6 +40,7 @@
 7. **[Боковая кнопка (Plus Key) и Circle to Search](07-pluskey-and-circle.md)** — 1 нажатие / 2 нажатия / удержание, два метода (`getevent` с 0% CPU и `macrodroid` с автозапуском), что делать после перезагрузки и **честный разбор, почему Circle to Search на CN ColorOS 17 недоступен**.
 8. **[Если что-то сломалось](08-troubleshooting.md)** — чёрный экран после ребута, «Загрузка не выполнена» в виджетах, пустой левый экран, вернувшийся китайский поиск, «Среда устройства небезопасна» в аккаунте OPPO, проблемы с пушами и NFC.
 9. **[Справочник команд (CLI)](09-cli-reference.md)** — все команды с параметрами, сгруппированные по задачам, и готовые сценарии: первый запуск, проверка после OTA, аварийный откат.
+10. **[Антивирус, SmartScreen и запуск без ZIP](10-antivirus.md)** — почему ругается, как запускать из `git clone`/`Start.cmd`, официальный ADB, VirusTotal и отчёт о ложном срабатывании; как помочь с код-подписью.
 
 ---
 

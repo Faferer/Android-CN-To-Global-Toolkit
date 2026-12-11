@@ -32,6 +32,9 @@
 
 Запуск в один клик через нативный лаунчер **`AndroidToolkit.exe`** (со своей иконкой и без чёрного окна консоли, исходник в `tools\ToolkitLauncher.cs`) или через `Start.cmd` / `toolkit.cmd`. Интерфейс RU / EN, светлая и тёмная тема, шрифты [Medeo Sans & Medeo Mono](https://github.com/DNFDEVS/medeo-font) (SIL OFL 1.1).
 
+> [!TIP]
+> **SmartScreen/антивирус ругается на неподписанный `AndroidToolkit.exe`?** Это ожидаемо для бесплатного проекта. Запустите `Start.cmd`, клонируйте репозиторий (`git clone`) или снимите блокировку ZIP. Подробная инструкция: **[Антивирус и запуск без ZIP](docs/wiki/10-antivirus.md)**.
+
 Основной набор работает **без root и без перепрошивки**; для энтузиастов есть проверка GKI-ядра, гайды GitHub (`KernelSU`, `APatch`, `Magisk`, `Shizuku`, `OnePlus16-Jailbreak`) и конструктор root-патчей. Всё обратимо.
 
 | Обзор | Очистка | Сервис (Dark) | Откат |
@@ -116,7 +119,8 @@
 * **[Morphe](docs/wiki/06-morphe-youtube-reddit.md)** — YouTube и Reddit без рекламы;
 * **[Plus Key и Circle to Search](docs/wiki/07-pluskey-and-circle.md)** — боковая кнопка и почему Circle на CN-прошивке недоступен;
 * **[Если что-то сломалось](docs/wiki/08-troubleshooting.md)** — чёрный экран, виджеты, китайский поиск, аккаунт OPPO;
-* **[Справочник команд](docs/wiki/09-cli-reference.md)** — все 60+ команд с параметрами и готовые сценарии.
+* **[Справочник команд](docs/wiki/09-cli-reference.md)** — все 60+ команд с параметрами и готовые сценарии;
+* **[Антивирус, SmartScreen и запуск без ZIP](docs/wiki/10-antivirus.md)** — почему ругается, как запускать из исходников, официальный ADB и отчёт о ложном срабатывании.
 
 ## Команды
 

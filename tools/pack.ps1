@@ -54,6 +54,13 @@ foreach ($d in $dirs) {
     Ok ($d + '\')
 }
 
+# Внутренние документы мейнтейнеров не входят в публичный архив.
+$internalStage = Join-Path $Stage 'docs\internal'
+if (Test-Path -LiteralPath $internalStage) {
+    Remove-Item -LiteralPath $internalStage -Recurse -Force
+    Ok 'внутренние docs исключены'
+}
+
 # В релизном архиве создаём пустую папку apks\ с инструкцией.
 $apksStage = Join-Path $Stage 'apks'
 New-Item -ItemType Directory -Path $apksStage -Force | Out-Null
