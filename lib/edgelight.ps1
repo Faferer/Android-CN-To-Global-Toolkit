@@ -74,6 +74,11 @@ function Invoke-EdgeLightCli {
     $backup = Join-Path $script:DataDir 'edgelight-backup.json'
     $act = $Action.ToLowerInvariant()
     if ($act -eq 'status') {
+        $sw1 = ([string](Invoke-Sh 'settings get secure oplus_customize_aod_curved_display_notification_switch' -AllowFail)).Trim()
+        $sw2 = ([string](Invoke-Sh 'settings get secure oplus_customize_aod_display_notification_msg_switch' -AllowFail)).Trim()
+        $sw3 = ([string](Invoke-Sh 'settings get secure Setting_AodSwitchEnable' -AllowFail)).Trim()
+        $sw4 = ([string](Invoke-Sh 'settings get secure aod_curved_notification_switch' -AllowFail)).Trim()
+        Say ('  Переключатели: curved=' + $sw1 + ', msg=' + $sw2 + ', AOD=' + $sw3 + ', aod_curved=' + $sw4)
         $trueKeys = @($map.PSObject.Properties | Where-Object { $_.Name -match ' 0$' -and [bool]$_.Value } | ForEach-Object { $_.Name -replace ' 0$', '' })
         Say ('  Включено для пользователя 0: ' + $trueKeys.Count + ' пакетов')
         foreach ($p in $script:EdgeLightDefaultPackages) {
@@ -84,6 +89,12 @@ function Invoke-EdgeLightCli {
         Say ''
         Say '  Откройте: Настройки → Главный экран → Световой сигнал на кромке.'
         Say '  Если приложение не появилось в списке — ColorOS фильтрует по типу уведомления.'
+        return
+    }
+
+    if ($act -eq 'restartui') {
+        [void](Invoke-Sh 'am crash com.android.systemui' -AllowFail)
+        Ok 'SystemUI перезапущен. Если кромка не появилась — перезагрузите телефон.'
         return
     }
 
@@ -106,7 +117,7 @@ function Invoke-EdgeLightCli {
     $value = $true
     if ($act -eq 'disable') { $value = $false }
     if ($act -notin @('enable', 'add', 'disable')) {
-        Warn ('Неизвестное действие: ' + $Action + '. Используйте status, enable, disable, backup, restore.')
+        Warn ('Неизвестное действие: ' + $Action + '. Используйте status, enable, disable, backup, restore, restartui.')
         return
     }
 
@@ -122,7 +133,15 @@ function Invoke-EdgeLightCli {
     Set-SpecialLightRaw $new
     if ($value) {
         [void](Invoke-Sh 'settings put system notification_light_pulse 1' -AllowFail)
+        foreach ($k in @('oplus_customize_aod_curved_display_notification_switch', 'oplus_customize_aod_display_notification_msg_switch', 'aod_curved_notification_switch')) {
+            [void](Invoke-Sh ('settings put secure ' + $k + ' 1') -AllowFail)
+            [void](Invoke-Sh ('settings put system ' + $k + ' 1') -AllowFail)
+        }
+        [void](Invoke-Sh 'settings put secure Setting_AodSwitchEnable 1' -AllowFail)
+        [void](Invoke-Sh 'settings put secure Setting_AodEnableNotification 1' -AllowFail)
         Ok ('Включено для ' + $list.Count + ' пакетов (пользователи 0 и 999).')
+        Say '  Переключатели кромки и AOD включены.'
+        Say '  Перезагрузите телефон или выполните: toolkit.cmd edgelight -Action restartui'
         Say '  Проверьте: Настройки → Главный экран → Световой сигнал на кромке.'
     } else {
         Ok ('Выключено для ' + $list.Count + ' пакетов.')

@@ -228,6 +228,15 @@ toolkit.cmd edgelight -Action enable -Package org.telegram.messenger,com.exterag
 
 `enable` без `-Package` включает встроенный список: Telegram, exteraGram, WhatsApp, Signal, Viber, Discord, MAX, Google Messages, Teams, Slack, Instagram. Команда пишет `settings_special_lights` для пользователей 0 и 999 и делает бэкап в `data\edgelight-backup.json`. Вернуть: `-Action restore`.
 
+Дополнительно `enable` включает мастер-переключатели, без которых кромка молчит даже с правильным списком:
+
+- `oplus_customize_aod_curved_display_notification_switch`
+- `oplus_customize_aod_display_notification_msg_switch`
+- `aod_curved_notification_switch`
+- `Setting_AodSwitchEnable`
+
+ColorOS читает их и список приложений при старте, поэтому после `enable` **перезагрузите телефон** (или выполните `toolkit.cmd edgelight -Action restartui`, но ребут надёжнее).
+
 Что важно:
 
 - Откройте «Настройки → Главный экран → Световой сигнал на кромке» и проверьте, появились ли приложения. Экран защищён signature-permission, через ADB его не открыть.
@@ -236,6 +245,15 @@ toolkit.cmd edgelight -Action enable -Package org.telegram.messenger,com.exterag
 - Задняя «светяшка» (breathing light) — отдельная настройка, не этот список.
 
 **Lenovo Legion / ZUI.** Тулкит не поддерживает Lenovo Legion (ZUI): нет профиля и базы пакетов. `check`, `install`, `backup`, `screenshot` работают через ADB, но `debloat` / `globalize` / `ads` рассчитаны на ColorOS, OxygenOS, HyperOS, MIUI, OriginOS и One UI — на ZUI их запускать нельзя. Для поддержки нужен дамп `pm list packages` и тесты.
+
+---
+
+## 🛡 Почему антивирус ругается на тулкит
+
+- `AndroidToolkit.exe` не подписан код-сертификатом — Windows SmartScreen показывает предупреждение.
+- В ZIP лежит `adb.exe` из Android platform-tools; некоторые антивирусы эвристически ругаются на ADB.
+- FakeCrossProfileTest подписан публичным тестовым ключом AOSP — антивирус может помечать его как тестовый/подозрительный.
+- Проверяйте SHA256 из релиза и VirusTotal; скачивайте только с GitHub. Подпись кода (OV/EV) убирает SmartScreen, но стоит денег и требует верификации — бесплатно это не решается.
 
 ---
 

@@ -1,5 +1,12 @@
 ﻿# История версий
 
+## 2.7.19 — 09.12.2026
+
+* **`edgelight` теперь включает мастер-переключатели кромки и AOD:** `oplus_customize_aod_curved_display_notification_switch`, `oplus_customize_aod_display_notification_msg_switch`, `aod_curved_notification_switch`, `Setting_AodSwitchEnable`. Без них список приложений не давал эффекта.
+* **После `enable` нужен ребут** (или `edgelight -Action restartui`) — ColorOS читает список и переключатели при старте. `status` показывает состояние переключателей.
+* **GUI Plus Key исправлен:** удержание честно подписано как **Gemini**, а не Circle/MiCTS. Circle на CN требует постоянного root + LSPosed; MiCTS — только триггер.
+* **Проверка:** 83/83 тестов.
+
 ## 2.7.18 — 09.12.2026
 
 * **Новый `edgelight`:** включает мессенджеры в «Световой сигнал на кромке» и AOD на CN ColorOS. Список приложений хранится в `Settings.Secure → settings_special_lights` (JSON, компонент `com.oplus.notificationmanager`); команда добавляет пакеты для пользователей 0 и 999, делает бэкап и умеет восстанавливать.
