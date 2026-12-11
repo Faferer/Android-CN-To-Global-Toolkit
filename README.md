@@ -35,6 +35,25 @@
 > [!TIP]
 > **SmartScreen/антивирус ругается на неподписанный `AndroidToolkit.exe`?** Это ожидаемо для бесплатного проекта. Запустите `Start.cmd`, клонируйте репозиторий (`git clone`) или снимите блокировку ZIP. Подробная инструкция: **[Антивирус и запуск без ZIP](docs/wiki/10-antivirus.md)**.
 
+### 🚀 Быстрый старт без ZIP (рекомендуется)
+
+Если не хочется качать неподписанный exe и ловить SmartScreen — запустите прямо из исходников. `git clone` не ставит Mark-of-the-Web, поэтому Windows не блокирует файлы как «скачанные из интернета».
+
+```powershell
+git clone https://github.com/Faferer/Android-CN-To-Global-Toolkit.git
+cd Android-CN-To-Global-Toolkit
+.\Start.cmd
+```
+
+Если PowerShell блокирует скрипты:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\Start.cmd
+```
+
+`AndroidToolkit.exe` не обязателен: GUI откроется через `Start.cmd`, CLI — через `toolkit.cmd`. Так же можно обновляться: `git pull`. Подробнее — [Антивирус, SmartScreen и запуск без ZIP](docs/wiki/10-antivirus.md).
+
 Основной набор работает **без root и без перепрошивки**; для энтузиастов есть проверка GKI-ядра, гайды GitHub (`KernelSU`, `APatch`, `Magisk`, `Shizuku`, `OnePlus16-Jailbreak`) и конструктор root-патчей. Всё обратимо.
 
 | Обзор | Очистка | Сервис (Dark) | Откат |

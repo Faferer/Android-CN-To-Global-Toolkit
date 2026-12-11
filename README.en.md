@@ -32,6 +32,25 @@
 
 Launch directly via **`AndroidToolkit.exe`** (native icon, zero console flash, open source in `tools\ToolkitLauncher.cs`) or `Start.cmd` / `toolkit.cmd`. Includes full RU / EN interface, Dark & Light themes, and bundled [Medeo Sans & Medeo Mono](https://github.com/DNFDEVS/medeo-font) fonts (SIL OFL 1.1).
 
+### 🚀 Quick start without ZIP (recommended)
+
+If SmartScreen/antivirus blocks the unsigned exe or you simply don't want to download a ZIP, run from source. `git clone` does not set Mark-of-the-Web, so Windows does not treat the files as "downloaded from the internet".
+
+```powershell
+git clone https://github.com/Faferer/Android-CN-To-Global-Toolkit.git
+cd Android-CN-To-Global-Toolkit
+.\Start.cmd
+```
+
+If PowerShell blocks scripts:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\Start.cmd
+```
+
+`AndroidToolkit.exe` is optional: the GUI opens via `Start.cmd`, the CLI via `toolkit.cmd`. Update later with `git pull`. Details: [Antivirus, SmartScreen and running without ZIP](docs/wiki/10-antivirus.md) (RU).
+
 Core features work **without root or flashing**; GKI kernel detection, multi-OEM GitHub root/temp-root guides (`KernelSU`, `APatch`, `Magisk`, `Shizuku`, `OnePlus16-Jailbreak`), and a Magisk/KernelSU module builder are built in. Everything is reversible.
 
 | Overview | Cleanup | Service (Dark) | Rollback |
