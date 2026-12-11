@@ -1,0 +1,157 @@
+# ColorOS-моды и инструменты: что это и что стоит добавлять
+
+[← README](../README.md) · [Камеры](camera/README.md) · [Вики](wiki/README.md)
+
+> Все модули ниже — **не для новичков**. Root/LSPosed-моды работают внутри SystemUI/SystemServer и могут ломать загрузку после OTA. Перед установкой держите под рукой Safe Mode / отключение LSPosed и точку восстановления.
+
+## Быстрый вывод
+
+| Проект | Что это | Требования | Добавлять в тулкит? |
+|---|---|---|---|
+| **LuckyTool** | большой LSPosed-мод для ColorOS | Root + LSPosed, ColorOS 12–17 | **Уже в каталоге** |
+| **FCMFix ColorOS** | фикс FCM-пушей на CN ColorOS 16/17 | Root + LSPosed | **Да, добавил в каталог** |
+| **Status C17** | кастомизация статус-бара/шторки ColorOS 17 | Root + LSPosed, SystemUI | **Уже в каталоге** |
+| **Color lyric** | тексты песен в流体云 ColorOS 16/17 | Root + LSPosed, SystemUI + System Framework | **Да, добавил как опциональный** |
+| **ColorOS Globalizer** | отдельный глобализатор CN ColorOS | ADB; root для RootPatch | **Нет, только ссылка/идеи** |
+| **COUI-Kit** | библиотека UI для Android-разработчиков | Android Studio/Compose | **Нет, это не приложение** |
+| **PUI Themed ColorOS** | overlay-тема ColorOS 17 | ColorOS 17 + Meta module | **Нет, рискованно и без лицензии** |
+
+---
+
+## 1. ColorOS Globalizer
+
+**Ссылки:** [репозиторий](https://github.com/Tsifrokayf/ColorOS-Globalizer) · [веб-версия](https://tsifrokayf.github.io/ColorOS-Globalizer/app.html) · [релизы](https://github.com/Tsifrokayf/ColorOS-Globalizer/releases) · [deployments](https://github.com/Tsifrokayf/ColorOS-Globalizer/deployments)
+
+**Что это.** Отдельный инструмент для глобализации китайской ColorOS 15/16/17 на OnePlus/OPPO/realme. Есть три формы:
+
+- **WebUSB-версия** прямо в браузере (Chrome/Edge, WebUSB ADB);
+- **локальный ПК-сервер** (Rust-бинарник или Python `server.py`);
+- **Android APK** (Compose + Rust JNI).
+
+Умеет: ставить 288 глобальных APK из Global ColorOS 17, отключать CN-дубли, собирать root-патч (GMS unlock, Wear OS fix, Google Discover, Doze whitelist, Extended Desktop, VoLTE/VoWiFi props), ставить свои модули (OP15/16 Hz unlock, UFO Hz Test, Emula, Desktop Mode, Wireless ADB), делать snapshots и soft reboot.
+
+**Про `/deployments`.** Это не новый релиз и не «новая фича». Страница deployments показывает **сборки GitHub Pages** для веб-версии: последний деплой обновляет сайт `tsifrokayf.github.io/ColorOS-Globalizer/`. Скачивать APK/RootPatch всё равно нужно со страницы **Releases** (актуальный релиз — `v1.2.1`).
+
+**Стоит ли добавлять.** Как **второй глобализатор** — нет: он пересекается с `globalize`, `pushboost`, Global Pack 288 и root-патчем тулкита, а пользователи могут запутаться и применить два глобализатора подряд. Лицензия в репозитории **не указана** — код нельзя копировать в MIT-тулкит. Можно:
+
+- добавить **ссылку** на него в разделе «Альтернативы» (не в каталог);
+- взять **идеи** (Wear OS fix, Discover, Doze whitelist) и реализовать самостоятельно с тестами;
+- использовать его **288 APK pack** — он уже есть в каталоге как `Global Pack (288 APK)` с указанием авторства.
+
+---
+
+## 2. LuckyTool
+
+**Ссылки:** [репозиторий](https://github.com/luckyzyx/LuckyTool) · [документация](https://luckyzyx.gitlab.io/LuckyTool_Doc/) · [релизы](https://github.com/Xposed-Modules-Repo/com.luckyzyx.luckytool/releases) · [Telegram](https://t.me/LuckyTool)
+
+**Что это.** Крупный Xposed/LSPosed-мод для ColorOS: системный фреймворк, SystemUI, статус-бар, шторка,锁屏, лаунчер, настройки и 40+ системных приложений. Умеет менять шаги громкости, форсировать split-screen, включать 32-битные приложения, белый список батареи, убирать подтверждение USB-установки, менять часы/иконки/прозрачность, сетку лаунчера, DPI без перезагрузки, язык приложений и т.д.
+
+**Требования.** Root + LSPosed, ColorOS 12–17, arm64-v8a. Тестовая модель автора — OnePlus 15. Часть функций требует root; без LSPosed модуль бесполезен.
+
+**Как пользоваться.**
+
+1. Установить APK из Releases (лучше из LSPosed-репозитория).
+2. LSPosed → Модули → включить LuckyTool.
+3. В «Области» отметить нужные системные приложения; автор рекомендует выбрать все — модуль сам пропускает неподходящие.
+4. Перезагрузить телефон (или перезапустить область).
+5. Открыть LuckyTool и включить общий тумблер модуля.
+6. Если после OTA не работает — «Переоптимизировать Dex» в меню модуля или в LSPosed.
+
+**Стоит ли добавлять.** **Уже добавлен** в каталог (`luckytool`, группа `Root`, обновление из `Xposed-Modules-Repo/com.luckyzyx.luckytool`). Добавлять второй раз не нужно. Можно только улучшить описание/подсказку: Root + LSPosed, ColorOS 12–17, тест на OnePlus 15, после OTA — переоптимизация Dex.
+
+**Риски.** GPL-3.0; код можно брать только с учётом GPL (наш проект MIT — просто копировать нельзя). Hook'и в SystemUI/SystemServer; при несовпадении с прошивкой возможны bootloop/краши. Всегда иметь Safe Mode.
+
+---
+
+## 3. COUI-Kit
+
+**Ссылки:** [репозиторий](https://github.com/ItosEO/COUI-Kit) · [документация](https://github.com/ItosEO/COUI-Kit/tree/main/docs) · [Maven Central](https://central.sonatype.com/artifact/io.github.itoseo/coui)
+
+**Что это.** Не приложение и не мод, а **библиотека для Android-разработчиков** на Jetpack Compose: компоненты и эффекты в стиле ColorOS 17 «凝光» — размытие фона, материалы, контурный свет, анимации, кнопки, поиск, шторки. Подключается как `io.github.itoseo:coui` (minSdk 31), есть адаптер под Material 3. Лицензия MPL-2.0.
+
+**Зачем нам.** Только если делать **нативное Android-приложение** тулкита/компаньона. Для PowerShell-тулкита и каталога APK бесполезна. «Спи...ть» код можно в рамках MPL-2.0 (с сохранением лицензии/уведомлений), но проще подключить как зависимость, если появится Android-клиент.
+
+**Стоит ли добавлять.** **Нет**, в каталог не надо — пользователи не смогут «установить библиотеку». Можно добавить ссылку в раздел для разработчиков.
+
+---
+
+## 4. FCMFix ColorOS
+
+**Ссылки:** [репозиторий](https://github.com/ByteJuno/fcmfix-coloros) · [релизы](https://github.com/ByteJuno/fcmfix-coloros/releases) · [как работает](https://github.com/ByteJuno/fcmfix-coloros/blob/master/docs/how-it-works.md) · [Telegram](https://t.me/ByteJuno)
+
+**Что это.** LSPosed-мод, который чинит блокировку **Google FCM** на китайской ColorOS 16/17. После свайпа приложения из недавних или его «остановки» система не даёт FCM разбудить приложение; модуль возвращает эту возможность и не даёт сразу заморозить/отрезать сеть после пуша. Также чинит блокировку сети для GMS/Play в Doze.
+
+**Требования.** Root + LSPosed (libxposed API 100+), CN ColorOS 16/17. Проверено на OnePlus 15 (PLK110); на других моделях может работать, но не гарантировано. Не для Global-прошивок — там использовать upstream `kooritea/fcmfix`.
+
+**Как пользоваться.**
+
+1. Установить APK из Releases.
+2. LSPosed → включить модуль.
+3. В области видимости выбрать **«Системный фреймворк»** и **`com.oplus.battery`**.
+4. Перезагрузить телефон.
+5. Открыть FCMFix → разрешить нужные приложения или включить «Авторазрешение приложений с FCM».
+6. Проверить, что у приложений включены уведомления.
+
+**Стоит ли добавлять.** **Да.** Это не косметика, а реальный фикс пушей, которых не хватает на CN-прошивках. Добавил в каталог как `fcmfix_coloros` (группа Root), с пометкой «Root + LSPosed; scopes System Framework + com.oplus.battery; после OTA проверить статус». MIT — код можно изучать/переносить с уведомлением, но системный hook лучше не тащить в тулкит.
+
+**Риски.** Hook в `system_server`; при OTA может не совпасть и упасть в fallback (модуль покажет mismatch). Перед установкой — Safe Mode/отключение LSPosed. APK не просит INTERNET и не гоняет трафик через серверы.
+
+---
+
+## 5. PUI Themed ColorOS
+
+**Ссылки:** [репозиторий](https://github.com/sakurakingfifth-debug/pui-themed-coloros) · [релизы](https://github.com/sakurakingfifth-debug/pui-themed-coloros/releases)
+
+**Что это.** Overlay-тема для **ColorOS 17**: перекрашивает системные элементы в стиле PUI. Ставится как ZIP/overlay и требует **Meta module** (MetaOverlay). Это не LSPosed-мод и не APK-приложение.
+
+**Стоит ли добавлять.** **Нет.** Только визуал, только ColorOS 17, требуется сторонний Meta module, лицензия не указана, возможны конфликты с OTA/другими темами. Для каталога тулкита это плохой кандидат: пользователь может получить нефункциональный UI и не понять, как откатить.
+
+---
+
+## 6. Status C17
+
+**Ссылки:** [репозиторий](https://github.com/SANWU5/c17-statusbar) · [релизы](https://github.com/SANWU5/c17-statusbar/releases) · [English README](https://github.com/SANWU5/c17-statusbar/blob/main/README.en.md)
+
+**Что это.** LSPosed-мод для SystemUI ColorOS 17: статус-бар, часы, иконки, сеть/батарея, шторка, музыкальная карточка,流体云,锁屏/AOD, капсула камеры, шрифты, темы интерфейса. Очень глубокая кастомизация; тестовая модель — OnePlus 13.
+
+**Требования.** Root + LSPosed, ColorOS 17, scope SystemUI. Версия 2.x использует LibXposed API 101; после OTA возможны несовпадения.
+
+**Стоит ли добавлять.** **Уже в каталоге** (`c17_statusbar`, группа Root, обновление из GitHub Releases). Добавлять не нужно. Можно лишь обновить описание: «ColorOS 17 / OnePlus 13 tested; SystemUI scope; после OTA — перезапуск SystemUI/проверка совместимости».
+
+**Риски.** GPL-3.0; код не копировать в MIT-тулкит. Hook SystemUI; при ошибке — чёрный экран/цикл SystemUI. Иметь Safe Mode.
+
+---
+
+## 7. Color lyric
+
+**Ссылки:** [репозиторий](https://github.com/Luckyumimi/Color-lyric) · [релизы](https://github.com/Luckyumimi/Color-lyric/releases)
+
+**Что это.** LSPosed-мод для ColorOS 16/17, который показывает **тексты песен в流体云**: построчная подсветка, две строки, перевод, цвет обложки, настройка стиля. Умеет брать текст из сети, LyricInfo, «词幕» и SuperLyric; есть кэш и AI-перевод.
+
+**Требования.** Root + LSPosed, scope **SystemUI + System Framework**, ColorOS 16/17. Лицензия Apache-2.0.
+
+**Как пользоваться.**
+
+1. Установить APK из Releases.
+2. LSPosed → включить модуль, выбрать SystemUI и System Framework.
+3. Перезагрузить телефон.
+4. В приложении включить «流体云 lyrics», выбрать источник текста и стиль.
+
+**Стоит ли добавлять.** **Можно, но только как опциональную косметику.** Добавил в каталог `color_lyric` с пометкой «Root + LSPosed; SystemUI + System Framework; косметика, после OTA возможны краши». Не включать в пресеты и не ставить новичкам по умолчанию.
+
+**Риски.** Hook SystemUI; при несовпадении с прошивкой — падение интерфейса. Сетевые запросы за текстом; настройки приватности/переводов проверяйте сами.
+
+---
+
+## Что из этого действительно стоит «взять»
+
+| Идея/код | Лицензия | Можно ли брать |
+|---|---|---|
+| FCMFix | MIT | Да, с уведомлением; но лучше рекомендовать модуль, не встраивать system_server hook |
+| Color lyric | Apache-2.0 | Да, с уведомлением; косметика |
+| LuckyTool / Status C17 | GPL-3.0 | Код только с GPL-совместимостью; наш MIT-тулкит просто так не возьмёт |
+| COUI-Kit | MPL-2.0 | Да, как библиотеку с уведомлениями; только для Android-клиента |
+| ColorOS Globalizer | лицензия не указана | **Код брать нельзя**; только ссылки/идеи, реализация самостоятельно |
+| PUI Themed | лицензия не указана | **Код брать нельзя**; тема не для каталога |
+
+**Практический вывод:** в каталог добавляем **FCMFix** (фикс) и **Color lyric** (опциональная косметика); **LuckyTool** и **Status C17** уже есть; **Globalizer** оставляем как внешнюю альтернативу и источник идей; **COUI-Kit** — только для разработки; **PUI** — не трогаем.

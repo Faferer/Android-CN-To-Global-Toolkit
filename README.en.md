@@ -158,6 +158,10 @@ Separate folder with a curated list: **[mini-guide (RU)](docs/camera/README.md)*
 - **Meitu and other MediaTek:** regular GCam usually does not work — use GCam Go, OpenCamera or stock.
 - **OpenCamera:** for manual controls/RAW, not HDR+.
 
+## ColorOS mods (Root / LSPosed)
+
+Breakdown of **LuckyTool**, **FCMFix**, **Status C17**, **Color lyric**, **ColorOS Globalizer**, **COUI-Kit** and **PUI Themed**: [docs/coloros-mods.md](docs/coloros-mods.md). Root/LSPosed mods, not for beginners; keep Safe Mode and understand the risks.
+
 ## Commands
 
 ```

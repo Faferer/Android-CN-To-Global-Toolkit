@@ -152,6 +152,10 @@ Set-ExecutionPolicy -Scope Process Bypass
 - **Meitu и прочие MediaTek:** нормальный GCam обычно не работает — GCam Go, OpenCamera или сток.
 - **OpenCamera** — для ручных настроек/RAW, а не для HDR+.
 
+## ColorOS-моды (Root / LSPosed)
+
+Разбор **LuckyTool**, **FCMFix**, **Status C17**, **Color lyric**, **ColorOS Globalizer**, **COUI-Kit** и **PUI Themed**: [docs/coloros-mods.md](docs/coloros-mods.md). Это root/LSPosed-моды, не для новичков; перед установкой — Safe Mode и понимание рисков.
+
 ## Команды
 
 ```
