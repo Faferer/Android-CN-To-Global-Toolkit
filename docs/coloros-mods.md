@@ -76,6 +76,18 @@
 
 Через ADB/настройки это не включается: нужен именно hook SystemUI, поэтому **Temp-Root не подходит** — после ребута LSPosed не поднимется.
 
+### А без LSPosed/LuckyTool можно?
+
+Да, технически — но готового модуля нет.
+
+- **Zygisk-модуль (root + ZygiskNext/Magisk Zygisk, без LSPosed).** Можно написать нативный модуль, который в процессе `com.android.systemui` хукает те же методы: `OplusCustomRowControllerManager.setMediaControllerVisibility`, `OplusCustomRow.setExpandAnimationRunning` и плагин流体云. Примеры таких SystemUI-хуков для ColorOS 17 уже есть (например, `ampereforest/coloros17-md3-systemui-hook` — Zygisk + LSPlant/Dobby), но под медиакарточку готового нет. Нужен постоянный root и ARM64; после OTA hook может сломаться.
+- **Патченый SystemUI/плагин через Magisk/KernelSU overlay.** Теоретически можно, но APK SystemUI подписан платформенным ключом; правка ломает подпись, нужен core patch/обход проверки. Хрупко, не рекомендуется.
+- **Другой Xposed-фреймворк** (EdXposed/TaiChi и т.п.) — это тот же Xposed-подход, на Android 17 обычно не вариант.
+- **Без root.** Настоящую системную карточку не вернуть. Максимум — сторонний плеер с постоянным уведомлением или Tasker + AutoNotification с кнопками play/pause/next. Это будет обычное уведомление, а не fluid-cloud карточка.
+- **ADB/Shizuku.** Не подходит: они не могут hook'ать SystemUI, а настройки для этой карточки в ColorOS нет.
+
+Итог: **без LSPosed — только свой Zygisk-модуль с постоянным root**. Это отдельная разработка, а не галочка в тулките.
+
 ---
 
 ## 3. COUI-Kit
