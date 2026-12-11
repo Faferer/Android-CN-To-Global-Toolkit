@@ -1,5 +1,11 @@
 ﻿# История версий
 
+## 2.7.21 — 09.12.2026
+
+* **Исправлена правда про кромку.** SystemUI на CN берёт жёсткий `array/aod_show_packages` (QQ, WeChat, SMS, контакты); `settings_special_lights` доходит до NotificationService, но не до отрисовки. `edgelight` теперь честно предупреждает: Telegram/exteraGram без root/LSPosed или стороннего edge-light не добавить. Вики и README обновлены.
+* **Антивирус и подпись:** добавлены разделы в `SECURITY.md`, `docs/code-signing.md` с вариантами Certum/SignPath, условиями, черновиком заявки и VirusTotal-инструкцией.
+* **Проверка:** 83/83 тестов.
+
 ## 2.7.20 — 09.12.2026
 
 * **`edgelight`:** включает `support_notification_light_app` и `support_custom_notification_light_app`, а если цвет кромки `none` — ставит `blue`. В логах `NotificationService` для exteraGram уже видно `isSpecialLightCase, isInList: true`; оставались только мастер-переключатели и цвет.

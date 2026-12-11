@@ -87,6 +87,9 @@ function Invoke-EdgeLightCli {
             Say ('    ' + $(if ($v) { '[x]' } else { '[ ]' }) + ' ' + $p)
         }
         Say ''
+        Say '  CN SystemUI рисует кромку только для array/aod_show_packages:'
+        Say '    com.tencent.mobileqq, com.tencent.mm, com.android.mms, com.android.contacts'
+        Say '  Остальные пакеты в settings_special_lights кромка игнорирует: нужен root/LSPosed или сторонний edge-light.'
         Say '  Откройте: Настройки → Главный экран → Световой сигнал на кромке.'
         Say '  Если приложение не появилось в списке — ColorOS фильтрует по типу уведомления.'
         return
@@ -150,6 +153,7 @@ function Invoke-EdgeLightCli {
         }
         Ok ('Включено для ' + $list.Count + ' пакетов (пользователи 0 и 999).')
         Say '  Переключатели кромки и AOD включены.'
+        Warn 'CN SystemUI рисует кромку только для QQ/WeChat/SMS/Контактов. Telegram/exteraGram в settings_special_lights кромка игнорирует — нужен root/LSPosed или сторонний edge-light.'
         Say '  Перезагрузите телефон или выполните: toolkit.cmd edgelight -Action restartui'
         Say '  Проверьте: Настройки → Главный экран → Световой сигнал на кромке.'
     } else {

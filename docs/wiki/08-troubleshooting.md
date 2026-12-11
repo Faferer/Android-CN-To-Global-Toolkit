@@ -214,39 +214,42 @@ toolkit.cmd nfc
 
 ---
 
-## 🔔 Световой сигнал на кромке и AOD: мессенджеры на CN ColorOS
+## 🔔 Световой сигнал на кромке на CN ColorOS: почему мессенджеры не работают
 
-CN ColorOS показывает на кромке и AOD только звонки, SMS и китайские чаты. Список приложений хранится в `Settings.Secure → settings_special_lights` (JSON), компонент — `com.oplus.notificationmanager` (`SpecialLightSettingsActivity`). Глобальная прошивка просто заполняет этот список шире.
+На CN-прошивке кромку для произвольных приложений **нельзя включить настройками**. SystemUI берёт жёсткий массив `array/aod_show_packages`:
 
-Добавить мессенджеры без root:
+```
+com.tencent.mobileqq, com.tencent.mm, com.android.mms, com.android.contacts
+```
+
+Только QQ, WeChat, SMS и контакты. `settings_special_lights` (JSON) читает `com.oplus.notificationmanager` / NotificationService для проверки `isSpecialLightCase`, но `CurvedDisplayManager` проверяет свой `mPackages`, собранный из этого массива. Поэтому в логе для Telegram/exteraGram:
+
+```
+NotificationService: isSpecialLightCase ... isInList: true
+CurvedDisplayManager: ... mPackages.contains(packageName)=false
+showCurvedView: don't need to show curved view
+```
+
+То есть список приложений обновляется, но до отрисовки кромки не доходит.
+
+Что умеет `edgelight`:
 
 ```
 toolkit.cmd edgelight -Action status
-toolkit.cmd edgelight -Action backup
-toolkit.cmd edgelight -Action enable -Package org.telegram.messenger,com.exteragram.messenger,ru.oneme.app
+toolkit.cmd edgelight -Action enable
 ```
 
-`enable` без `-Package` включает встроенный список: Telegram, exteraGram, WhatsApp, Signal, Viber, Discord, MAX, Google Messages, Teams, Slack, Instagram. Команда пишет `settings_special_lights` для пользователей 0 и 999 и делает бэкап в `data\edgelight-backup.json`. Вернуть: `-Action restore`.
+Команда включает мастер-переключатели (`oplus_customize_aod_curved_display_notification_switch`, `oplus_customize_aod_display_notification_msg_switch`, `aod_curved_notification_switch`, `Setting_AodSwitchEnable`), ставит цвет, если выбрано «нет», и заполняет `settings_special_lights`. Это оживит кромку для **встроенных** QQ/WeChat/SMS/контактов, но **не добавит Telegram/exteraGram**: SystemUI их игнорирует.
 
-Дополнительно `enable` включает мастер-переключатели, без которых кромка молчит даже с правильным списком:
+Кромка рисуется только в **doze** — когда экран выключен и работает AOD. На включённом или только что заблокированном экране её не будет: после блокировки подождите 2–3 секунды. Цвет «нет» (перечёркнутый кружок) тоже отключает сигнал.
 
-- `oplus_customize_aod_curved_display_notification_switch`
-- `oplus_customize_aod_display_notification_msg_switch`
-- `aod_curved_notification_switch`
-- `Setting_AodSwitchEnable`
+Что делать с мессенджерами:
 
-ColorOS читает их и список приложений при старте, поэтому после `enable` **перезагрузите телефон** (или выполните `toolkit.cmd edgelight -Action restartui`, но ребут надёжнее).
+- **Без root:** сторонний edge-light (Always On Edge, aodNotify, Edge Lighting и аналоги) — он рисует свою подсветку по уведомлениям, не используя системный массив. Нужны доступ к уведомлениям, overlay и вайтлист батареи.
+- **С постоянным root:** LSPosed-хук на `CurvedDisplayManager`/`mPackages` или RRO/пропатченный SystemUI с расширенным `aod_show_packages`. Temp-Root не подходит: после ребута всё откатится.
+- **Глобальная прошивка** использует другой SystemUI/сборку списка; перенести это на CN настройками нельзя.
 
-Кромка рисуется только в **doze** — когда экран выключен и работает AOD. На включённом или только что заблокированном экране её не будет: после блокировки подождите 2–3 секунды. Если в настройках выбран цвет «нет» (перечёркнутый кружок) — сигнала тоже не будет; выберите синий, красный или золотой.
-
-Проверка в логе: `NotificationService` пишет `isSpecialLightCase ... isInList: true`, а `SystemUI` — `CurvedDisplayManager ... mPackages.contains(packageName)=true`. Если второе `false`, приложение не попало в список; если `true`, но сигнала нет — смотрите цвет и doze.
-
-Что важно:
-
-- Откройте «Настройки → Главный экран → Световой сигнал на кромке» и проверьте, появились ли приложения. Экран защищён signature-permission, через ADB его не открыть.
-- ColorOS может фильтровать по типу уведомления: нужен канал «Сообщения»/высокий приоритет. Если приложение в списке есть, но сигнала нет — проверьте канал уведомлений.
-- AOD-иконки и текст на некоторых сборках используют тот же список; после включения проверьте AOD.
-- Задняя «светяшка» (breathing light) — отдельная настройка, не этот список.
+Задняя «светяшка» (breathing light) — отдельная настройка, не этот массив.
 
 **Lenovo Legion / ZUI.** Тулкит не поддерживает Lenovo Legion (ZUI): нет профиля и базы пакетов. `check`, `install`, `backup`, `screenshot` работают через ADB, но `debloat` / `globalize` / `ads` рассчитаны на ColorOS, OxygenOS, HyperOS, MIUI, OriginOS и One UI — на ZUI их запускать нельзя. Для поддержки нужен дамп `pm list packages` и тесты.
 
