@@ -65,6 +65,17 @@
 
 **Медиаплеер в шторке.** На скриншоте — системный **media session** ColorOS, а не отдельная фича LuckyTool. Он появляется, когда играет музыка; LuckyTool может менять его вид/иконки/фон, но не создаёт сам плеер. Наш PC-тулкит не может «вставить» его в телефон: вкладка «Уведомления» управляет каналами через ADB, а не рисует SystemUI. Можно добавить **PC-кнопки play/pause/next** через `adb shell input keyevent`, но это не плеер и не интеграция LuckyTool.
 
+### Если карточка есть только в «островке», а в шторке её нет
+
+Это известное поведение ColorOS: музыкальная карточка — это `OplusCustomRow` в списке уведомлений, но вне锁屏 система её скрывает, а **流体云** продолжает показывать. У LuckyTool есть точный фикс:
+
+- **LuckyTool → SystemUI / StatusBar → «Show the media player in the notification panel»** (кит. «通知面板显示媒体播放器»).
+- Нужны **LSPosed + scope SystemUI**, затем перезагрузка/перезапуск SystemUI.
+- Связанные переключатели: «Block swiping away the media player when paused», «Disable music fluid cloud blacklist», «Custom music fluid cloud whitelist».
+- После OTA проверить, что крюк совпал; иначе карточка снова исчезнет.
+
+Через ADB/настройки это не включается: нужен именно hook SystemUI, поэтому **Temp-Root не подходит** — после ребута LSPosed не поднимется.
+
 ---
 
 ## 3. COUI-Kit

@@ -1348,8 +1348,8 @@
       "asset_regex": "\\.apk$",
       "file": "LuckyTool.apk",
       "icon_url": "",
-      "note": "Xposed-модуль для ColorOS (luckyzyx/LuckyTool). Только для устройств с root и LSPosed",
-      "note_en": "ColorOS Xposed module (luckyzyx/LuckyTool). Requires Root and LSPosed"
+      "note": "Xposed-модуль для ColorOS (luckyzyx/LuckyTool). Только для устройств с root и LSPosed; умеет Show media player in notification panel",
+      "note_en": "ColorOS Xposed module (luckyzyx/LuckyTool). Requires Root and LSPosed; includes Show media player in notification panel"
     },
     {
       "id": "lsposed",
