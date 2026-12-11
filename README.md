@@ -112,16 +112,16 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 ## Требования
 
-Коротко: Windows 10 или 11, PowerShell 5.1, `adb.exe` из platform-tools и
-включённая отладка по USB на телефоне.
+Коротко: Windows 10 или 11, PowerShell 5.1 и включённая отладка по USB на телефоне.
+
+**ADB в ZIP не входит.** При первом запуске GUI тулкит сам предложит скачать официальный **platform-tools** от Google (~7 МБ) в папку программы. Можно и заранее: положить `platform-tools\adb.exe`, установить Android SDK или добавить `adb` в `PATH`. В CLI без GUI автозагрузки нет — если ADB не найден, `toolkit.cmd` попросит положить platform-tools вручную.
 
 Подробно, включая три тумблера Xiaomi и ограничения Android 17, — `docs\REQUIREMENTS.md`.
 
 ## Быстрый старт
 
 1. Распакуйте архив в любую папку, например `C:\Android-CN-To-Global-Toolkit`.
-2. Положите `platform-tools` так, чтобы был путь
-   `C:\Android-CN-To-Global-Toolkit\platform-tools\adb.exe`.
+2. **ADB:** если `platform-tools\adb.exe` ещё нет, при первом запуске нажмите **«Да»** в предложении скачать официальный platform-tools (~7 МБ). Либо заранее положите его так, чтобы был путь `C:\Android-CN-To-Global-Toolkit\platform-tools\adb.exe`.
 3. Подключите телефон, включите отладку по USB и подтвердите запрос на экране.
 4. Запустите **`AndroidToolkit.exe`** (или `Start.cmd`) — откроется окно.
 5. «Найти» → выбрать телефон → «Анализировать».
@@ -140,6 +140,17 @@ Set-ExecutionPolicy -Scope Process Bypass
 * **[Если что-то сломалось](docs/wiki/08-troubleshooting.md)** — чёрный экран, виджеты, китайский поиск, аккаунт OPPO;
 * **[Справочник команд](docs/wiki/09-cli-reference.md)** — все 60+ команд с параметрами и готовые сценарии;
 * **[Антивирус, SmartScreen и запуск без ZIP](docs/wiki/10-antivirus.md)** — почему ругается, как запускать из исходников, официальный ADB и отчёт о ложном срабатывании.
+
+## Камеры (GCam / LMC / AGC / OpenCamera)
+
+Отдельная папка с подборкой: **[мини-гайд](docs/camera/README.md)** и **[ссылки по устройствам](docs/camera/links.md)**.
+
+- **OnePlus / OPPO / realme:** LMC 8.4 R18 или AGC 9.6 / BSG 9.7, для всех линз — вариант `aweme`. Для **OnePlus 16** отдельного конфига пока нет: берите конфиг OnePlus 13/13R/15 как стартовую точку и проверяйте линзы.
+- **Xiaomi / Redmi / POCO:** BSG/AGC/LMC + конфиг под модель; MediaTek-модели — хуже.
+- **Samsung:** сток/Expert RAW; GCam — с пакетами `_ruler`/`_scan3d`/`_samsung`.
+- **Pixel:** стоковая Google Camera; из модов — BigKaka/BSG/MWP.
+- **Meitu и прочие MediaTek:** нормальный GCam обычно не работает — GCam Go, OpenCamera или сток.
+- **OpenCamera** — для ручных настроек/RAW, а не для HDR+.
 
 ## Команды
 

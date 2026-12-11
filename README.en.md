@@ -109,8 +109,9 @@ installed yourself never appear in a bulk plan.
 
 ## Requirements
 
-In short: Windows 10 or 11, PowerShell 5.1, `adb.exe` from platform-tools and USB
-debugging enabled on the phone.
+In short: Windows 10 or 11, PowerShell 5.1 and USB debugging enabled on the phone.
+
+**ADB is not bundled in the ZIP.** On the first GUI launch the toolkit offers to download the official Google **platform-tools** (~7 MB) into the toolkit folder. Alternatively, place `platform-tools\adb.exe` manually, install the Android SDK, or add `adb` to `PATH`. CLI without the GUI does not auto-download: if ADB is missing, `toolkit.cmd` asks you to provide platform-tools.
 
 On Xiaomi you also need "Install via USB" (to install APKs) and "USB debugging
 (Security settings)" (for taps on the screen). Xiaomi requires a Mi account, a SIM
@@ -124,8 +125,7 @@ Details (Russian): `docs\REQUIREMENTS.md`.
 ## Quick start
 
 1. Unpack the archive anywhere, for example `C:\Android-CN-To-Global-Toolkit`.
-2. Put `platform-tools` next to it so that you get
-   `C:\Android-CN-To-Global-Toolkit\platform-tools\adb.exe`.
+2. **ADB:** if `platform-tools\adb.exe` is missing, click **"Yes"** when the toolkit offers to download official platform-tools (~7 MB). Alternatively, place it at `C:\Android-CN-To-Global-Toolkit\platform-tools\adb.exe`.
 3. Connect the phone, enable USB debugging and confirm the prompt on the screen.
 4. Run **`AndroidToolkit.exe`** (or `Start.cmd`) — the window opens.
 5. "Find" → pick the phone → "Analyze".
@@ -144,7 +144,19 @@ Full guide (Russian): `docs\HOWTO.md`.
 * **[Morphe](docs/wiki/06-morphe-youtube-reddit.md)** — YouTube and Reddit without ads;
 * **[Plus Key & Circle to Search](docs/wiki/07-pluskey-and-circle.md)** — the side button and why Circle is unavailable on CN firmware;
 * **[Troubleshooting](docs/wiki/08-troubleshooting.md)** — black screen after reboot, broken widgets, Chinese search coming back, OPPO account refusal;
-* **[CLI reference](docs/wiki/09-cli-reference.md)** — every command with its arguments plus ready-made scenarios.
+* **[CLI reference](docs/wiki/09-cli-reference.md)** — every command with its arguments plus ready-made scenarios;
+* **[Antivirus, SmartScreen and running without ZIP](docs/wiki/10-antivirus.md)** — why AV flags it, source run, official ADB, false-positive report.
+
+## Cameras (GCam / LMC / AGC / OpenCamera)
+
+Separate folder with a curated list: **[mini-guide (RU)](docs/camera/README.md)** and **[device links (RU)](docs/camera/links.md)**.
+
+- **OnePlus / OPPO / realme:** LMC 8.4 R18 or AGC 9.6 / BSG 9.7; use the `aweme` variant for all lenses. There is no OnePlus 16-specific config yet: start with a OnePlus 13/13R/15 config and test every lens.
+- **Xiaomi / Redmi / POCO:** BSG/AGC/LMC + device config; MediaTek models are worse.
+- **Samsung:** stock/Expert RAW; GCam with `_ruler`/`_scan3d`/`_samsung` packages.
+- **Pixel:** stock Google Camera; mods from BigKaka/BSG/MWP.
+- **Meitu and other MediaTek:** regular GCam usually does not work — use GCam Go, OpenCamera or stock.
+- **OpenCamera:** for manual controls/RAW, not HDR+.
 
 ## Commands
 
