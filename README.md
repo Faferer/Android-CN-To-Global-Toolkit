@@ -145,7 +145,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 Отдельная папка с подборкой: **[мини-гайд](docs/camera/README.md)** и **[ссылки по устройствам](docs/camera/links.md)**.
 
-- **OnePlus / OPPO / realme:** LMC 8.4 R18 или AGC 9.6 / BSG 9.7, для всех линз — вариант `aweme`. Для **OnePlus 16** отдельного конфига пока нет: берите конфиг OnePlus 13/13R/15 как стартовую точку и проверяйте линзы.
+- **OnePlus / OPPO / realme:** LMC 8.4 R18 или AGC 9.6 / BSG 9.7, для всех линз — вариант `aweme`. Для **OnePlus 16** отдельного конфига пока нет: берите конфиг OnePlus 13/13R как стартовую точку и проверяйте линзы.
 - **Xiaomi / Redmi / POCO:** BSG/AGC/LMC + конфиг под модель; MediaTek-модели — хуже.
 - **Samsung:** сток/Expert RAW; GCam — с пакетами `_ruler`/`_scan3d`/`_samsung`.
 - **Pixel:** стоковая Google Camera; из модов — BigKaka/BSG/MWP.

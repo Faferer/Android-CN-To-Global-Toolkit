@@ -59,7 +59,7 @@
 - **OnePlus 13R — пример конфига:** https://www.celsoazevedo.com/files/random/2025/op13r-config-84.html
 - **OnePlus Open — Telegram:** https://t.me/OnePlusOpenChat
 - **OnePlus Open — XDA:** https://xdaforums.com/t/gcam-for-one-plus-open.4641520/
-- **OnePlus 16:** отдельной страницы/конфига пока нет. Берите **LMC 8.4 R18 / AGC 9.6 / BSG 9.7** в варианте **`aweme`**, конфиг от OnePlus 13/13R/15 — только как стартовую точку. Спросите конфиг в Telegram-группах OnePlus 13/15.
+- **OnePlus 16:** отдельной страницы/конфига пока нет. Берите **LMC 8.4 R18 / AGC 9.6 / BSG 9.7** в варианте **`aweme`**, конфиг от OnePlus 13/13R — только как стартовую точку. Спросите конфиг в Telegram-группах OnePlus 13/13R.
 
 ## Xiaomi / Redmi / POCO
 

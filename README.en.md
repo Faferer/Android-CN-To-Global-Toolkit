@@ -151,7 +151,7 @@ Full guide (Russian): `docs\HOWTO.md`.
 
 Separate folder with a curated list: **[mini-guide (RU)](docs/camera/README.md)** and **[device links (RU)](docs/camera/links.md)**.
 
-- **OnePlus / OPPO / realme:** LMC 8.4 R18 or AGC 9.6 / BSG 9.7; use the `aweme` variant for all lenses. There is no OnePlus 16-specific config yet: start with a OnePlus 13/13R/15 config and test every lens.
+- **OnePlus / OPPO / realme:** LMC 8.4 R18 or AGC 9.6 / BSG 9.7; use the `aweme` variant for all lenses. There is no OnePlus 16-specific config yet: start with a OnePlus 13/13R config and test every lens.
 - **Xiaomi / Redmi / POCO:** BSG/AGC/LMC + device config; MediaTek models are worse.
 - **Samsung:** stock/Expert RAW; GCam with `_ruler`/`_scan3d`/`_samsung` packages.
 - **Pixel:** stock Google Camera; mods from BigKaka/BSG/MWP.

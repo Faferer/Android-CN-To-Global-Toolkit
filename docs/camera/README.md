@@ -33,7 +33,7 @@
 
 | Устройство | Что ставить | Нюансы |
 |---|---|---|
-| **OnePlus / OPPO / realme** (Snapdragon, ColorOS/OxygenOS/Realme UI) | **LMC 8.4 R18** или **AGC 9.6** / **BSG 9.7**; для всех линз — вариант **`aweme`** | OnePlus 16 пока нет в списке CelsoAzevedo. Начни с конфига OnePlus 13/13R/15, но проверяй все линзы. `aweme` использует package TikTok — с настоящим TikTok не уживётся. |
+| **OnePlus / OPPO / realme** (Snapdragon, ColorOS/OxygenOS/Realme UI) | **LMC 8.4 R18** или **AGC 9.6** / **BSG 9.7**; для всех линз — вариант **`aweme`** | OnePlus 16 пока нет в списке CelsoAzevedo. Начни с конфига OnePlus 13/13R, но проверяй все линзы. `aweme` использует package TikTok — с настоящим TikTok не уживётся. |
 | **Xiaomi / Redmi / POCO** (Snapdragon) | **BSG 9.x**, **AGC**, **LMC 8.4** | Конфиг под модель; на MediaTek-моделях (Poco X3 GT, Redmi Note 13 Pro и т.п.) поддержка хуже. |
 | **Google Pixel** | **Стоковая Google Camera**; из модов — **BigKaka**, **BSG**, **MWP** | Порты нужны в основном для доп. настроек; сток уже с HDR+. |
 | **Samsung Galaxy** | **Стоковая + Expert RAW**; GCam — с пакетами **`_ruler` / `_scan3d` / `_samsung`** | Для доп. линз нужен Samsung-package; на Exynos сложнее. |
