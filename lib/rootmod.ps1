@@ -13,6 +13,41 @@ function Invoke-SuShell {
     return (Invoke-Sh ("su -c '" + $escaped + "'") -AllowFail)
 }
 
+function Get-RootModuleRows {
+    # Читает /data/adb/modules без догадок: id, name, version, disabled.
+    # Без root возвращает пустой список, а не «модулей нет».
+    if (-not (Test-DeviceRoot)) { return @() }
+    $cmd = 'for f in /data/adb/modules/*/module.prop; do ' +
+           '[ -f "$f" ] || continue; d=${f%/module.prop}; id=$(basename "$d"); ' +
+           'name=$(grep "^name=" "$f" | head -n1 | cut -d= -f2-); ' +
+           'ver=$(grep "^version=" "$f" | head -n1 | cut -d= -f2-); ' +
+           'dis=0; [ -f "$d/disable" ] && dis=1; ' +
+           'echo "$id|$name|$ver|$dis"; done'
+    $rows = New-Object System.Collections.Generic.List[object]
+    foreach ($line in ((Invoke-SuShell $cmd) -split "`r?`n")) {
+        $t = $line.Trim()
+        if (-not $t) { continue }
+        $parts = $t -split '\|'
+        if ($parts.Count -lt 4) { continue }
+        if ($parts[0] -notmatch '^[A-Za-z0-9_.-]+$') { continue }
+        $rows.Add([pscustomobject]@{
+            Id       = $parts[0]
+            Name     = $parts[1]
+            Version  = $parts[2]
+            Disabled = ($parts[3] -eq '1')
+        })
+    }
+    return $rows.ToArray()
+}
+
+function Get-BootId {
+    return (Invoke-Sh 'cat /proc/sys/kernel/random/boot_id 2>/dev/null || true' -AllowFail).Trim()
+}
+
+function Get-BootCompleted {
+    return ((Invoke-Sh 'getprop sys.boot_completed' -AllowFail).Trim() -eq '1')
+}
+
 function Get-ModulesOutDir {
     $dir = Join-Path $script:DataDir 'modules'
     if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
@@ -396,4 +431,120 @@ function Invoke-RootPatchCli {
     }
     Install-RootModuleZip -ZipPath $zip
     Say '  Чтобы изменения вступили в силу без потери temp-root: .\toolkit.ps1 reboot -Soft'
+}
+
+function Get-ModguardPath {
+    return (Join-Path (Get-DeviceDir) 'modguard.json')
+}
+
+function Read-ModguardState {
+    $path = Get-ModguardPath
+    if (-not (Test-Path -LiteralPath $path)) { return $null }
+    try { return (Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { return $null }
+}
+
+function Invoke-Modguard {
+    <#
+    .SYNOPSIS
+        Сторож root-модулей: снимок до установки, проверка после загрузки и
+        отключение только новых модулей, если телефон не загрузился.
+    #>
+    param(
+        [ValidateSet('arm', 'check', 'recover', 'status')][string]$Action = 'status',
+        [string]$Module = ''
+    )
+    Ensure-Device
+    $path = Get-ModguardPath
+    $state = Read-ModguardState
+
+    switch ($Action) {
+        'arm' {
+            $hasRoot = Test-DeviceRoot
+            $rows = @(Get-RootModuleRows)
+            $modules = [ordered]@{}
+            foreach ($m in $rows) {
+                $modules[$m.Id] = [ordered]@{ name = $m.Name; version = $m.Version; disabled = [bool]$m.Disabled }
+            }
+            $snap = [ordered]@{
+                armedAt       = (Get-Date -Format 's')
+                device        = $script:DeviceHash
+                build         = [string](Get-Prop 'ro.build.display.id')
+                bootId        = (Get-BootId)
+                bootCompleted = (Get-BootCompleted)
+                root          = $hasRoot
+                modules       = $modules
+            }
+            ($snap | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $path -Encoding UTF8
+            Ok ('Сторож модулей взведён: ' + (Split-Path $path -Leaf))
+            if ($hasRoot) {
+                Say ('  Root-модулей до изменений: ' + $rows.Count)
+            } else {
+                Warn '  Без root список модулей недоступен — сохранено только состояние загрузки.'
+            }
+            Say '  После перезагрузки: toolkit.cmd modguard -Action check'
+            Say '  Если телефон не загрузился: toolkit.cmd modguard -Action recover'
+        }
+        'check' {
+            if (-not $state) { Warn 'Сторож не взведён: сначала toolkit.cmd modguard -Action arm.'; return }
+            $bootId = Get-BootId
+            $completed = Get-BootCompleted
+            Say ('  Взведён: ' + $state.armedAt + ' · сборка ' + $state.build)
+            if ($bootId -and $state.bootId -and $bootId -eq [string]$state.bootId) {
+                Say '  Перезагрузки не было — сравнивать нечего.'
+            } else {
+                Ok '  Загрузка сменилась (boot_id другой).'
+            }
+            if ($completed) { Ok '  Загрузка завершена (sys.boot_completed=1).' } else { Warn '  Загрузка не завершена: sys.boot_completed != 1.' }
+            if ($state.root -and (Test-DeviceRoot)) {
+                $rows = @(Get-RootModuleRows)
+                $beforeIds = @($state.modules.PSObject.Properties.Name)
+                $nowIds = @($rows | ForEach-Object { $_.Id })
+                $new = @($rows | Where-Object { $beforeIds -notcontains $_.Id })
+                $missing = @($beforeIds | Where-Object { $nowIds -notcontains $_ })
+                if ($new.Count -gt 0) {
+                    Warn ('  Новые модули: ' + (($new | ForEach-Object { $_.Id }) -join ', '))
+                } else {
+                    Say '  Новых модулей нет.'
+                }
+                if ($missing.Count -gt 0) { Say ('  Пропали модули: ' + ($missing -join ', ')) }
+                $off = @($rows | Where-Object { $_.Disabled })
+                if ($off.Count -gt 0) { Warn ('  Отключены флагом disable: ' + (($off | ForEach-Object { $_.Id }) -join ', ')) }
+            } else {
+                Warn '  Список модулей не сравнить: сейчас нет root (или его не было при взводе).'
+            }
+        }
+        'recover' {
+            if (-not $state) { Warn 'Сторож не взведён: нечего восстанавливать.'; return }
+            if (-not (Test-DeviceRoot)) { throw 'Для отключения модулей нужен root (su).' }
+            $rows = @(Get-RootModuleRows)
+            $beforeIds = @($state.modules.PSObject.Properties.Name)
+            $targets = @()
+            if ($Module) {
+                if ($Module -notmatch '^[A-Za-z0-9_.-]+$') { throw 'Недопустимый id модуля.' }
+                $targets = @($rows | Where-Object { $_.Id -eq $Module })
+                if ($targets.Count -eq 0) { throw ('Модуль ' + $Module + ' не найден в /data/adb/modules.') }
+            } else {
+                $targets = @($rows | Where-Object { $beforeIds -notcontains $_.Id })
+            }
+            if ($targets.Count -eq 0) { Warn 'Новых модулей с момента взвода нет — отключать нечего.'; return }
+            Head 'Отключение модулей, установленных после взвода'
+            foreach ($m in $targets) {
+                $cmd = 'touch /data/adb/modules/' + $m.Id + '/disable'
+                [void](Invoke-SuShell $cmd)
+                $check = (Invoke-SuShell ('[ -f /data/adb/modules/' + $m.Id + '/disable ] && echo YES || echo NO')).Trim()
+                if ($check -eq 'YES') { Ok ('  Отключён: ' + $m.Id) } else { Warn ('  Не удалось отключить: ' + $m.Id) }
+            }
+            Say '  Перезагрузите телефон: .\toolkit.ps1 reboot -Full'
+        }
+        default {
+            if (-not $state) { Warn 'Сторож не взведён: toolkit.cmd modguard -Action arm.'; return }
+            Head 'Сторож root-модулей'
+            Say ('  Взведён: ' + $state.armedAt + ' · сборка ' + $state.build)
+            Say ('  Root при взводе: ' + $(if ($state.root) { 'да' } else { 'нет' }))
+            Say ('  Модулей в снимке: ' + @($state.modules.PSObject.Properties | ForEach-Object { $_.Name }).Count)
+            Say ('  Текущий boot_id: ' + $(if ((Get-BootId)) { 'есть' } else { 'не читается' }))
+            Say ('  Загрузка завершена: ' + $(if (Get-BootCompleted) { 'да' } else { 'нет' }))
+            Say ('  Файл: ' + $path)
+        }
+    }
 }

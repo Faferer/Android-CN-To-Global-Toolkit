@@ -55,6 +55,58 @@ function Get-ToolSettingKeys {
     )
 }
 
+# Статусы применения настроек: applied / noop / not-exposed / unknown.
+# Журнал пишет их рядом с before/after, а CLI и отчёт показывают, где
+# прошивка проигнорировала запись вместо общего «ошибка».
+$script:TweakStatus = [ordered]@{}
+
+function Reset-TweakStatus {
+    $script:TweakStatus = [ordered]@{}
+}
+
+function Write-TweakStatus {
+    param(
+        [string]$Key,
+        [string]$Status,
+        [string]$Before = '',
+        [string]$After = '',
+        [string]$Detail = ''
+    )
+    if (-not $script:TweakStatus) { $script:TweakStatus = [ordered]@{} }
+    $script:TweakStatus[$Key] = [pscustomobject]@{
+        Key    = $Key
+        Status = $Status
+        Before = $Before
+        After  = $After
+        Detail = $Detail
+    }
+}
+
+function Get-TweakStatuses {
+    if (-not $script:TweakStatus) { return @() }
+    return @($script:TweakStatus.Values)
+}
+
+function Get-TweakStatusSummary {
+    $counts = [ordered]@{ applied = 0; noop = 0; 'not-exposed' = 0; unknown = 0 }
+    foreach ($e in (Get-TweakStatuses)) {
+        $status = [string]$e.Status
+        if ($counts.Contains($status)) { $counts[$status]++ } else { $counts['unknown']++ }
+    }
+    return $counts
+}
+
+function Format-TweakStatus {
+    param([string]$Status)
+    switch ($Status) {
+        'applied'     { return (T 'применено') }
+        'noop'        { return (T 'уже было') }
+        'not-exposed' { return (T 'не поддерживается прошивкой') }
+        'unknown'     { return (T 'неизвестно') }
+        default       { return $Status }
+    }
+}
+
 function Get-DeviceIdleWhitelist {
     $out = Invoke-Sh 'cmd deviceidle whitelist' -AllowFail
     $list = New-Object System.Collections.Generic.List[string]
@@ -424,6 +476,61 @@ function Get-RevertSteps {
     return $steps.ToArray()
 }
 
+function Get-SettingsBaseline {
+    # Первое значение каждого ключа в журнале — то, что было до вмешательств
+    # тулкита. Поэтому точечный откат не зависит от порядка записей.
+    $first = [ordered]@{}
+    foreach ($j in @(Get-JournalEntries)) {
+        $event = [string]$j.event
+        if ($event -notin @('settings', 'appops', 'deviceidle')) { continue }
+        if ($null -eq $j.before) { continue }
+        $id = $event + '|' + [string]$j.key + '|' + [string]$j.package
+        if (-not $first.Contains($id)) { $first[$id] = $j }
+    }
+    return $first
+}
+
+function Get-SettingsRevertSteps {
+    $steps = New-Object System.Collections.Generic.List[object]
+    foreach ($j in @((Get-SettingsBaseline).Values)) {
+        switch ([string]$j.event) {
+            'settings' {
+                $steps.Add([pscustomobject]@{
+                    Package = ''; Action = 'Setting'; Name = [string]$j.key; Note = ''
+                    Key = [string]$j.key; Value = [string]$j.before
+                })
+            }
+            'appops' {
+                if ([string]$j.before -notin @('', 'null')) {
+                    $steps.Add([pscustomobject]@{
+                        Package = [string]$j.package; Action = 'AppOps'; Name = [string]$j.package; Note = [string]$j.key
+                        Key = [string]$j.key; Value = [string]$j.before
+                    })
+                }
+            }
+            'deviceidle' {
+                $steps.Add([pscustomobject]@{
+                    Package = [string]$j.package; Action = 'DeviceIdle'; Name = [string]$j.package; Note = ''
+                    Key = $(if ([string]$j.before -eq 'true') { 'add' } else { 'remove' }); Value = ''
+                })
+            }
+        }
+    }
+    return $steps.ToArray()
+}
+
+function Restore-SettingsFromJournal {
+    Ensure-Device
+    $steps = @(Get-SettingsRevertSteps)
+    if ($steps.Count -eq 0) { Warn 'В журнале нет изменённых настроек для этого телефона.'; return }
+    Head ('Возврат настроек из журнала: ' + $steps.Count + ' значений')
+    foreach ($s in $steps) {
+        $label = if ($s.Package) { $s.Package + ' · ' + $s.Key } else { $s.Name }
+        Say ('  ' + (Format-Action $s.Action).PadRight(16) + $label + ' -> «' + $s.Value + '»')
+    }
+    Invoke-DebloatPlan -Steps $steps -Apply -Yes -Reason 'restore-settings'
+}
+
 function Format-ShSettingValue {
     <#
     .SYNOPSIS
@@ -447,8 +554,14 @@ function Set-ToolSetting {
     $full = $Namespace + ' ' + $Key
     $before = (Invoke-Sh ('settings get ' + $full) -AllowFail).Trim()
     $isDelete = ($Value -eq '' -or $Value -eq 'null')
-    if ($isDelete -and ($before -in @('', 'null'))) { return $before }
-    if ($before -eq $Value) { return $before }
+    if ($isDelete -and ($before -in @('', 'null'))) {
+        Write-TweakStatus -Key $full -Status 'noop' -Before $before -After $before
+        return $before
+    }
+    if ($before -eq $Value) {
+        Write-TweakStatus -Key $full -Status 'noop' -Before $before -After $before
+        return $before
+    }
     if ($isDelete) {
         Invoke-Sh ('settings delete ' + $full) -AllowFail | Out-Null
     } else {
@@ -456,13 +569,20 @@ function Set-ToolSetting {
         Invoke-Sh ('settings put ' + $full + ' ' + $safeVal) -AllowFail | Out-Null
     }
     $after = (Invoke-Sh ('settings get ' + $full) -AllowFail).Trim()
-    if ($isDelete) {
-        if ($after -notin @('', 'null')) { throw ('Настройка ' + $full + ' не применилась: ' + $after) }
-    } elseif ($after -ne $Value) {
-        throw ('Настройка ' + $full + ' не применилась: ' + $after)
+    $applied = if ($isDelete) { $after -in @('', 'null') } else { $after -eq $Value }
+    if ($applied) {
+        Write-TweakStatus -Key $full -Status 'applied' -Before $before -After $after
+        Write-Journal 'settings' '' 'Setting' 'ok' '' $full $before $after
+        return $after
     }
-    Write-Journal 'settings' '' 'Setting' 'ok' '' $full $before $after
-    return $after
+    if ($after -eq $before) {
+        Write-TweakStatus -Key $full -Status 'not-exposed' -Before $before -After $after
+        Write-Journal 'settings' '' 'Setting' 'not-exposed' 'запись проигнорирована' $full $before $after
+        throw ('Настройка ' + $full + ': прошивка проигнорировала запись и оставила «' + $after + '» — ключ отсутствует или защищён.')
+    }
+    Write-TweakStatus -Key $full -Status 'unknown' -Before $before -After $after
+    Write-Journal 'settings' '' 'Setting' 'unknown' 'прошивка приняла другое значение' $full $before $after
+    throw ('Настройка ' + $full + ' применена не так, как запрошено: ожидалось «' + $Value + '», прочитано «' + $after + '».')
 }
 
 function Set-ToolAppOps {

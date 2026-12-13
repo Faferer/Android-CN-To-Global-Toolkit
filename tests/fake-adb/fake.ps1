@@ -447,6 +447,13 @@ if ($cmd -match '^settings get (\S+) (\S+)') {
     if ($sp) { Write-Output ([string]$sp.Value) } else { Write-Output 'null' }
     return
 }
+if ($cmd -match '^settings list (\S+)$') {
+    $ns = $Matches[1] + ' '
+    foreach ($prop in $state.settings.PSObject.Properties) {
+        if ($prop.Name.StartsWith($ns)) { Write-Output ($prop.Name.Substring($ns.Length) + '=' + [string]$prop.Value) }
+    }
+    return
+}
 if ($cmd -match '^settings put (\S+) supportIndicatorEntryMenu (\S+)') { $state.search = [int]$Matches[2]; Save-State; return }
 if ($cmd -match '^settings delete (\S+) supportIndicatorEntryMenu') { $state.search = -1; Save-State; return }
 if ($cmd -match '^settings put (\S+) speech_assist_power_wakeup (\S+)') { $state.power = [int]$Matches[2]; Save-State; return }

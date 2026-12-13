@@ -13,8 +13,8 @@
 <p align="center">🛡️ <b>Core toolkit runs rootless via ADB</b> — plus Root Patch builder, ARB checker, CN Push Boost, and 65+ app catalog.</p>
 
 <p align="center">
-  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest"><img src="https://img.shields.io/github/v/release/Faferer/Android-CN-To-Global-Toolkit?style=for-the-badge&logo=github&label=Release&color=16a34a" alt="Release v2.6.1"></a>
-  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Faferer/Android-CN-To-Global-Toolkit/ci.yml?branch=main&style=for-the-badge&logo=github&label=CI%20%E2%80%A2%2077" alt="CI Tests"></a>
+  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest"><img src="https://img.shields.io/github/v/release/Faferer/Android-CN-To-Global-Toolkit?style=for-the-badge&logo=github&label=Release&color=16a34a" alt="Release"></a>
+  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Faferer/Android-CN-To-Global-Toolkit/ci.yml?branch=main&style=for-the-badge&logo=github&label=CI%20tests" alt="CI Tests"></a>
   <a href="docs/REQUIREMENTS.md"><img src="https://img.shields.io/badge/Windows-10_%2F_11-0078d4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 10 / 11"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge" alt="MIT License"></a>
   <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/stargazers"><img src="https://img.shields.io/github/stars/Faferer/Android-CN-To-Global-Toolkit?style=for-the-badge&logo=github&label=Stars" alt="GitHub Stars"></a>
@@ -87,16 +87,18 @@ level in the window and in `toolkit.cmd check`.
 
 | Device | Firmware | Status |
 |---|---|---|
-| OnePlus 16 (PYB110) | ColorOS 17 / Android 17 | tested |
-| Other OnePlus, OPPO, realme | ColorOS / OxygenOS / Realme UI | compatible |
-| vivo / iQOO | OriginOS 7 / FuntouchOS | compatible |
-| Xiaomi, Redmi, POCO | HyperOS 3, MIUI | compatible |
-| Samsung Galaxy | One UI | compatible |
-| Any | LineageOS, crDroid and other custom ROMs | basic features |
+| OnePlus 16 (PYB110) | ColorOS 17 / Android 17 | tested: analysis, cleanup, globalization, notifications |
+| Other OnePlus, OPPO, realme | ColorOS / OxygenOS / Realme UI | not tested on the model: family package lists |
+| vivo / iQOO | OriginOS 7 / FuntouchOS | not tested on the model: family package lists |
+| Xiaomi, Redmi, POCO | HyperOS 3, MIUI | not tested on the model: family package lists |
+| Samsung Galaxy | One UI | not tested on the model |
+| Any | LineageOS, crDroid and other custom ROMs | not tested: basic features |
 | Other Android | any | analysis, APK install, report |
 
-"Compatible" means the package lists apply to the family, but the exact model has
-not been tested. Always review the plan before applying it.
+"Not tested" means the program was not run on that model: the package lists apply
+to the family, but the result on a specific ROM is unknown. To see what is really
+supported on the connected phone, run `toolkit.cmd caps` — it reports root, modules,
+Zygisk, SUSFS and missing `settings` keys without guessing.
 
 Package lists are split by family:
 
@@ -213,6 +215,8 @@ toolkit.cmd unlock                      bootloader unlock conditions
 toolkit.cmd romwatch -Register          daily check for new ROMs
 toolkit.cmd report                      report for a forum thread
 toolkit.cmd support [-Package a]        diagnostics bundle for an issue
+toolkit.cmd caps [-Json]                capabilities: root, modules, Zygisk, SUSFS, kernel, settings keys
+toolkit.cmd modguard [-Action arm|check|recover|status] [-Module id]  root module guard
 toolkit.cmd analyze -Path app.apk       inspect APK permissions, SDK & signature pre-install
 toolkit.cmd mediabackup [-Out dir]      incremental DCIM/Documents ADB backup
 toolkit.cmd display -Action anim05|maxhz|feed_off|wifi_adb_on   0.5x anim, 120 Hz & Wi-Fi ADB
@@ -264,6 +268,7 @@ appops modes and the battery whitelist.
 
 ```
 toolkit.cmd restore -Point latest     roll back to the latest point
+toolkit.cmd restore -Settings         restore only settings from the journal (baseline)
 toolkit.cmd restore -All              restore everything from this phone's journal
 toolkit.cmd restore -Factory          restore factory apps
 ```

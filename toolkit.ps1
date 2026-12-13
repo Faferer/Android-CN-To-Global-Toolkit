@@ -74,6 +74,7 @@ function Show-Help {
         '  toolkit.cmd restore -Factory            вернуть заводские приложения'
         '  toolkit.cmd restore -List               показать точки восстановления'
         '  toolkit.cmd restore -Point latest       откатить к точке восстановления'
+        '  toolkit.cmd restore -Settings           вернуть только настройки из журнала (базовая линия)'
         '  toolkit.cmd freeze com.example.app      отключить пакет'
         '  toolkit.cmd unfreeze com.example.app    включить пакет'
         '  toolkit.cmd notify [-Package a,b] [-Preset ru_all|ru_banks]  включить уведомления и каналы'
@@ -135,6 +136,8 @@ function Show-Help {
         '  toolkit.cmd romwatch -Register          ежедневная проверка новых ROM'
         '  toolkit.cmd report                      отчёт для 4PDA'
         '  toolkit.cmd support [-Package a]       диагностический бандл для issue на GitHub'
+        '  toolkit.cmd caps [-Json]               возможности: root, модули, Zygisk, SUSFS, ядро, ключи settings'
+        '  toolkit.cmd modguard [-Action arm|check|recover|status] [-Module id]  сторож root-модулей'
         ''
         'Общие ключи: -Serial <id> (если подключено несколько телефонов).'
         'Перед удалением всегда смотрите plan. Для возврата: restore -All или restore -Point.'
@@ -147,7 +150,7 @@ if ($args.Count -gt 0) { $Command = ([string]$args[0]).ToLowerInvariant() }
 
 $Opt = @{}
 $Pos = @()
-$valueOptions = @('tier', 'package', 'preset', 'serial', 'point', 'lang', 'dns', 'address', 'code', 'connect', 'install', 'id', 'apk', 'cnpkg', 'category', 'perm', 'path', 'import', 'mode', 'out', 'text', 'action', 'hz', 'days', 'aodmode')
+$valueOptions = @('tier', 'package', 'preset', 'serial', 'point', 'lang', 'dns', 'address', 'code', 'connect', 'install', 'id', 'apk', 'cnpkg', 'category', 'perm', 'path', 'import', 'mode', 'out', 'text', 'action', 'hz', 'days', 'aodmode', 'module')
 for ($i = 1; $i -lt $args.Count; $i++) {
     $a = [string]$args[$i]
     if ($a -match '^-([A-Za-z]+)(?::(.+))?$') {
@@ -197,6 +200,8 @@ try {
         'restore' {
             if (Has-Opt 'point') {
                 Restore-ToPoint -Id ([string]$Opt['point'])
+            } elseif (Has-Opt 'settings') {
+                Restore-SettingsFromJournal
             } elseif (Has-Opt 'list') {
                 Show-RestorePoints
             } else {
@@ -471,6 +476,13 @@ try {
         }
         'support' {
             [void](New-SupportBundle -Package $Opt['package'])
+        }
+        'caps' {
+            [void](Invoke-CapabilityReport -Json:(Has-Opt 'json'))
+        }
+        'modguard' {
+            $mgAction = if ($Opt['action']) { [string]$Opt['action'] } else { 'status' }
+            Invoke-Modguard -Action $mgAction -Module ([string]$Opt['module'])
         }
         default {
             Show-Help

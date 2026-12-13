@@ -1,0 +1,48 @@
+name: release
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  build:
+    name: Сборка, аттестация и публикация
+    runs-on: windows-latest
+    steps:
+      - name: Получить исходники
+        uses: actions/checkout@v7
+
+      - name: Собрать архив и SHA256SUMS
+        shell: pwsh
+        env:
+          OP16_SKIP_GUI_TEST: '1'
+        run: ./tools/pack.ps1
+
+      - name: Подтвердить происхождение архива
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/*.zip
+
+      - name: Опубликовать релиз
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:GITHUB_REF_NAME
+          if (-not $tag) { $tag = 'v' + (Get-Content VERSION -Raw).Trim() }
+          $zip = Get-ChildItem dist/*.zip | Select-Object -First 1
+          if (-not $zip) { throw 'dist/*.zip не найден' }
+          $assets = @($zip.FullName, (Join-Path 'dist' 'SHA256SUMS.txt'))
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag @assets --title $tag --generate-notes
+          } else {
+            gh release upload $tag @assets --clobber
+          }

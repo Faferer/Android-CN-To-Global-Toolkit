@@ -3069,6 +3069,22 @@ public class Op16Dpi {
         Gui-FillOverview
         Gui-FillRestore
         Gui-Find
+        if (-not $env:OP16_GUI_TEST) {
+            try {
+                $script:GuiUpdateTimer = New-Object System.Windows.Forms.Timer
+                $script:GuiUpdateTimer.Interval = 1200
+                $script:GuiUpdateTimer.Add_Tick({
+                    $script:GuiUpdateTimer.Stop()
+                    try {
+                        $n = Get-UpdateNotice
+                        if ($n -and $n.HasUpdate) {
+                            Gui-Status ('Версия ' + $n.CurrentVersion + ' устарела: актуальная ' + $n.LatestVersion + ' — toolkit.cmd update -Download')
+                        }
+                    } catch { }
+                })
+                $script:GuiUpdateTimer.Start()
+            } catch { }
+        }
         if ($env:OP16_GUI_AUTORUN) { Gui-Scan }
         if ($env:OP16_GUI_TAB) {
             try { $script:Gui.Tabs.SelectedIndex = [int]$env:OP16_GUI_TAB } catch { }
@@ -3081,6 +3097,7 @@ public class Op16Dpi {
     $form.Add_FormClosed({
         $script:GuiActive = $false
         if ($script:Gui.ProgressTimer) { try { $script:Gui.ProgressTimer.Stop() } catch { } }
+        if ($script:GuiUpdateTimer) { try { $script:GuiUpdateTimer.Stop() } catch { } }
     })
 
     if ($env:OP16_GUI_TEST) {

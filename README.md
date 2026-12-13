@@ -13,8 +13,8 @@
 <p align="center">🛡️ <b>Основной набор работает без root и перепрошивки</b> — плюс конструктор Root-патча, ARB-чекер, Пуш-буст и каталог 65+ приложений.</p>
 
 <p align="center">
-  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest"><img src="https://img.shields.io/github/v/release/Faferer/Android-CN-To-Global-Toolkit?style=for-the-badge&logo=github&label=Release&color=16a34a" alt="Release v2.6.1"></a>
-  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Faferer/Android-CN-To-Global-Toolkit/ci.yml?branch=main&style=for-the-badge&logo=github&label=CI%20%E2%80%A2%2077" alt="CI Tests"></a>
+  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest"><img src="https://img.shields.io/github/v/release/Faferer/Android-CN-To-Global-Toolkit?style=for-the-badge&logo=github&label=Release&color=16a34a" alt="Release"></a>
+  <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Faferer/Android-CN-To-Global-Toolkit/ci.yml?branch=main&style=for-the-badge&logo=github&label=CI%20tests" alt="CI Tests"></a>
   <a href="docs/REQUIREMENTS.md"><img src="https://img.shields.io/badge/Windows-10_%2F_11-0078d4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 10 / 11"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge" alt="MIT License"></a>
   <a href="https://github.com/Faferer/Android-CN-To-Global-Toolkit/stargazers"><img src="https://img.shields.io/github/stars/Faferer/Android-CN-To-Global-Toolkit?style=for-the-badge&logo=github&label=Stars" alt="GitHub Stars"></a>
@@ -34,6 +34,14 @@
 
 > [!TIP]
 > **SmartScreen/антивирус ругается на неподписанный `AndroidToolkit.exe`?** Это ожидаемо для бесплатного проекта. Запустите `Start.cmd`, клонируйте репозиторий (`git clone`) или снимите блокировку ZIP. Подробная инструкция: **[Антивирус и запуск без ZIP](docs/wiki/10-antivirus.md)**.
+
+Релизный архив собирается GitHub Actions и публикуется с `SHA256SUMS.txt`.
+Происхождение можно проверить без ключей проекта:
+
+```powershell
+gh attestation verify Android-CN-To-Global-Toolkit-<версия>.zip --repo Faferer/Android-CN-To-Global-Toolkit
+Get-FileHash .\Android-CN-To-Global-Toolkit-<версия>.zip -Algorithm SHA256
+```
 
 ### 🚀 Быстрый старт без ZIP (рекомендуется)
 
@@ -90,16 +98,19 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 | Устройство | Прошивка | Статус |
 |---|---|---|
-| OnePlus 16 (PYB110) | ColorOS 17 / Android 17 | проверено |
-| Другие OnePlus, OPPO, realme | ColorOS / OxygenOS / Realme UI | совместимо |
-| vivo / iQOO | OriginOS 7 / FuntouchOS | совместимо |
-| Xiaomi, Redmi, POCO | HyperOS 3, MIUI | совместимо |
-| Samsung Galaxy | One UI | совместимо |
-| Любые | LineageOS, crDroid и другие кастомные | базовые функции |
-| Остальные Android | любая | анализ, APK и отчёт |
+| OnePlus 16 (PYB110) | ColorOS 17 / Android 17 | проверено: анализ, очистка, глобализация, уведомления |
+| Другие OnePlus, OPPO, realme | ColorOS / OxygenOS / Realme UI | не проверялось на модели: списки пакетов семейства |
+| vivo / iQOO | OriginOS 7 / FuntouchOS | не проверялось на модели: списки пакетов семейства |
+| Xiaomi, Redmi, POCO | HyperOS 3, MIUI | не проверялось на модели: списки пакетов семейства |
+| Samsung Galaxy | One UI | не проверялось на модели |
+| Любые | LineageOS, crDroid и другие кастомные | не проверялось: базовые функции |
+| Остальные Android | любая | только анализ, APK и отчёт |
 
-«Совместимо» значит, что списки пакетов применимы к семейству, но на конкретной
-модели не тестировались. Перед применением смотрите план.
+«Не проверялось» значит, что программа не запускалась на этой модели: списки
+пакетов применимы к семейству, но результат на конкретной прошивке неизвестен.
+Проверить, что реально поддерживается на подключённом телефоне:
+`toolkit.cmd caps` — он показывает root, модули, Zygisk, SUSFS и отсутствующие
+ключи `settings` без догадок.
 
 Списки пакетов разделены по семействам:
 
@@ -172,6 +183,9 @@ toolkit.cmd restore -All                вернуть всё, что убира
 toolkit.cmd restore -Factory            вернуть заводские приложения
 toolkit.cmd restore -List               показать точки восстановления
 toolkit.cmd restore -Point latest       откатить к точке
+toolkit.cmd restore -Settings           вернуть только настройки из журнала (базовая линия)
+toolkit.cmd caps [-Json]                возможности: root, модули, Zygisk, SUSFS, ядро, ключи settings
+toolkit.cmd modguard [-Action arm|check|recover|status] [-Module id]  сторож root-модулей
 toolkit.cmd freeze com.example.app      отключить пакет
 toolkit.cmd unfreeze com.example.app    включить пакет
 toolkit.cmd notify [-Package a,b]       включить уведомления и каналы

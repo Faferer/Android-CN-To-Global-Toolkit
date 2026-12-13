@@ -159,7 +159,10 @@ function Compare-SemVer {
 }
 
 function Get-ToolkitUpdateInfo {
-    param([string]$CurrentVersion = '')
+    param(
+        [string]$CurrentVersion = '',
+        [int]$TimeoutSec = 20
+    )
     $cur = if ($CurrentVersion) { $CurrentVersion } else { [string]$script:Version }
     $rel = $null
     if ($env:OP16_UPDATE_MOCK) {
@@ -167,7 +170,7 @@ function Get-ToolkitUpdateInfo {
     } else {
         try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
         $api = 'https://api.github.com/repos/Faferer/Android-CN-To-Global-Toolkit/releases/latest'
-        $rel = Invoke-RestMethod -Uri $api -TimeoutSec 20 -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit'; 'Accept' = 'application/vnd.github+json' }
+        $rel = Invoke-RestMethod -Uri $api -TimeoutSec $TimeoutSec -Headers @{ 'User-Agent' = 'Android-CN-To-Global-Toolkit'; 'Accept' = 'application/vnd.github+json' }
     }
     $tag = [string]$rel.tag_name
     $latestVer = ($tag -replace '^v', '').Trim()
@@ -207,6 +210,46 @@ function Save-ToolkitUpdateZip {
         if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
         throw ('Ошибка загрузки обновления: ' + $_.Exception.Message)
     }
+}
+
+function Get-UpdateNotice {
+    # Дешёвая проверка «не устарел ли тулкит»: результат кэшируется на сутки,
+    # сеть не трогается в тестах и при OP16_NO_UPDATE_CHECK=1.
+    param([switch]$Refresh)
+    if ($env:OP16_NO_UPDATE_CHECK -eq '1') { return $null }
+    $cacheFile = Join-Path $script:DataDir 'update-check.json'
+    if (-not $Refresh) {
+        try {
+            if (Test-Path -LiteralPath $cacheFile) {
+                $c = Get-Content -LiteralPath $cacheFile -Raw -Encoding UTF8 | ConvertFrom-Json
+                $age = ((Get-Date) - [datetime]$c.checked).TotalHours
+                if ($c.current -eq [string]$script:Version -and $age -ge 0 -and $age -lt 24) {
+                    return [pscustomobject]@{
+                        HasUpdate      = [bool]$c.hasUpdate
+                        CurrentVersion = [string]$c.current
+                        LatestVersion  = [string]$c.latest
+                        Url            = [string]$c.url
+                    }
+                }
+            }
+        } catch { }
+    }
+    if (-not $env:OP16_UPDATE_MOCK -and $env:OP16_FAKE_ADB_INPROC -eq '1') { return $null }
+    try { $info = Get-ToolkitUpdateInfo -TimeoutSec 4 } catch { return $null }
+    if (-not $info -or -not $info.LatestVersion) { return $null }
+    if (-not $env:OP16_UPDATE_MOCK) {
+        try {
+            $obj = [ordered]@{
+                checked   = (Get-Date -Format 's')
+                current   = [string]$info.CurrentVersion
+                latest    = [string]$info.LatestVersion
+                hasUpdate = [bool]$info.HasUpdate
+                url       = [string]$info.Url
+            }
+            ($obj | ConvertTo-Json -Compress) | Set-Content -LiteralPath $cacheFile -Encoding UTF8
+        } catch { }
+    }
+    return $info
 }
 
 function Invoke-UpdateCheckCli {

@@ -260,6 +260,42 @@ Test-Case 'уведомления: пустой dumpsys не считается 
     }
 }
 
+Test-Case 'restore -Settings возвращает настройку по базовой линии' {
+    Reset-Fake
+    [void](Run @('globalize', '-Apply'))
+    $afterApply = (& $Fake shell settings get global package_verifier_enable | Out-String).Trim()
+    $out = Run @('restore', '-Settings')
+    $afterRestore = (& $Fake shell settings get global package_verifier_enable | Out-String).Trim()
+    return ($afterApply -eq '0' -and $out -match 'Выполнено и проверено' -and $afterRestore -eq 'null')
+}
+
+Test-Case 'check предупреждает об устаревшей версии' {
+    $env:OP16_UPDATE_MOCK = '{"tag_name":"v99.0.0","html_url":"https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/tag/v99.0.0","body":"","assets":[]}'
+    try {
+        $out = Run @('check')
+        return ($out -match 'устарела' -and $out -match '99\.0\.0')
+    } finally {
+        Remove-Item Env:\OP16_UPDATE_MOCK -ErrorAction SilentlyContinue
+    }
+}
+
+Test-Case 'caps: возможности устройства без выдуманных модулей' {
+    $out = Run @('caps')
+    return ($out -match 'PYB110' -and $out -match 'Root' -and $out -match 'Ключи settings')
+}
+
+Test-Case 'modguard: статус без взвода не падает' {
+    $out = Run @('modguard', '-Action', 'status')
+    return ($out -match 'Сторож не взведён')
+}
+
+Test-Case 'modguard: arm и check без root' {
+    Reset-Fake
+    $a = Run @('modguard', '-Action', 'arm')
+    $b = Run @('modguard', '-Action', 'check')
+    return ($a -match 'взведён' -and $b -match 'Список модулей не сравнить')
+}
+
 Test-Case 'окно собирается' {
     if ($env:OP16_SKIP_GUI_TEST) { return $true }
     $env:OP16_GUI_TEST = '1'

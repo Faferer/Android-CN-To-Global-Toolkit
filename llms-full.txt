@@ -1,4 +1,4 @@
-﻿# Android CN-to-Global Toolkit — Full Technical & AI Reference (`v2.6.1`)
+﻿# Android CN-to-Global Toolkit — Full Technical & AI Reference
 
 Repository: `https://github.com/Faferer/Android-CN-To-Global-Toolkit`
 License: MIT
@@ -20,7 +20,7 @@ Runtime: Windows 10/11, PowerShell 5.1, WinForms, embedded platform-tools auto-d
 ## CLI Commands (`toolkit.cmd <command>`)
 - `gui` — Open WinForms desktop application (also `AndroidToolkit.exe` / `Start.cmd`)
 - `check` / `scan` — Detect OEM, ROM family, region (`cn`/`global`), bootloader lock, GKI kernel, secondary users, ARB
-- `plan` / `debloat [-Apply] [-Yes] [-Remove]` / `restore -Point <id>|-All|-Factory`
+- `plan` / `debloat [-Apply] [-Yes] [-Remove]` / `restore -Point <id>|-Settings|-All|-Factory` (settings rollback uses the first value per key from the journal)
 - `notify [-Package a,b] [-Preset id] [-All3rd] [-Mute] [-GrantOnly]` / `pushboost [-Apply] [-GmsOnly] [-NoFreezer] [-AodWhitelist]`
 - `battery [-Apply|-Restrict|-Stop -Package a|-Preset id] [-NoSnapshot]` / `unused [-Days 30] [-All]`
 - `smartads [-Apply] [-MuteChannels] [-UiAuto]` / `ads [-Apply]`
@@ -29,4 +29,5 @@ Runtime: Windows 10/11, PowerShell 5.1, WinForms, embedded platform-tools auto-d
 - `apps [-Install id1,id2]` / `replace` / `install [-Path bundle]` / `analyze -Path app.apk` / `shizuku [-Install] [-Start] [-Stellar]`
 - `display -Action anim05|maxhz|feed_off|wifi_adb_on`
 - `unlockprep [-AiPrompt]` / `deeptesting [-Apply]` / `romwatch [-Model m] [-Register]` / `root` / `rootpatch` / `reboot [-Soft|-Full]`
-- `mediabackup` / `transfer` / `preset` / `bg` / `type` / `screenshot` / `pair` / `locale` / `net` / `perms` / `post-ota` / `update` / `report` / `support`
+- `mediabackup` / `transfer` / `preset` / `bg` / `type` / `screenshot` / `pair` / `locale` / `net` / `perms` / `post-ota` / `update` / `report` / `support` / `caps [-Json]` / `modguard [-Action arm|check|recover|status] [-Module id]`
+- Settings writes never claim success blindly: `applied` / `already set` / `not supported by firmware` / `unknown`, written to the journal and summarised by `report`; `support` adds `capabilities.txt` and `verdict.txt` (facts / hypotheses / recommendations) without serials, IMEI or account data.

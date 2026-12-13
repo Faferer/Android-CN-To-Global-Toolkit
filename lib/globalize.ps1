@@ -30,6 +30,7 @@ function Set-SettingsSafe {
     param([object[]]$Items)
     $ok = 0
     $fail = 0
+    Reset-TweakStatus
     foreach ($item in $Items) {
         try {
             $res = Set-ToolSetting -Namespace $item.Ns -Key $item.Key -Value $item.Val
@@ -44,6 +45,10 @@ function Set-SettingsSafe {
         Total  = @($Items).Count
         Ok     = $ok
         Failed = $fail
+    }
+    $sum = Get-TweakStatusSummary
+    if (($sum['not-exposed'] + $sum['unknown']) -gt 0) {
+        Say ('  Итог: применено ' + $sum['applied'] + ', уже было ' + $sum['noop'] + ', не поддерживается ' + $sum['not-exposed'] + ', неизвестно ' + $sum['unknown'] + '.')
     }
 }
 

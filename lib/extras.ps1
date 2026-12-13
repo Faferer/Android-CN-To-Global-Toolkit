@@ -58,6 +58,11 @@ function Invoke-Check {
     if ($secUsers.Count -gt 0) {
         Warn ('  Доп. профили:        ' + ($secUsers -join ', ') + ' — очистка затрагивает только профиль владельца (user 0)')
     }
+
+    $notice = Get-UpdateNotice
+    if ($notice -and $notice.HasUpdate) {
+        Warn ('  Версия ' + $notice.CurrentVersion + ' устарела: на GitHub уже ' + $notice.LatestVersion + '. Обновление: toolkit.cmd update -Download')
+    }
 }
 
 function Invoke-PlanCli {
@@ -401,7 +406,7 @@ function Show-CircleInfo {
     Head 'Circle to Search'
     $ga = 'com.google.android.googlequicksearchbox'
     if (-not $installed.ContainsKey($ga)) { Bad 'Приложение Google не установлено' }
-    elseif ($disabled.ContainsKey($ga)) { Warn 'Приложение Google отключено — включите: pm enable ' + $ga }
+    elseif ($disabled.ContainsKey($ga)) { Warn ('Приложение Google отключено — включите: pm enable ' + $ga) }
     else {
         Ok 'Приложение Google установлено'
         try {
@@ -890,6 +895,14 @@ function New-Report {
     $lines.Add('')
     $lines.Add('Последние записи журнала:')
     $entries = @(Get-JournalEntries)
+    $settingEntries = @($entries | Where-Object { $_.event -eq 'settings' })
+    if ($settingEntries.Count -gt 0) {
+        $notExposed = @($settingEntries | Where-Object { $_.result -eq 'not-exposed' }).Count
+        $unknown = @($settingEntries | Where-Object { $_.result -eq 'unknown' }).Count
+        $applied = @($settingEntries | Where-Object { $_.result -eq 'ok' }).Count
+        $lines.Add('Применение настроек: применено ' + $applied + ', не поддерживается ' + $notExposed + ', неизвестно ' + $unknown + '.')
+        $lines.Add('')
+    }
     if ($entries.Count -gt 0) {
         foreach ($j in ($entries | Select-Object -Last 40)) { $lines.Add(($j | ConvertTo-Json -Compress)) }
     } else { $lines.Add('  журнал пуст') }

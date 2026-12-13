@@ -28,7 +28,9 @@
 | `toolkit.cmd bg` | Кто реально работает в фоне: процессы и сервисы. |
 | `toolkit.cmd battery` | Расход с последней зарядки. |
 | `toolkit.cmd unused [-Days 30] [-All]` | Когда приложение запускали последний раз. |
-| `toolkit.cmd support [-Package a]` | Собирает диагностический ZIP для issue на GitHub: логи, модель, прошивка. |
+| `toolkit.cmd support [-Package a]` | Собирает диагностический ZIP для issue на GitHub: логи, модель, прошивка, `capabilities.txt` и `verdict.txt` (факты / гипотезы / рекомендации). |
+| `toolkit.cmd caps [-Json]` | Что реально доступно на телефоне: root и менеджер, root-модули, Zygisk-провайдер, SUSFS, sysfs CPU, термальные зоны и какие ключи `settings` отсутствуют. |
+| `toolkit.cmd modguard [-Action arm\|check\|recover\|status] [-Module id]` | Сторож root-модулей: снимок до установки, проверка после перезагрузки, отключение только новых модулей при загрузке с проблемами. |
 
 ## 🧹 Очистка
 
@@ -51,6 +53,7 @@
 | `toolkit.cmd restore -List` | Показать все точки. |
 | `toolkit.cmd restore -Point latest` | Откатить к последней. |
 | `toolkit.cmd restore -All` | Вернуть всё, что убирали. |
+| `toolkit.cmd restore -Settings` | Вернуть только настройки (`settings`, appops, белый список Doze) к первым значениям из журнала — без отката пакетов. |
 | `toolkit.cmd restore -Factory` | Вернуть заводские приложения. |
 | `toolkit.cmd post-ota [-Apply]` | Проверить, не вернулись ли пакеты после обновления прошивки. |
 

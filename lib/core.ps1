@@ -647,8 +647,8 @@ function Write-Journal {
         [string]$Result,
         [string]$ErrorText,
         [string]$Key,
-        [string]$Before,
-        [string]$After
+        [object]$Before = $null,
+        [object]$After = $null
     )
     if (-not $script:JournalFile) { Initialize-Paths }
     $obj = [ordered]@{
@@ -661,8 +661,8 @@ function Write-Journal {
         error   = $ErrorText
     }
     if ($Key)    { $obj['key'] = $Key }
-    if ($Before -ne $null -and $Before -ne '') { $obj['before'] = $Before }
-    if ($After -ne $null -and $After -ne '')   { $obj['after'] = $After }
+    if ($null -ne $Before) { $obj['before'] = [string]$Before }
+    if ($null -ne $After)  { $obj['after'] = [string]$After }
     $line = ($obj | ConvertTo-Json -Compress)
     try {
         [IO.File]::AppendAllText($script:JournalFile, $line + "`r`n", (New-Object Text.UTF8Encoding($false)))
