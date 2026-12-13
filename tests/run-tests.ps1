@@ -296,6 +296,12 @@ Test-Case 'modguard: arm и check без root' {
     return ($a -match 'взведён' -and $b -match 'Список модулей не сравнить')
 }
 
+Test-Case 'share собирает бандл и ссылку на issue' {
+    Reset-Fake
+    $out = Run @('share', '-NoOpen')
+    return ($out -match 'issues/new' -and $out -match 'Бандл собран')
+}
+
 Test-Case 'окно собирается' {
     if ($env:OP16_SKIP_GUI_TEST) { return $true }
     $env:OP16_GUI_TEST = '1'

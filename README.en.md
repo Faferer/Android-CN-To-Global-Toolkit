@@ -216,6 +216,7 @@ toolkit.cmd romwatch -Register          daily check for new ROMs
 toolkit.cmd report                      report for a forum thread
 toolkit.cmd support [-Package a]        diagnostics bundle for an issue
 toolkit.cmd caps [-Json]                capabilities: root, modules, Zygisk, SUSFS, kernel, settings keys
+toolkit.cmd share [-NoOpen]             one-click Support ZIP + prefilled GitHub issue
 toolkit.cmd modguard [-Action arm|check|recover|status] [-Module id]  root module guard
 toolkit.cmd analyze -Path app.apk       inspect APK permissions, SDK & signature pre-install
 toolkit.cmd mediabackup [-Out dir]      incremental DCIM/Documents ADB backup

@@ -387,3 +387,81 @@ function New-SupportBundle {
     Say '  Прикрепите его к issue на GitHub и опишите, что не работает.'
     return $zip
 }
+
+function Get-SupportUploadConfig {
+    $path = Join-Path $script:DataDir 'support-upload.json'
+    if (-not (Test-Path -LiteralPath $path)) { return $null }
+    try { return (Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { return $null }
+}
+
+function Send-SupportBundle {
+    # Автоотправка работает только если пользователь сам задал endpoint
+    # в data\support-upload.json: { "url": "https://...", "field": "file", "token": "..." }
+    param([string]$Path, $Config)
+    if (-not $Config -or -not $Config.url) { return $false }
+    $url = [string]$Config.url
+    if ($url -notmatch '^https?://') { throw 'URL загрузки должен начинаться с http(s)://' }
+    $field = if ($Config.field) { [string]$Config.field } else { 'file' }
+    $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
+    if ($curl) {
+        $curlArgs = @('-sS', '--max-time', '60', '-F', ($field + '=@' + $Path))
+        if ($Config.token) { $curlArgs += @('-H', ('Authorization: Bearer ' + [string]$Config.token)) }
+        $curlArgs += $url
+        $out = & $curl.Source @curlArgs 2>&1
+        if ($LASTEXITCODE -ne 0) { throw ('curl: ' + ($out -join ' ')) }
+        return $true
+    }
+    Invoke-WebRequest -Uri $url -Method Post -InFile $Path -UseBasicParsing -TimeoutSec 60 -Headers @{ 'Content-Type' = 'application/zip' } | Out-Null
+    return $true
+}
+
+function Invoke-QuickShare {
+    <#
+    .SYNOPSIS
+        Одна кнопка: собрать обезличенный бандл, по возможности отправить,
+        открыть issue с уже заполненным описанием и выделить файл.
+    #>
+    param([switch]$NoOpen)
+    Ensure-Device
+    $zip = New-SupportBundle
+    if (-not $zip) { return }
+
+    $uploaded = $false
+    $cfg = Get-SupportUploadConfig
+    if ($cfg -and $cfg.url) {
+        try {
+            $uploaded = Send-SupportBundle -Path $zip -Config $cfg
+            if ($uploaded) { Ok 'Отчёт отправлен на сервер поддержки.' }
+        } catch {
+            Warn ('Автоотправка не удалась: ' + $_.Exception.Message)
+        }
+    }
+
+    try { Set-Clipboard -Value $zip } catch { }
+    $props = Get-PropMap
+    $body = @(
+        'Модель: ' + $props['ro.product.model'] + ' (' + $props['ro.product.device'] + ')',
+        'Сборка: ' + $props['ro.build.display.id'],
+        'Android: ' + $props['ro.build.version.release'] + ' SDK ' + $props['ro.build.version.sdk'],
+        'Тулкит: ' + $script:Version,
+        'Root: ' + $(if (Test-DeviceRoot) { 'есть' } else { 'нет' }),
+        '',
+        'Что случилось (опишите здесь):',
+        '',
+        '---',
+        'Support ZIP: ' + (Split-Path $zip -Leaf),
+        'Файл выделен в проводнике, путь скопирован в буфер — прикрепите его к issue.'
+    ) -join "`r`n"
+    $title = 'Support: ' + $props['ro.product.model'] + ' / ' + $props['ro.build.display.id']
+    $issue = 'https://github.com/Faferer/Android-CN-To-Global-Toolkit/issues/new?title=' + [uri]::EscapeDataString($title) + '&body=' + [uri]::EscapeDataString($body)
+
+    if (-not $NoOpen) {
+        try { Start-Process $issue } catch { Warn ('Откройте issue вручную: ' + $issue) }
+        try { Start-Process -FilePath 'explorer.exe' -ArgumentList ('/select,"' + $zip + '"') } catch { }
+    }
+    Say ('  Файл:   ' + $zip)
+    Say ('  Issue:  ' + $issue)
+    if (-not $uploaded) {
+        Say '  Прикрепите ZIP к issue: файл уже выделен в проводнике, путь в буфере обмена.'
+    }
+}

@@ -29,5 +29,5 @@ Runtime: Windows 10/11, PowerShell 5.1, WinForms, embedded platform-tools auto-d
 - `apps [-Install id1,id2]` / `replace` / `install [-Path bundle]` / `analyze -Path app.apk` / `shizuku [-Install] [-Start] [-Stellar]`
 - `display -Action anim05|maxhz|feed_off|wifi_adb_on`
 - `unlockprep [-AiPrompt]` / `deeptesting [-Apply]` / `romwatch [-Model m] [-Register]` / `root` / `rootpatch` / `reboot [-Soft|-Full]`
-- `mediabackup` / `transfer` / `preset` / `bg` / `type` / `screenshot` / `pair` / `locale` / `net` / `perms` / `post-ota` / `update` / `report` / `support` / `caps [-Json]` / `modguard [-Action arm|check|recover|status] [-Module id]`
+- `mediabackup` / `transfer` / `preset` / `bg` / `type` / `screenshot` / `pair` / `locale` / `net` / `perms` / `post-ota` / `update` / `report` / `support` / `share [-NoOpen]` / `caps [-Json]` / `modguard [-Action arm|check|recover|status] [-Module id]`
 - Settings writes never claim success blindly: `applied` / `already set` / `not supported by firmware` / `unknown`, written to the journal and summarised by `report`; `support` adds `capabilities.txt` and `verdict.txt` (facts / hypotheses / recommendations) without serials, IMEI or account data.

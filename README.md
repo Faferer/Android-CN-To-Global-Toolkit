@@ -185,6 +185,7 @@ toolkit.cmd restore -List               показать точки восста
 toolkit.cmd restore -Point latest       откатить к точке
 toolkit.cmd restore -Settings           вернуть только настройки из журнала (базовая линия)
 toolkit.cmd caps [-Json]                возможности: root, модули, Zygisk, SUSFS, ядро, ключи settings
+toolkit.cmd share [-NoOpen]             одна кнопка: Support ZIP + готовый issue на GitHub
 toolkit.cmd modguard [-Action arm|check|recover|status] [-Module id]  сторож root-модулей
 toolkit.cmd freeze com.example.app      отключить пакет
 toolkit.cmd unfreeze com.example.app    включить пакет

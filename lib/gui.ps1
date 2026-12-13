@@ -2693,7 +2693,8 @@ public class Op16Dpi {
         (New-ServiceButton 'Ввод текста с ПК и скриншот экрана' { Gui-RemoteInputDialog } -Hint 'Позволяет быстро печатать пароли, ссылки и команды с клавиатуры ПК прямо в активное поле на телефоне и делать PNG-скриншот экрана в папку отчётов. [Однократно]')
     )
 
-    $gReport = Gui-ServiceGroup -Title 'Поддержка и диагностика' -Buttons @(
+        $gReport = Gui-ServiceGroup -Title 'Поддержка и диагностика' -Buttons @(
+        (New-ServiceButton 'Что-то не так? Отчёт в один клик' { Gui-Run 'Отчёт в один клик' { Invoke-QuickShare } } -Accent -Hint 'Одна кнопка для новичка: собирает обезличенный Support ZIP, открывает готовый issue на GitHub с моделью и прошивкой и выделяет файл в проводнике. Если в data\support-upload.json задан URL — ещё и отправляет архив туда. Ничего не удаляет и не меняет на телефоне.'),
         (New-ServiceButton 'Собрать Support ZIP (для GitHub issue)' { Gui-Run 'Диагностика' { [void](New-SupportBundle) } } -Accent -Hint 'Собирает обезличенный ZIP-бандл (пропы прошивки, списки пакетов, журналы без личных данных) для добавления поддержки новой модели на GitHub.'),
         (New-ServiceButton 'Создать текстовый отчёт (report)' { Gui-Run 'Отчёт' { [void](New-Report) } } -Hint 'Формирует читаемый текстовый отчёт об устройстве и пакетах для вставки на 4PDA / XDA.'),
         (New-ServiceButton 'Быстрый бэкап DCIM / Фото на ПК (ADB)' { Gui-MediaBackupDialog } -Hint 'Копирует фото, видео и документы (DCIM, Pictures, Documents, Download) с телефона на ПК по кабелю, пропуская уже сохранённые совпадения («дозаливка»).'),

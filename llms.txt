@@ -14,6 +14,7 @@
 
 - Rootless ADB Debloat & Rollback (`plan`, `debloat`, `restore`): automatic restore snapshots, system-protected package guards (`HardBlock`), Android 17 `new state: default` handling, APK backups before 3rd-party removal.
 - Evidence-based settings (`restore -Settings`, `caps`): every `settings` write is read back and recorded as applied / already set / not supported by firmware / unknown; `restore -Settings` rolls back to the first value from the journal; `caps` reports root manager, modules, Zygisk provider, SUSFS, sysfs and which `settings` keys really exist.
+- One-click report (`share` and the GUI button): builds the anonymised Support ZIP, opens a prefilled GitHub issue, highlights the file and copies its path; an optional `data\support-upload.json` with `url` (+ `field`, `token`) uploads the archive automatically.
 - Root module guard (`modguard`): boot id + module snapshot before installing an LSPosed/Zygisk module, boot check afterwards, disable only the newly added modules on a failed boot.
 - Notifications & CN Push Boost (`notify`, `pushboost`): UIAutomator channel-sound automation, channel count sorting, GMS + 3rd-party Doze whitelist, `use_freezer=false`, `settings_enable_monitor_phantom_procs=0`, OriginOS AOD whitelist (`allow_notification_applist_v3`).
 - Smart Ad Cleaner (`smartads`, `ads`): disables ad SDKs, telemetry, marketing channels, and OEM ad flags on ColorOS, HyperOS, OriginOS (vivo), MagicOS (Honor), and One UI without breaking App Store or Browser.

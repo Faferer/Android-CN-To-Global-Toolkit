@@ -136,6 +136,7 @@ function Show-Help {
         '  toolkit.cmd romwatch -Register          ежедневная проверка новых ROM'
         '  toolkit.cmd report                      отчёт для 4PDA'
         '  toolkit.cmd support [-Package a]       диагностический бандл для issue на GitHub'
+        '  toolkit.cmd share [-NoOpen]             одна кнопка: бандл + готовый issue (и отправка, если задан URL)'
         '  toolkit.cmd caps [-Json]               возможности: root, модули, Zygisk, SUSFS, ядро, ключи settings'
         '  toolkit.cmd modguard [-Action arm|check|recover|status] [-Module id]  сторож root-модулей'
         ''
@@ -476,6 +477,9 @@ try {
         }
         'support' {
             [void](New-SupportBundle -Package $Opt['package'])
+        }
+        'share' {
+            Invoke-QuickShare -NoOpen:(Has-Opt 'noopen')
         }
         'caps' {
             [void](Invoke-CapabilityReport -Json:(Has-Opt 'json'))
