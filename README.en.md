@@ -87,9 +87,17 @@ On **Android 17**, protected OEM packages (such as `com.heytap.market`, `com.opo
 
 ## Notifications, battery, and refresh rate
 
-ColorOS, HyperOS, and OriginOS throttle background apps and push alerts outside standard Android permissions. Keep the phone unlocked during **Notifications** tuning so UI automation can flip channel toggles. Beginners should pick a category preset on the left (e.g. **Messengers**, **Banks**) rather than bulk-toggling system packages.
+ColorOS, HyperOS, and OriginOS throttle background apps and push alerts outside standard Android permissions. Keep the phone unlocked during **Notifications** tuning so UI automation can flip channel toggles. Beginners should pick a category preset on the left (e.g. **Messengers**, **Banks**) rather than bulk-toggling system packages. On **Battery**, restrict only user-facing apps via **With usage** or presets rather than system UID packages.
 
-In **Display tweaks**, the max refresh rate action reads the system UI ceiling reported by `dumpsys display` (`peak_refresh_rate`). On phones such as the OnePlus 16 where system UI maxes out at **165 Hz** and **185 Hz** is reserved by firmware for whitelisted games, neither rebooting nor rootless ADB enables 185 Hz system-wide.
+In **Display tweaks**, the max refresh rate action sets `peak_refresh_rate` up to the `dumpsys display` ceiling (e.g. **165 Hz** on OnePlus 16). To unlock **per-app 165 / 185 Hz without root** on OnePlus / ColorOS, both Display Tweaks and the App Catalog include **[165 Armer](https://github.com/tryptz/Force165hz-Oneplus-15-NoRoot)** (calls the `oplusscreenmode` vendor binder).
+
+## Rootless vs Temp-Root vs Permanent Root
+
+To set clear expectations on CN Android 17 ROMs:
+
+- **Rootless (ADB):** bloat cleanup (except OEM-protected `state: default` packages), SmartAds, notifications/battery tuning for **user apps**, **GCam** and APK installs, **1:1 Global stock app replacements** (Calculator, Notes, Weather, Clock), **ColorGoogle** (`Search` → Gemini/Google until reboot), and per-app **165 / 185 Hz** via `165 Armer`.
+- **Temp-Root (or Permanent Root):** disabling OEM-protected `state: default` apps (persists across reboot), deeper background limits; UI language overlays and bind-mounted system XML patches reset on reboot under Temp-Root.
+- **Permanent Root (+ LSPosed) only:** persistent system UI translation (Settings, Launcher, Camera) across reboots, redirecting launcher Search directly to Chrome, and LSPosed modules (`LuckyTool`, `ColorOS Mod`, `Status C17`, `FCMFix`, `Color lyric`).
 
 ## Supported devices
 

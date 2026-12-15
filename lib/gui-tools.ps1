@@ -1072,7 +1072,7 @@ function Gui-UnlockPrepDialog {
 
 function Gui-DisplayTweaksDialog {
     $th = $script:Gui.Theme
-    $dlg = New-ThemedModalForm -Title 'Твики экрана, герцовки, анимаций и сети (без root)' -Width 640 -Height 490 -MinW 540 -MinH 420
+    $dlg = New-ThemedModalForm -Title 'Твики экрана, герцовки, анимаций и сети (без root)' -Width 640 -Height 535 -MinW 540 -MinH 460
     $lay = New-Object System.Windows.Forms.TableLayoutPanel
     $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 14))
     $lay.ColumnCount = 1; $lay.RowCount = 2
@@ -1124,6 +1124,7 @@ function Gui-DisplayTweaksDialog {
         @{ Text = 'Вернуть анимации (1.0x)  [Постоянно]'; Act = 'anim10'; Acc = $false; On = $true; Hint = 'Возвращает стандартную скорость анимаций Android (1.0x). Сохраняется после перезагрузки.' },
         @{ Text = $maxHzText; Act = 'maxhz'; Acc = $false; On = $maxHzOn; Hint = 'Фиксирует системную частоту экрана на потолке матрицы из dumpsys display (обычно 120–165 Гц). ВНИМАНИЕ: увеличивает расход АКБ по сравнению с LTPO. Игровые режимы выше потолка UI (например 185 Гц) прошивка открывает только внутри игр и не включает перезагрузкой или ADB без root.' },
         @{ Text = 'Вернуть Авто-герцовку (LTPO / рекомендуется для АКБ)  [Постоянно]'; Act = 'autohz'; Acc = $true; On = $true; Hint = 'Удаляет ручное переопределение min/peak_refresh_rate и возвращает заводскую адаптивную LTPO-герцовку (оптимальный баланс плавности и автономности). Сохраняется постоянно.' },
+        @{ Text = 'Открыть 165 Armer в каталоге (165 / 185 Гц по приложениям без root)'; Act = 'arm165_catalog'; Acc = $true; On = $true; Hint = 'Ставит APK 165 Armer (tryptz/Force165hz-Oneplus-15-NoRoot): разблокирует 165 и 185 Гц (на OnePlus 16 PYB110) для выбранных программ без root через сервис oplusscreenmode. В настройках телефона лучше выбрать «Стандартная».' },
         @{ Text = $feedText; Act = 'feed_off'; Acc = $true; On = $feedNeeded; Hint = 'Отключает китайскую/фирменную ленту слева (Breeno Feed, OriginOS Minus Screen, Mi Minus Screen, Samsung Free) с точкой восстановления. Сохраняется постоянно, но может вернуться после крупного OTA.' },
         @{ Text = 'Включить Wi-Fi ADB (TCP 5555)  [До перезагрузки]'; Act = 'wifi_adb_on'; Acc = $true; On = $true; Hint = 'Открывает отладку по Wi-Fi (adb tcpip 5555 + adb connect). ДЕЙСТВУЕТ ТОЛЬКО ДО ПЕРЕЗАГРУЗКИ ТЕЛЕФОНА — после ребута нужно включить снова по кабелю.' },
         @{ Text = 'Открыть Параметры разработчика  [Однократно]'; Act = 'dev_menu'; Acc = $false; On = $true; Hint = 'Открывает системный экран Параметров разработчика на телефоне для ручных тумблеров (OEM Unlock, USB-отладка и т.п.).' },
@@ -1142,6 +1143,10 @@ function Gui-DisplayTweaksDialog {
         $actCode = $btnDef.Act
         $b.Add_Click({
             try {
+                if ($actCode -eq 'arm165_catalog') {
+                    Gui-CatalogDialog -InitialTag '165hz'
+                    return
+                }
                 Invoke-DisplayTweaks -Action $actCode
                 try { & $refreshCapsLbl (Get-DisplayCapabilities) } catch { }
                 if (Get-Command -Name 'Gui-FillRestore' -ErrorAction SilentlyContinue) { Gui-FillRestore }

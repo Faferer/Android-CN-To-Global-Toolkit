@@ -237,7 +237,15 @@ function Set-AppRestricted {
     if (-not $NoSnapshot) {
         try { $snap = New-RestorePoint -Reason 'battery-restrict' -Packages @($Package) } catch { }
     }
-    [void](Set-ToolAppOps -Package $Package -Op 'RUN_ANY_IN_BACKGROUND' -Mode 'ignore')
+    try {
+        [void](Set-ToolAppOps -Package $Package -Op 'RUN_ANY_IN_BACKGROUND' -Mode 'ignore')
+    } catch {
+        if ($scanRow -and $scanRow.System) {
+            Warn ('Системный пакет — прошивка управляет фоном сама и без root не ограничивается: ' + $Package)
+            return
+        }
+        throw
+    }
     Invoke-Sh ('cmd appops set ' + $Package + ' RUN_IN_BACKGROUND ignore') -AllowFail | Out-Null
     if (@(Get-DeviceIdleWhitelist) -contains $Package) {
         [void](Set-ToolDeviceIdle -Package $Package -Remove)

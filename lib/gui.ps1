@@ -1219,6 +1219,11 @@ function Gui-FillOverview {
                 Append-RichJournalLine -Box $box -Text (T '  1. Подключите телефон с включённой отладкой по USB (или по Wi-Fi ADB).') -Color $th.Text
                 Append-RichJournalLine -Box $box -Text (T '  2. Нажмите «Найти» и выберите телефон в списке.') -Color $th.Text
                 Append-RichJournalLine -Box $box -Text (T '  3. Нажмите «Анализировать» — программа определит прошивку, пакеты и батарею.') -Color $th.Text
+                Append-RichJournalLine -Box $box -Text '' -Color $th.Text
+                Append-RichJournalLine -Box $box -Text (T '◆ ЧТО БЕЗ ROOT, А ЧТО ТРЕБУЕТ ROOT / TEMP-ROOT') -Color $th.Accent -Bold
+                Append-RichJournalLine -Box $box -Text (T '  • Без root (ADB): очистка лишнего софта, умная рекламорезка, пуши и батарея сторонних программ, установка GCam и любых APK, ColorGoogle (Search -> Gemini до ребута), 165/185 Гц через 165 Armer (Каталог).') -Color $th.TextDim
+                Append-RichJournalLine -Box $box -Text (T '  • С Temp-Root или Root: отключение защищённых «state: default» пакетов (переживает ребут), глубокие правки фона; перевод меню оболочки до перезагрузки.') -Color $th.TextDim
+                Append-RichJournalLine -Box $box -Text (T '  • Только постоянный Root: полный перевод CN-оболочки после ребута, LSPosed-моды (LuckyTool, ColorOS Mod, Status C17) и замена поиска лаунчера на Chrome.') -Color $th.TextDim
             } else {
                 Append-RichJournalLine -Box $box -Text (T '◆ УСТРОЙСТВО') -Color $th.Accent -Bold
                 $supColor = if ($p.Level -eq 'tested') { $th.Ok } elseif ($p.Level -eq 'compatible') { $th.Info } else { $th.Warn }
@@ -1306,6 +1311,7 @@ function Gui-FillOverview {
             Append-RichJournalLine -Box $box -Text (T '  • Перед применением всегда смотрите план на вкладке «Очистка».') -Color $th.TextDim
             Append-RichJournalLine -Box $box -Text (T '  • Любое действие можно откатить: вкладка «Откат» или restore -All.') -Color $th.TextDim
             Append-RichJournalLine -Box $box -Text (T '  • Сообщения «state: default» / «защищено прошивкой» — не поломка, а ограничение Android без root.') -Color $th.TextDim
+            Append-RichJournalLine -Box $box -Text (T '  • Без root нельзя перевести системные меню CN-прошивки на русский и ограничить фон системных служб; 165/185 Гц по приложениям открывает 165 Armer (Каталог), а GCam ставится обычным APK.') -Color $th.TextDim
             Append-RichJournalLine -Box $box -Text (T '  • Границу между вкладками и Живым журналом можно двигать мышью.') -Color $th.TextDim
             $box.SelectionStart = 0
             $box.ScrollToCaret()
@@ -2627,7 +2633,7 @@ public class Op16Dpi {
             Gui-Run 'Источники APK' { Show-ApkSources | Write-Host }
         } -Hint 'Показывает цепочку источников APK (своя папка, кэш, Global Pack, F-Droid, GitHub). Работает офлайн при наличии локальных APK.'),
         (New-ServiceButton 'Отключить рекламные пакеты (ads -Apply)' { Gui-Run 'Реклама' { Invoke-Ads -Apply; Gui-FillRestore } } -CapKey 'ads_sys' -Hint 'Отключает рекламные пакеты и флаги ColorOS, HyperOS / MIUI, vivo (OriginOS / FuntouchOS) и Samsung с точкой восстановления. Для остальных оболочек используйте Умную рекламорезку или AdGuard DNS. [Постоянно]'),
-        (New-ServiceButton 'Твики экрана, герцовки, анимаций и сети' { Gui-DisplayTweaksDialog } -Hint 'Автоматически определяет частоты матрицы (60/90/120/144 Гц), ускоряет анимации до 0.5x [Постоянно], убирает боковой экран и включает Wi-Fi ADB TCP/5555 [До перезагрузки].'),
+        (New-ServiceButton 'Твики экрана, герцовки, анимаций и сети' { Gui-DisplayTweaksDialog } -Hint 'Определяет частоты из dumpsys display, открывает 165 Armer в каталоге (165/185 Гц без root для OnePlus/ColorOS), ускоряет анимации до 0.5x, убирает экран -1 и включает Wi-Fi ADB TCP/5555.'),
         (New-ServiceButton 'Включить GMS и проверить Play Маркет' { Gui-Run 'GMS' { Enable-Gms } } -Hint 'Включает Google Mobile Services (oplus_gms_enable=1), добавляет GMS/Play Store/Android Auto в белый список Doze и проверяет наличие Play Маркета. [Постоянно]')
     )
 
@@ -4312,6 +4318,18 @@ function Gui-ApplyBattery {
     }
     $packages = @(Get-CheckedPackages -Grid $script:Gui.BatteryGrid)
     if ($packages.Count -eq 0) { $null = Show-Msg 'Отметьте приложения.', 'Нет выбора', 'OK', 'Information'; return }
+    $sysChecked = 0
+    if ($script:ScanRows) {
+        foreach ($p in $packages) {
+            $sr = $script:ScanRows[$p]
+            if ($sr -and ($sr.System -or $sr.Core)) { $sysChecked++ }
+        }
+    }
+    if ($Mode -in @('restrict', 'disable', 'unrestrict') -and ($packages.Count -ge 25 -or $sysChecked -ge 5)) {
+        $guardMsg = (T 'Выбрано приложений: ') + $packages.Count + (T ' (системных/служебных: ') + $sysChecked + (T '). Системным службам Android не даёт менять фон или отключать их без root — это вызовет много пропусков/ошибок.') + "`r`n`r`n" + (T 'Для экономии заряда или отключения лучше выбрать фильтр «С расходом» или готовый шаблон слева. Всё равно продолжить?')
+        $ansGuard = Show-Msg $guardMsg, 'Батарея', 'YesNo', 'Warning'
+        if ($ansGuard -ne 'Yes') { return }
+    }
 
     $prompt = switch ($Mode) {
         'unrestrict' { 'Разрешить работу в фоне без ограничений для ' + $packages.Count + ' приложений?' }

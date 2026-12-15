@@ -1736,6 +1736,24 @@
       "icon_url": "",
       "note": "Официальный клиент Wallpaper Engine для Android: перенос живых обоев с ПК по Wi-Fi и локальные видео/GIF. Бесплатный; для коллекции нужен Wallpaper Engine на Windows.",
       "note_en": "Official Wallpaper Engine companion for Android: transfer live wallpapers from a PC over Wi-Fi or use local videos/GIFs. Free; a Windows copy is needed for the collection."
+    },
+    {
+      "id": "arm165",
+      "title": "165 Armer (165 / 185 Гц по приложениям без root)",
+      "title_en": "165 Armer (165 / 185 Hz per-app on OnePlus, no root)",
+      "category": "app",
+      "group": "system",
+      "tags": ["165hz", "185hz", "hz", "refresh", "display", "coloros", "oneplus", "герцовка"],
+      "package": "tf.arm165",
+      "cn_pkg": "",
+      "safe_keep_cn": true,
+      "source_type": "github_release",
+      "repo": "tryptz/Force165hz-Oneplus-15-NoRoot",
+      "asset_regex": "arm165\\.apk$",
+      "file": "arm165.apk",
+      "icon_url": "",
+      "note": "Поприложенчески включает 60/90/120/144/165/185 Гц на OnePlus и ColorOS без root и Magisk через системный binder oplusscreenmode (185 Гц поддерживается на OnePlus 16 PYB110). В настройках экрана лучше выбрать «Стандартная», а нужные программы отметить в 165 Armer.",
+      "note_en": "Rootless per-app 60/90/120/144/165/185 Hz unlocker for OnePlus / ColorOS using the oplusscreenmode vendor binder (185 Hz works on OnePlus 16 PYB110). Set Display refresh rate to Standard, then arm apps in 165 Armer."
     }
   ]
 }
