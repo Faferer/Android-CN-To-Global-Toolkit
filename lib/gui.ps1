@@ -1221,9 +1221,9 @@ function Gui-FillOverview {
                 Append-RichJournalLine -Box $box -Text (T '  3. Нажмите «Анализировать» — программа определит прошивку, пакеты и батарею.') -Color $th.Text
                 Append-RichJournalLine -Box $box -Text '' -Color $th.Text
                 Append-RichJournalLine -Box $box -Text (T '◆ ЧТО БЕЗ ROOT, А ЧТО ТРЕБУЕТ ROOT / TEMP-ROOT') -Color $th.Accent -Bold
-                Append-RichJournalLine -Box $box -Text (T '  • Без root (ADB): очистка лишнего софта, умная рекламорезка, пуши и батарея сторонних программ, установка GCam и любых APK, ColorGoogle (Search -> Gemini до ребута), 165/185 Гц через 165 Armer (Каталог).') -Color $th.TextDim
-                Append-RichJournalLine -Box $box -Text (T '  • С Temp-Root или Root: отключение защищённых «state: default» пакетов (переживает ребут), глубокие правки фона; перевод меню оболочки до перезагрузки.') -Color $th.TextDim
-                Append-RichJournalLine -Box $box -Text (T '  • Только постоянный Root: полный перевод CN-оболочки после ребута, LSPosed-моды (LuckyTool, ColorOS Mod, Status C17) и замена поиска лаунчера на Chrome.') -Color $th.TextDim
+                Append-RichJournalLine -Box $box -Text (T '  • Без root (ADB): очистка лишнего софта (до защиты прошивки), умная рекламорезка, пуши и батарея сторонних программ, установка GCam и любых APK, ColorGoogle (Search -> Gemini до ребута), 165/185 Гц через 165 Armer на ColorOS (Каталог).') -Color $th.TextDim
+                Append-RichJournalLine -Box $box -Text (T '  • С Temp-Root (если есть эксплойт под ядро, без анлока): отключение защищённых «state: default» CN-сервисов НАВСЕГДА после ребута, ограничение фона системных пакетов и сессионный Root-патч.') -Color $th.TextDim
+                Append-RichJournalLine -Box $box -Text (T '  • Только постоянный Root: постоянные overlay и модули через перезагрузку, LSPosed (LuckyTool, ColorOS Mod, Status C17), смена поиска лаунчера на Chrome и кастомные ROM.') -Color $th.TextDim
             } else {
                 Append-RichJournalLine -Box $box -Text (T '◆ УСТРОЙСТВО') -Color $th.Accent -Bold
                 $supColor = if ($p.Level -eq 'tested') { $th.Ok } elseif ($p.Level -eq 'compatible') { $th.Info } else { $th.Warn }
@@ -1311,7 +1311,7 @@ function Gui-FillOverview {
             Append-RichJournalLine -Box $box -Text (T '  • Перед применением всегда смотрите план на вкладке «Очистка».') -Color $th.TextDim
             Append-RichJournalLine -Box $box -Text (T '  • Любое действие можно откатить: вкладка «Откат» или restore -All.') -Color $th.TextDim
             Append-RichJournalLine -Box $box -Text (T '  • Сообщения «state: default» / «защищено прошивкой» — не поломка, а ограничение Android без root.') -Color $th.TextDim
-            Append-RichJournalLine -Box $box -Text (T '  • Без root нельзя перевести системные меню CN-прошивки на русский и ограничить фон системных служб; 165/185 Гц по приложениям открывает 165 Armer (Каталог), а GCam ставится обычным APK.') -Color $th.TextDim
+            Append-RichJournalLine -Box $box -Text (T '  • Без root нельзя отключить защищённые «state: default» сервисы и ограничить фон системных служб; на ColorOS 165/185 Гц по приложениям открывает 165 Armer (Каталог), а GCam ставится обычным APK.') -Color $th.TextDim
             Append-RichJournalLine -Box $box -Text (T '  • Границу между вкладками и Живым журналом можно двигать мышью.') -Color $th.TextDim
             $box.SelectionStart = 0
             $box.ScrollToCaret()
@@ -2754,7 +2754,7 @@ public class Op16Dpi {
             $rootBanner.MaximumSize = New-Object Drawing.Size($w, 0)
         } catch { }
     })
-    Set-GuiText -Control $rootBanner -RuText 'Важно: 90% очистки, уведомлений и глобализации работают БЕЗ root (соседние вкладки). Temp-Root (Shark-en + Stellar + SukiSU Nova) НЕ требует аккаунта OPPO, ожидания и разблокировки загрузчика. Аккаунт/ожидание нужны только для полного Unlock и постоянного Root.'
+    Set-GuiText -Control $rootBanner -RuText 'Важно для новичков: 90% очистки, уведомлений и глобализации работают БЕЗ root (на соседних вкладках). Вверху — универсальные проверки под любой бренд (загрузчик, ARB, гайды Root / Temp-Root и ИИ-поиск под ваше ядро), а в правом столбце — инструменты для устройств с Root (su).'
     $rootBannerWrap.Controls.Add($rootBanner)
     $script:Gui.RootBanner = $rootBanner
     $rootLay.Controls.Add($rootBannerWrap, 0, 0)
@@ -2767,9 +2767,8 @@ public class Op16Dpi {
     $rootQuickStrip.BackColor = $theme.Back
     Register-Themed -Control $rootQuickStrip -Role 'back'
     foreach ($rq in @(
-        @{ Text = 'Temp-Root: 3 APK в Каталоге'; W = 195; Acc = $true; Hint = '[БЕЗ аккаунта OPPO и БЕЗ анлока!] Открывает в Каталоге ровно 3 нужных APK для Temp-Root (Stellar + SukiSU Nova + Shark-en) с автоподбором релизов GitHub. На поддерживаемых ядрах (вкл. OnePlus 16 PYB110) ожидание и аккаунт не нужны.'; Click = { Gui-CatalogDialog -InitialTag 'temp-root' } },
-        @{ Text = 'Разблокировка + ARB'; W = 160; Acc = $false; Hint = '[ТОЛЬКО для полного Unlock / постоянного Root] Проверяет, заблокирован ли загрузчик, нужен ли аккаунт/ожидание Deep Testing и индекс ARB (OnePlus). Для Temp-Root анлок НЕ нужен.'; Click = { Gui-UnlockPrepDialog } },
-        @{ Text = 'Гайды Root / Temp-Root'; W = 180; Acc = $true; Hint = '[Инфо + прямые ссылки] Объясняет разницу Shizuku, Temp-Root (3 APK) и постоянного Root + открывает прямые ссылки на GitHub/XDA/4PDA под ваше устройство.'; Click = { Gui-RootGuideDialog } },
+        @{ Text = 'Разблокировка + ARB'; W = 160; Acc = $true; Hint = '[Безопасно · ничего не меняет] Проверяет, заблокирован ли загрузчик, условия разблокировки для вашего бренда (без неё постоянный root не поставить) и индекс ARB у OnePlus.'; Click = { Gui-UnlockPrepDialog } },
+        @{ Text = 'Гайды Root / Temp-Root'; W = 180; Acc = $true; Hint = '[Универсально · инфо + ссылки] Объясняет Shizuku (без root), Temp-Root (на совместимых ядрах без анлока и без аккаунта производителя) и постоянный Root + ссылки под ваше устройство.'; Click = { Gui-RootGuideDialog } },
         @{ Text = 'Прошивки: Unlock -> ROM'; W = 180; Acc = $false; Hint = '[Безопасно · только справка] Ищет кастомные прошивки под вашу модель и показывает 2-шаговый маршрут (Этап 1: Unlock -> Этап 2: Установка ROM).'; Click = { Gui-RomGuideDialog } },
         @{ Text = 'Локальное OTA + серая кнопка'; W = 195; Acc = $false; Hint = '[Инструкция] Пошагово: как установить официальный .zip прошивки через «Обновление ПО -> Установить на устройство» и оживить серую кнопку.'; Click = { Gui-LocalOtaGuideDialog } },
         @{ Text = 'ИИ-промпт: Unlock и ROM'; W = 185; Acc = $false; Hint = '[Безопасно] Копирует в буфер промпт строго про разблокировку загрузчика, ARB, EDL и переход на Global/Custom ROM (без смешивания с Temp-Root).'; Click = { Invoke-GuiAiPromptCopy } },
@@ -3691,10 +3690,10 @@ function Gui-RootGuideDialog {
     $lblStat.Margin = New-Object Windows.Forms.Padding(0, 0, 0, (S 8))
     $lay.Controls.Add($lblStat, 0, 0)
 
-    $intro = (T ("Простым языком — что ставить (и почему для Temp-Root НЕ нужен аккаунт OPPO):`r`n" +
-        "• ВАЖНО: аккаунт OPPO / Deep Testing / ожидание дней нужны ТОЛЬКО для полной разблокировки загрузчика (Постоянный Root). Для Temp-Root ни аккаунт, ни анлок НЕ нужны!`r`n" +
-        "• Temp-Root (ровно 3 APK без анлока!): ставите из Каталога Stellar + SukiSU Nova (не открывая) + Shark-en -> OneClick Root. Хватает для отключения защищённых «state: default» пакетов НАВСЕГДА после ребута и сессионного Root-патча.`r`n" +
-        "• Постоянный Root (KSU/APatch/Magisk): требует разблокировки загрузчика (стирает данные); нужен только для постоянных оверлеев, LSPosed (LuckyTool, ColorOS Mod) и кастомных ROM.`r`n" +
+    $intro = (T ("Простым языком — что и зачем (и какого Root достаточно под ваш телефон):`r`n" +
+        "• Shizuku / Stellar (БЕЗ root): временные shell-права по ADB до перезагрузки (Stellar нужен для Shark-en).`r`n" +
+        "• Temp-Root (БЕЗ анлока и БЕЗ аккаунта производителя, но только на уязвимых ядрах!): например связка Shark-en + Stellar + SukiSU Nova (ColorOS и часть GKI-ядер). Хватает, чтобы НАВСЕГДА после ребута отключить защищённые «state: default» CN-пакеты через su и ставить сессионный Root-патч.`r`n" +
+        "• Постоянный Root (KernelSU / APatch / Magisk): требует разблокировки загрузчика (условия бренда — в «Разблокировка + ARB»); нужен для постоянных модулей, LSPosed и кастомных ROM.`r`n" +
         "• Zygisk (ReZygisk или KriZygisk): для LSPosed в KSU/APatch/Magisk. Ставьте СТРОГО ОДИН Zygisk!"))
     $lblIntro = New-Object System.Windows.Forms.Label
     $lblIntro.Text = $intro
@@ -3717,7 +3716,10 @@ function Gui-RootGuideDialog {
     }
 
     $guides = New-Object System.Collections.Generic.List[object]
-    $guides.Add(@{ Label = 'Установить набор Temp-Root прямо в Каталоге (ровно 3 APK: Stellar + SukiSU Nova + Shark-en)'; Action = 'temp_root_catalog' })
+    $showSharkPack = (-not $script:DeviceProfile) -or ($script:DeviceProfile.IsColorOs -or $script:DeviceProfile.IsXiaomi -or $script:DeviceProfile.IsVivo -or $script:DeviceProfile.Family -in @('OnePlus', 'OPPO', 'realme', 'Xiaomi', 'vivo / iQOO', 'Honor'))
+    if ($showSharkPack) {
+        $guides.Add(@{ Label = 'Набор Temp-Root в Каталоге (3 APK: Stellar + SukiSU Nova + Shark-en · для совместимых GKI / CN-ядер)'; Action = 'temp_root_catalog' })
+    }
     if ($script:DeviceProfile -and $script:DeviceProfile.Model -eq 'PYB110') {
         $guides.Add(@{ Label = 'OnePlus 16 / PYB110 Temp-Root / Jailbreak (Sulisong/OnePlus16-Jailbreak)'; Url = 'https://github.com/Sulisong/OnePlus16-Jailbreak' })
         $guides.Add(@{ Label = 'CVE-2026-98260 Temp-Root для PYB110 (AzirX1337)'; Url = 'https://github.com/AzirX1337/CVE-2026-98260-OnePlus16-PYB110-Jailbreak' })

@@ -89,15 +89,15 @@ On **Android 17**, protected OEM packages (such as `com.heytap.market`, `com.opo
 
 ColorOS, HyperOS, and OriginOS throttle background apps and push alerts outside standard Android permissions. Keep the phone unlocked during **Notifications** tuning so UI automation can flip channel toggles. Beginners should pick a category preset on the left (e.g. **Messengers**, **Banks**) rather than bulk-toggling system packages. On **Battery**, restrict only user-facing apps via **With usage** or presets rather than system UID packages.
 
-In **Display tweaks**, the max refresh rate action sets `peak_refresh_rate` up to the `dumpsys display` ceiling (e.g. **165 Hz** on OnePlus 16). To unlock **per-app 165 / 185 Hz without root** on OnePlus / ColorOS, both Display Tweaks and the App Catalog include **[165 Armer](https://github.com/tryptz/Force165hz-Oneplus-15-NoRoot)** (calls the `oplusscreenmode` vendor binder).
+In **Display tweaks**, max refresh rate sets `peak_refresh_rate` up to `dumpsys display` (e.g. OnePlus 16 `PYB110` panels expose 185 Hz modes, though ColorOS caps non-game apps in its internal table). To unlock **per-app 165 / 185 Hz without root** on OnePlus / ColorOS, both Display Tweaks and the App Catalog include **[165 Armer](https://github.com/tryptz/Force165hz-Oneplus-15-NoRoot)** (calls the `oplusscreenmode` vendor binder).
 
 ## Rootless vs Temp-Root vs Permanent Root
 
-To set clear expectations on CN Android 17 ROMs:
+To set clear expectations on Android 17 CN ROMs:
 
-- **Rootless (ADB):** bloat cleanup (except OEM-protected `state: default` packages), SmartAds, notifications/battery tuning for **user apps**, **GCam** and APK installs, **1:1 Global stock app replacements** (Calculator, Notes, Weather, Clock), **ColorGoogle** (`Search` → Gemini/Google until reboot), and per-app **165 / 185 Hz** via `165 Armer`.
-- **Temp-Root (or Permanent Root):** disabling OEM-protected `state: default` apps (persists across reboot), deeper background limits; UI language overlays and bind-mounted system XML patches reset on reboot under Temp-Root.
-- **Permanent Root (+ LSPosed) only:** persistent system UI translation (Settings, Launcher, Camera) across reboots, redirecting launcher Search directly to Chrome, and LSPosed modules (`LuckyTool`, `ColorOS Mod`, `Status C17`, `FCMFix`, `Color lyric`).
+- **Rootless (ADB):** system UI languages (including Russian) are already built into CN ColorOS out of the box; rootless ADB handles bloat cleanup (except OEM-protected `state: default` apps), SmartAds, notifications/battery tuning for **user apps**, **GCam** and APK installs, **1:1 Global stock replacements** (Calculator, Notes, Weather, Clock), **ColorGoogle** (`Search` → Gemini/Google until reboot), and per-app **165 / 185 Hz** via `165 Armer`.
+- **Temp-Root (on supported kernels, no unlock or account needed):** permanently disables OEM-protected `state: default` CN services/feeds (`com.heytap.market`, `com.opos.ads`, `com.finshell.wallet`, etc.) across reboots, enables deeper background limits, and mounts session-only Root-patch overlays until reboot. Leftover Chinese text stays mainly in OTA changelogs or untranslated third-party/remaining CN apps.
+- **Permanent Root (+ LSPosed) only:** persistent overlays across reboots, redirecting launcher Search directly to Chrome, LSPosed modules (`LuckyTool`, `ColorOS Mod`, `Status C17`, `FCMFix`), and Custom ROMs.
 
 ## Supported devices
 
