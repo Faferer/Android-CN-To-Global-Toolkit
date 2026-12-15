@@ -128,7 +128,7 @@ Test-Case 'notify -Mute выключает' {
 
 Test-Case 'battery показывает расход' {
     $out = Run @('battery')
-    return ($out -match '42[.,]5 mAh')
+    return ($out -match '42[.,]5 mAh' -and $out -match '1ч 25м' -and $out -match '3ч 10м' -and $out -match '1ч 45м')
 }
 
 Test-Case 'battery -Apply откатывается при отказе' {
@@ -1738,7 +1738,8 @@ Test-Case 'AST New-UiFont/GUI, Вики vivo (05) и EN-локализация �
             'nfc_payment_foreground=1, vivo Pay / UnionPay TSM отключены или отсутствуют',
             'Режим -AodOnly предназначен только для vivo / iQOO (OriginOS).',
             ' [Только ColorOS / OriginOS]', ' [Только vivo / iQOO]',
-            'V-Appstore (Настройки)', 'Браузер vivo (Настройки)'
+            'V-Appstore (Настройки)', 'Браузер vivo (Настройки)',
+            'Время', ' (экран)', 'на батарее: ', 'экран (SoT): ', ' · От зарядки: ', ' · Экран: '
         )
         foreach ($k in $keys) {
             if ((T $k) -match '\p{IsCyrillic}') { Write-Host "DBG_LEAK: $k -> $(T $k)"; return $false }

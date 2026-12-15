@@ -616,6 +616,58 @@ function Get-PowerBinding {
     return $null
 }
 
+function ConvertFrom-BatteryDurationMs {
+    param([string]$Text)
+    if (-not $Text) { return [int64]0 }
+    [int64]$ms = 0
+    foreach ($m in [regex]::Matches($Text, '(\d+)\s*(ms|d|h|m|s)\b')) {
+        $v = [int64]0
+        if (-not [int64]::TryParse($m.Groups[1].Value, [ref]$v)) { continue }
+        switch ($m.Groups[2].Value) {
+            'd'  { $ms += $v * 86400000 }
+            'h'  { $ms += $v * 3600000 }
+            'm'  { $ms += $v * 60000 }
+            's'  { $ms += $v * 1000 }
+            'ms' { $ms += $v }
+        }
+    }
+    return $ms
+}
+
+function Format-BatteryDuration {
+    param([int64]$Ms)
+    if ($Ms -le 0) { return '' }
+    if ($Ms -lt 1000) { return (T '<1с') }
+    $totalSec = [int64][Math]::Round($Ms / 1000.0)
+    $h = [int64][Math]::Floor($totalSec / 3600)
+    $rem = $totalSec % 3600
+    $m = [int64][Math]::Floor($rem / 60)
+    $s = $rem % 60
+    if ($h -ge 24) {
+        $d = [int64][Math]::Floor($h / 24)
+        $h = $h % 24
+        return ($d.ToString() + (T 'д ') + $h.ToString() + (T 'ч'))
+    }
+    if ($h -gt 0) { return ($h.ToString() + (T 'ч ') + $m.ToString() + (T 'м')) }
+    if ($m -ge 10) { return ($m.ToString() + (T 'м')) }
+    if ($m -gt 0) { return ($m.ToString() + (T 'м ') + $s.ToString() + (T 'с')) }
+    return ($s.ToString() + (T 'с'))
+}
+
+function Format-BatteryUsageCell {
+    param($Entry)
+    if (-not $Entry) { return '—' }
+    if ($Entry.FgMs -ge 1000) { return ((Format-BatteryDuration $Entry.FgMs) + (T ' (экран)')) }
+    if ($Entry.CpuMs -ge 1000) { return ((T 'CPU ') + (Format-BatteryDuration $Entry.CpuMs)) }
+    return '—'
+}
+
+function Resolve-BatteryUid {
+    param([string]$UidToken)
+    if ($UidToken -match '^u0a(\d+)$') { return [string](10000 + [int]$Matches[1]) }
+    return $UidToken
+}
+
 function Get-BatteryUsage {
     $uidMap = @{}
     $out = Invoke-Sh 'pm list packages -U --user 0'
@@ -623,20 +675,77 @@ function Get-BatteryUsage {
         $t = $line.Trim()
         if ($t -match '^package:(\S+)\s+uid:(\d+)') { $uidMap[$Matches[2]] = $Matches[1] }
     }
-    $rows = New-Object System.Collections.Generic.List[object]
     $stats = Invoke-Sh 'dumpsys batterystats --charged' -AllowFail
+    [int64]$onBatteryMs = 0
+    [int64]$screenOnMs = 0
+    $mahByUid = @{}
+    $fgByUid = @{}
+    $cpuByUid = @{}
+    $curUid = ''
     foreach ($line in ($stats -split "`r?`n")) {
+        if ($onBatteryMs -eq 0 -and $line -match '^\s*Time on battery:\s*(.+?)\s*\(') {
+            $onBatteryMs = ConvertFrom-BatteryDurationMs $Matches[1]
+            continue
+        }
+        if ($screenOnMs -eq 0 -and $line -match '^\s*Screen on:\s*(.+?)\s*\(') {
+            $screenOnMs = ConvertFrom-BatteryDurationMs $Matches[1]
+            continue
+        }
         if ($line -match '^\s*Uid (u0a\d+|\d+):\s*([\d.]+)') {
-            $u = $Matches[1]
+            $u = Resolve-BatteryUid $Matches[1]
             $mah = 0.0
             [void][double]::TryParse($Matches[2], [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$mah)
-            if ($u -match '^u0a(\d+)$') { $u = [string](10000 + [int]$Matches[1]) }
-            $pkg = $uidMap[$u]
-            if (-not $pkg) { $pkg = "uid $u" }
-            $rows.Add([pscustomobject]@{ Package = $pkg; Mah = $mah })
+            $mahByUid[$u] = $mah
+            continue
         }
+        if ($line -match '^  (u0a\d+|\d+):\s*$') {
+            $curUid = Resolve-BatteryUid $Matches[1]
+            continue
+        }
+        if ($curUid -and $line -match '^\s{4}Foreground activities:\s*(.+?)\s+realtime') {
+            $fgMs = ConvertFrom-BatteryDurationMs $Matches[1]
+            if ($fgMs -gt 0) {
+                $prev = if ($fgByUid.ContainsKey($curUid)) { [int64]$fgByUid[$curUid] } else { [int64]0 }
+                $fgByUid[$curUid] = $prev + $fgMs
+            }
+            continue
+        }
+        if ($curUid -and $line -match '^\s{4}Total cpu time:\s*u=(.+?)\s+s=(.+)$') {
+            $uMs = ConvertFrom-BatteryDurationMs $Matches[1]
+            $sMs = ConvertFrom-BatteryDurationMs $Matches[2]
+            $tot = $uMs + $sMs
+            if ($tot -gt 0) {
+                $prevC = if ($cpuByUid.ContainsKey($curUid)) { [int64]$cpuByUid[$curUid] } else { [int64]0 }
+                $cpuByUid[$curUid] = $prevC + $tot
+            }
+            continue
+        }
+        if ($curUid -and $line -match '^\S') { $curUid = '' }
     }
-    return @($rows | Sort-Object Mah -Descending)
+    $script:LastBatterySummary = [pscustomobject]@{
+        OnBatteryMs = $onBatteryMs
+        ScreenOnMs  = $screenOnMs
+    }
+    $allUids = New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach ($k in $mahByUid.Keys) { [void]$allUids.Add([string]$k) }
+    foreach ($k in $fgByUid.Keys) { [void]$allUids.Add([string]$k) }
+    foreach ($k in $cpuByUid.Keys) { [void]$allUids.Add([string]$k) }
+    $rows = New-Object System.Collections.Generic.List[object]
+    foreach ($u in $allUids) {
+        $mah = if ($mahByUid.ContainsKey($u)) { [double]$mahByUid[$u] } else { 0.0 }
+        $fg  = if ($fgByUid.ContainsKey($u))  { [int64]$fgByUid[$u] }  else { [int64]0 }
+        $cpu = if ($cpuByUid.ContainsKey($u)) { [int64]$cpuByUid[$u] } else { [int64]0 }
+        if ($mah -le 0 -and $fg -lt 1000) { continue }
+        $pkg = $uidMap[$u]
+        if (-not $pkg) { $pkg = "uid $u" }
+        $rows.Add([pscustomobject]@{
+            Package = $pkg
+            Mah     = $mah
+            FgMs    = $fg
+            CpuMs   = $cpu
+        })
+    }
+    return @($rows | Sort-Object @{ Expression = 'Mah'; Descending = $true }, @{ Expression = 'FgMs'; Descending = $true })
 }
 
 function Write-Journal {

@@ -656,9 +656,15 @@ if ($cmd -match '^cmd notification set_channel_importance (\d+) (\S+) (\S+) (\d+
     return
 }
 if ($cmd -match '^dumpsys batterystats') {
+    Write-Output 'Statistics since last charge:'
+    Write-Output '  Time on battery: 3h 10m 0s 0ms (90.0%) realtime, 1h 50m 0s 0ms uptime'
+    Write-Output '  Screen on: 1h 45m 0s 0ms (55.0%) 12x, Interactive: 1h 44m 0s 0ms'
     Write-Output '  Uid u0a123: 42.5 ( cpu=1 )'
     Write-Output '  Uid u0a124: 7.1 ( cpu=1 )'
     Write-Output '  Uid u0a125: 1.2 ( cpu=1 )'
+    Write-Output '  u0a123:'
+    Write-Output '    Foreground activities: 1h 25m 10s 0ms realtime (4 times)'
+    Write-Output '    Total cpu time: u=2m 0s 0ms s=1m 0s 0ms '
     return
 }
 

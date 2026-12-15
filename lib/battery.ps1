@@ -216,8 +216,16 @@ function Show-BatteryReport {
         return
     }
     Head 'Расход с последней зарядки'
+    if ($script:LastBatterySummary -and ($script:LastBatterySummary.OnBatteryMs -gt 0 -or $script:LastBatterySummary.ScreenOnMs -gt 0)) {
+        $parts = New-Object System.Collections.Generic.List[string]
+        if ($script:LastBatterySummary.OnBatteryMs -gt 0) { $parts.Add((T 'на батарее: ') + (Format-BatteryDuration $script:LastBatterySummary.OnBatteryMs)) }
+        if ($script:LastBatterySummary.ScreenOnMs -gt 0) { $parts.Add((T 'экран (SoT): ') + (Format-BatteryDuration $script:LastBatterySummary.ScreenOnMs)) }
+        Say ('  ' + ($parts -join ' · '))
+    }
     foreach ($r in ($rows | Select-Object -First 20)) {
-        Say (('  {0,8:N1} mAh  {1}' -f $r.Mah, $r.Package))
+        $uTxt = Format-BatteryUsageCell $r
+        $uCol = if ($uTxt -and $uTxt -ne '—') { $uTxt.PadRight(18) } else { ''.PadRight(18) }
+        Say (('  {0,8:N1} mAh  {1} {2}' -f $r.Mah, $uCol, $r.Package))
     }
 }
 

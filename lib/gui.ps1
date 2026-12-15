@@ -1006,6 +1006,15 @@ function Gui-FillBattery {
     }
 
     $presetMatchedTotal = 0
+    $usage = $script:Gui.BatteryUsage
+    if (-not $usage) { $usage = @() }
+    $hasUsageCol = $grid.Columns.Contains('Usage')
+    $map = @{}
+    $usageByPkg = @{}
+    foreach ($u in $usage) {
+        $map[$u.Package] = $u.Mah
+        $usageByPkg[$u.Package] = $u
+    }
     if ($filter -eq 2) {
         if ($null -eq $script:Gui.BgServices) {
             try { $script:Gui.BgServices = @(Get-RunningBgServices) } catch { $script:Gui.BgServices = @() }
@@ -1029,14 +1038,27 @@ function Gui-FillBattery {
                 $kindTag = if ($bg.Is3rdParty) { (T 'Сервисов: ') + $bg.ServiceCount } else { (T 'Сист.: ') + $bg.ServiceCount }
                 $modeText = (T $st.LabelRu) + ' · ' + $kindTag
                 $desc = if ($bg.Sample) { $bg.Sample } else { (T 'Активен в памяти') }
-                $idx = $grid.Rows.Add($false, $bg.Title, $bg.Package, ('{0:N1}' -f $bg.MemoryMb), $modeText, $desc)
+                if ($hasUsageCol) {
+                    $uEntry = $usageByPkg[$bg.Package]
+                    $uCell = if ($uEntry) { Format-BatteryUsageCell $uEntry } else { (T 'в памяти') }
+                    $idx = $grid.Rows.Add($false, $bg.Title, $bg.Package, ('{0:N1}' -f $bg.MemoryMb), $uCell, $modeText, $desc)
+                    [int64]$uScore = if ($uEntry) { ($uEntry.FgMs * 100000) + $uEntry.CpuMs } else { [int64]0 }
+                    $grid.Rows[$idx].Cells['Usage'].Tag = $uScore
+                } else {
+                    $idx = $grid.Rows.Add($false, $bg.Title, $bg.Package, ('{0:N1}' -f $bg.MemoryMb), $modeText, $desc)
+                }
                 $grid.Rows[$idx].Tag = $bg.Package
                 $grid.Rows[$idx].Cells['Mah'].Tag = [double]$bg.MemoryMb
             }
+            $sumSuf = ''
+            if ($script:LastBatterySummary -and ($script:LastBatterySummary.OnBatteryMs -gt 0 -or $script:LastBatterySummary.ScreenOnMs -gt 0)) {
+                if ($script:LastBatterySummary.OnBatteryMs -gt 0) { $sumSuf += (T ' · От зарядки: ') + (Format-BatteryDuration $script:LastBatterySummary.OnBatteryMs) }
+                if ($script:LastBatterySummary.ScreenOnMs -gt 0) { $sumSuf += (T ' · Экран: ') + (Format-BatteryDuration $script:LastBatterySummary.ScreenOnMs) }
+            }
             if ($presetId -ne 'all' -and $presetMatchedTotal -eq 0) {
-                Set-GuiText -Control $script:Gui.BatteryCount -RuText 'Строк: 0 (нет установленных из группы)'
+                Set-GuiText -Control $script:Gui.BatteryCount -RuText ('Строк: 0 (нет установленных из группы)' + $sumSuf)
             } else {
-                Set-GuiText -Control $script:Gui.BatteryCount -RuText ('Строк: ' + $grid.Rows.Count)
+                Set-GuiText -Control $script:Gui.BatteryCount -RuText ('Строк: ' + $grid.Rows.Count + $sumSuf)
             }
         } finally {
             $grid.ResumeLayout()
@@ -1046,11 +1068,7 @@ function Gui-FillBattery {
         return
     }
 
-    $usage = $script:Gui.BatteryUsage
-    if (-not $usage) { $usage = @() }
-    $map = @{}
-    foreach ($u in $usage) { $map[$u.Package] = $u.Mah }
-    $rows = @($script:ScanRows.Values | Where-Object { $_.Installed -and -not $_.Disabled } | Sort-Object @{ Expression = { if ($map.ContainsKey($_.Package)) { $map[$_.Package] } else { 0 } }; Descending = $true }, Name)
+    $rows = @($script:ScanRows.Values | Where-Object { $_.Installed -and -not $_.Disabled } | Sort-Object @{ Expression = { if ($map.ContainsKey($_.Package)) { $map[$_.Package] } else { 0 } }; Descending = $true }, @{ Expression = { if ($usageByPkg.ContainsKey($_.Package)) { $usageByPkg[$_.Package].FgMs } else { 0 } }; Descending = $true }, Name)
     $grid.SuspendLayout()
     try {
         $grid.Rows.Clear()
@@ -1059,9 +1077,12 @@ function Gui-FillBattery {
                 if (-not (Test-PackageMatchesPreset -Package $r.Package -Group $resolvedGroup)) { continue }
                 $presetMatchedTotal++
             }
+            $uEntry = $usageByPkg[$r.Package]
             $mah = 0.0
             if ($map.ContainsKey($r.Package)) { $mah = [double]$map[$r.Package] }
-            if ($filter -eq 0 -and $mah -le 0) { continue }
+            [int64]$fgMs = if ($uEntry -and $uEntry.PSObject.Properties['FgMs']) { [int64]$uEntry.FgMs } else { [int64]0 }
+            [int64]$cpuMs = if ($uEntry -and $uEntry.PSObject.Properties['CpuMs']) { [int64]$uEntry.CpuMs } else { [int64]0 }
+            if ($filter -eq 0 -and $mah -le 0 -and $fgMs -lt 1000) { continue }
             $st = Get-AppBatteryStatus -Package $r.Package -BatteryState $batState
             if ($statusFilter -eq 1 -and $st.Status -ne 'allowed') { continue }
             if ($statusFilter -eq 2 -and $st.Status -ne 'restricted') { continue }
@@ -1070,14 +1091,25 @@ function Gui-FillBattery {
                 $hay = (([string]$r.Name) + ' ' + ([string]$r.Package)).ToLowerInvariant()
                 if (-not $hay.Contains($needle)) { continue }
             }
-            $idx = $grid.Rows.Add($false, $r.Name, $r.Package, ('{0:N1}' -f $mah), $st.LabelRu, $r.Note)
+            if ($hasUsageCol) {
+                $uCell = if ($uEntry -and $uEntry.PSObject.Properties['FgMs']) { Format-BatteryUsageCell $uEntry } else { '—' }
+                $idx = $grid.Rows.Add($false, $r.Name, $r.Package, ('{0:N1}' -f $mah), $uCell, $st.LabelRu, $r.Note)
+                $grid.Rows[$idx].Cells['Usage'].Tag = [int64](($fgMs * 100000) + $cpuMs)
+            } else {
+                $idx = $grid.Rows.Add($false, $r.Name, $r.Package, ('{0:N1}' -f $mah), $st.LabelRu, $r.Note)
+            }
             $grid.Rows[$idx].Tag = $r.Package
             $grid.Rows[$idx].Cells['Mah'].Tag = $mah
         }
+        $sumSuf = ''
+        if ($script:LastBatterySummary -and ($script:LastBatterySummary.OnBatteryMs -gt 0 -or $script:LastBatterySummary.ScreenOnMs -gt 0)) {
+            if ($script:LastBatterySummary.OnBatteryMs -gt 0) { $sumSuf += (T ' · От зарядки: ') + (Format-BatteryDuration $script:LastBatterySummary.OnBatteryMs) }
+            if ($script:LastBatterySummary.ScreenOnMs -gt 0) { $sumSuf += (T ' · Экран: ') + (Format-BatteryDuration $script:LastBatterySummary.ScreenOnMs) }
+        }
         if ($presetId -ne 'all' -and $presetMatchedTotal -eq 0) {
-            Set-GuiText -Control $script:Gui.BatteryCount -RuText 'Строк: 0 (нет установленных из группы)'
+            Set-GuiText -Control $script:Gui.BatteryCount -RuText ('Строк: 0 (нет установленных из группы)' + $sumSuf)
         } else {
-            Set-GuiText -Control $script:Gui.BatteryCount -RuText ('Строк: ' + $grid.Rows.Count)
+            Set-GuiText -Control $script:Gui.BatteryCount -RuText ('Строк: ' + $grid.Rows.Count + $sumSuf)
         }
     } finally {
         $grid.ResumeLayout()
@@ -2463,11 +2495,12 @@ public class Op16Dpi {
 
     $batteryGrid = New-Grid
     New-GridColumn -Grid $batteryGrid -Name 'Pick' -Header '' -Weight 5 -Check
-    New-GridColumn -Grid $batteryGrid -Name 'Name' -Header 'Приложение' -Weight 28
-    New-GridColumn -Grid $batteryGrid -Name 'Package' -Header 'Пакет' -Weight 26
-    New-GridColumn -Grid $batteryGrid -Name 'Mah' -Header 'mAh' -Weight 9
-    New-GridColumn -Grid $batteryGrid -Name 'Mode' -Header 'Фон' -Weight 14
-    New-GridColumn -Grid $batteryGrid -Name 'Note' -Header 'Примечание' -Weight 18
+    New-GridColumn -Grid $batteryGrid -Name 'Name' -Header 'Приложение' -Weight 26
+    New-GridColumn -Grid $batteryGrid -Name 'Package' -Header 'Пакет' -Weight 23
+    New-GridColumn -Grid $batteryGrid -Name 'Mah' -Header 'mAh' -Weight 8
+    New-GridColumn -Grid $batteryGrid -Name 'Usage' -Header 'Время' -Weight 12
+    New-GridColumn -Grid $batteryGrid -Name 'Mode' -Header 'Фон' -Weight 12
+    New-GridColumn -Grid $batteryGrid -Name 'Note' -Header 'Примечание' -Weight 14
     $batteryGrid.Add_SortCompare({
         param($sender, $e)
         if ($e.Column.Name -eq 'Mah') {
@@ -2475,6 +2508,12 @@ public class Op16Dpi {
             if ($sender.Rows[$e.RowIndex1].Cells['Mah'].Tag -ne $null) { $m1 = [double]$sender.Rows[$e.RowIndex1].Cells['Mah'].Tag }
             if ($sender.Rows[$e.RowIndex2].Cells['Mah'].Tag -ne $null) { $m2 = [double]$sender.Rows[$e.RowIndex2].Cells['Mah'].Tag }
             $e.SortResult = $m1.CompareTo($m2)
+            $e.Handled = $true
+        } elseif ($e.Column.Name -eq 'Usage') {
+            [int64]$u1 = 0; [int64]$u2 = 0
+            if ($sender.Rows[$e.RowIndex1].Cells['Usage'].Tag -ne $null) { $u1 = [int64]$sender.Rows[$e.RowIndex1].Cells['Usage'].Tag }
+            if ($sender.Rows[$e.RowIndex2].Cells['Usage'].Tag -ne $null) { $u2 = [int64]$sender.Rows[$e.RowIndex2].Cells['Usage'].Tag }
+            $e.SortResult = $u1.CompareTo($u2)
             $e.Handled = $true
         }
     })
