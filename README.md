@@ -13,9 +13,9 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0d1612?style=flat-square&labelColor=080d0b" alt="MIT License"></a>
 </p>
 
-Деблоатер и глобализатор CN-прошивок Android под Windows с точками восстановления (`ColorOS`, `OxygenOS`, `Realme UI`, `HyperOS`, `MIUI`, `OriginOS`, `FuntouchOS`, `One UI`, `Pixel` и кастомные ROM). Основной набор работает без root и перепрошивки. Прежнее название `OnePlus16-Toolkit`, старые ссылки автоматически ведут сюда.
+Обратимый деблоатер и глобализатор CN-прошивок Android под Windows с точками восстановления (`ColorOS`, `OxygenOS`, `Realme UI`, `HyperOS`, `MIUI`, `OriginOS`, `FuntouchOS`, `One UI`, `Pixel`, кастомные ROM). Основной набор работает через ADB без root и без перепрошивки. Прежнее название `OnePlus16-Toolkit`, старые ссылки перенаправляются сюда автоматически.
 
-Запуск в один клик через нативный лаунчер `AndroidToolkit.exe` (исходник в `tools\ToolkitLauncher.cs`, без консоли) или `Start.cmd` / `toolkit.cmd`. Интерфейс RU и EN, светлая и тёмная темы, шрифты [Medeo Sans и Medeo Mono](https://github.com/DNFDEVS/medeo-font) (SIL OFL 1.1).
+Запуск в один клик через нативный лаунчер `AndroidToolkit.exe` (исходник в `tools\ToolkitLauncher.cs`, без консольного окна) или через `Start.cmd` / `toolkit.cmd`. Интерфейс на русском и английском, светлая и тёмная темы, шрифты [Medeo Sans и Medeo Mono](https://github.com/DNFDEVS/medeo-font) (SIL OFL 1.1).
 
 <table>
   <tr>
@@ -40,17 +40,17 @@
   </tr>
 </table>
 
-## Быстрый старт
+## Быстрый старт и требования
 
-Вписывать код никуда не нужно: основные действия вынесены в кнопки окна.
+Нужны Windows 10 или 11, PowerShell 5.1 и отладка по USB. Вписывать код не нужно: основные операции вынесены в кнопки окна.
 
-1. **Скачайте архив:** откройте [Releases](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest) → **Assets** → **`Android-CN-To-Global-Toolkit-*.zip`** (зелёная кнопка Code и Source code не нужны).
-2. **Распакуйте** в папку без кириллицы и пробелов, например `C:\Android-CN-To-Global-Toolkit`.
-3. **Телефон:** Настройки → Об устройстве → Версия → 7 нажатий на «Номер версии» → Для разработчиков → включите **«Отладка по USB»**. Подключите кабель (режим «Передача файлов», на ColorOS 17 может называться **«USB-модем»**) и подтвердите отладку с галочкой «Всегда разрешать».
-4. **На ПК:** запустите **`AndroidToolkit.exe`** (или `Start.cmd`), согласитесь скачать официальный Google `platform-tools` (~7 МБ), затем нажмите **«Найти» → «Анализировать» → «Мастер первого запуска»**.
-5. **Новый телефон настраивайте до переноса данных** и входа в аккаунты. При сбое вкладка **«Откат»** вернёт исходное состояние.
+1. **Скачайте архив:** откройте [Releases](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest) → **Assets** → **`Android-CN-To-Global-Toolkit-*.zip`** (зелёная кнопка Code и архивы Source code не нужны).
+2. **Распакуйте** в папку без кириллицы и пробелов, например `C:\Android-CN-To-Global-Toolkit`. Программа работает портативно без установки и записи в реестр.
+3. **Подготовьте телефон:** Настройки → Об устройстве → Версия → 7 нажатий на «Номер версии» → Для разработчиков → включите **«Отладка по USB»** (на Xiaomi также нужны тумблеры настроек безопасности и установки через USB, см. `docs\REQUIREMENTS.md`). Подключите кабель (режим «Передача файлов», на ColorOS 17 может называться **«USB-модем»**) и подтвердите запрос с галочкой «Всегда разрешать».
+4. **Запустите на ПК:** откройте **`AndroidToolkit.exe`** (или `Start.cmd`). В ZIP нет `platform-tools`, поэтому при первом запуске окно само предложит скачать официальный Google ADB (~7 МБ) в папку `platform-tools\`. Для CLI без GUI `adb.exe` нужно положить вручную или добавить в `PATH`.
+5. **Настройка:** нажмите **«Найти» → «Анализировать» → «С чего начать (мастер)»**. Новый телефон лучше очищать и глобализовать до входа в аккаунты и переноса данных.
 
-Если Windows SmartScreen ругается на неподписанный `AndroidToolkit.exe`, запустите `Start.cmd` или клонируйте репозиторий (`git clone` не ставит метку Mark-of-the-Web):
+Если Windows SmartScreen ругается на неподписанный `AndroidToolkit.exe`, запустите `Start.cmd` или клонируйте репозиторий через Git (`git clone` не ставит метку Mark-of-the-Web):
 
 ```powershell
 git clone https://github.com/Faferer/Android-CN-To-Global-Toolkit.git
@@ -58,51 +58,74 @@ cd Android-CN-To-Global-Toolkit
 .\Start.cmd
 ```
 
-При запрете локальных скриптов: `Set-ExecutionPolicy -Scope Process Bypass; .\Start.cmd`. Подробнее о SmartScreen и проверке релизов написано в **[Антивирус и запуск без ZIP](docs/wiki/10-antivirus.md)**, контрольные суммы проверяются через `gh attestation verify Android-CN-To-Global-Toolkit-*.zip --repo Faferer/Android-CN-To-Global-Toolkit` и `Get-FileHash`.
+При запрете локальных скриптов: `Set-ExecutionPolicy -Scope Process Bypass; .\Start.cmd`. Подробности о SmartScreen и проверке релизов описаны в **[Антивирус и запуск без ZIP](docs/wiki/10-antivirus.md)**, контрольные суммы и подпись проверяются через `gh attestation verify Android-CN-To-Global-Toolkit-*.zip --repo Faferer/Android-CN-To-Global-Toolkit` и `Get-FileHash`.
 
 ## Что умеет тулкит
 
-**Очистка, пресеты и откат.** Отключает и убирает лишние предустановленные пакеты, защищая активную клавиатуру, роли по умолчанию (лаунчер, SMS, звонки, браузер), System UI, GMS и критичные службы Xiaomi. Перед каждой операцией сохраняется точка восстановления (`appops`, настройки, батарея, статус пакетов) и APK сторонних программ. Программа перечитывает список пакетов после применения и сверяет фактический результат; детали в `docs\SAFETY.md`.
+**Очистка и пресеты.** Отключает и удаляет предустановленный софт, защищая активную клавиатуру, роли по умолчанию (рабочий стол, SMS, звонки, браузер, ассистент), System UI, GMS и критичные сервисы Xiaomi. Поддерживается экспорт и импорт своих пресетов (`profiles\*.json`).
 
-**Уведомления, Пуш-буст и батарея.** На ColorOS и HyperOS тулкит открывает системный экран каждого приложения (`am start` + `uiautomator`), включает каналы/звук и перепроверяет через `dumpsys`. Есть фильтры по 14 категориям (`ru_all`, банки РФ, мессенджеры, Госуслуги, VPN), **CN Пуш-буст** (`pushboost`: фон и Doze для GMS без `CrossProfileTestApp`, отключение `phantom_procs` и `use_freezer`), аудит неиспользуемых программ (`unused`), живые фоновые сервисы и массовые профили батареи.
+**Уведомления, Пуш-буст и батарея.** Настройка уведомлений и звука по каналам через штатные экраны Android (`am start` + `uiautomator`) с проверкой по `dumpsys`. Есть фильтры по 14 группам программ (`ru_all`, Банки РФ, Мессенджеры, Госуслуги, VPN), фильтр по статусу («Разрешено / Запрещено»), **CN Пуш-буст** (`pushboost`: белый список GMS/Doze без `CrossProfileTestApp`, отключение `phantom_procs` и `use_freezer`), аудит неиспользуемых приложений (`unused`), живые фоновые процессы и профили батареи.
 
-**Глобализация и рекламорезка.** Чеклист из 11 твиков глобализации, умная рекламорезка `smartads` (отключает рекламные флаги, ad-SDK и маркетинговые каналы уведомлений на ColorOS, HyperOS, OriginOS, MagicOS и One UI без удаления магазина и браузера), переназначение ролей на Google, NFC-приоритет (Mir Pay / SberPay), анимации `0.5x`, максимальная частота экрана из `dumpsys display` и Wi-Fi ADB в один клик.
+**Глобализация и антиреклама.** Чеклист из 12 твиков глобализации, умная рекламорезка `smartads` (отключает рекламные флаги, ad-SDK и маркетинговые каналы уведомлений на ColorOS, HyperOS, OriginOS, MagicOS и One UI, оставляя Магазин и Браузер), переназначение ролей на Google, приоритет NFC-оплаты (Mir Pay / SberPay / T-Pay), анимации `0.5x`, повышенная герцовка экрана по `dumpsys display` и Wi-Fi ADB TCP/5555 в один клик.
 
-**Каталог, APK, бэкап и Root.** Каталог из 64+ программ с поиском по F-Droid, IzzyOnDroid и GitHub (GCam Hub, LSPosed-модули, Morphe, VPN), анализатор бинарного `AndroidManifest.xml` и подписи SHA-256 перед установкой, поддержка `.apk` / `.apks` / `.apkm` / `.xapk`, запуск **Shizuku** без root, перенос программ между телефонами, инкрементальный бэкап `DCIM/Pictures/Documents/Download` и вкладка `Root` (конструктор модуля, Overlay, Qualcomm EFS, ARB-чекер OnePlus, `romwatch`).
+**Каталог, APK, перенос и Root.** Каталог из 64+ программ с живым поиском по F-Droid, IzzyOnDroid и GitHub (GCam Hub, LSPosed-модули, Morphe, Morphe Desktop `.jar`, VPN), анализатор бинарного `AndroidManifest.xml` и подписи SHA-256 перед установкой, поддержка `.apk` / `.apks` / `.apkm` / `.xapk` с обходом `Streamed Install`, запуск **Shizuku** по ADB без root, перенос со старого телефона (rootless APK/Split/OBB или `/data/data` при `su`), инкрементальный бэкап `DCIM/Pictures/Documents/Download` и вкладка `Root` (конструктор модуля, Overlay, Qualcomm EFS, ARB-чекер OnePlus, `romwatch`).
 
 > [!WARNING]
-> **Программа меняет настройки телефона. Используйте её на свой страх и риск.** Подробности в `docs\DISCLAIMER.md`. Перед началом сделайте резервную копию важных данных.
+> **Программа меняет системные настройки и состояние пакетов. Используйте её на свой страх и риск.** Подробности в `docs\DISCLAIMER.md`. Перед работой сделайте резервную копию важных данных.
+
+## Как устроена очистка и откат
+
+Тулкит читает реальное состояние устройства: какие пакеты стоят в профиле владельца (`user 0`), что лежит в `/my_preload/del-app/`, какие приложения системные и какие отключены. Установленные пользователем программы в пакетный план очистки никогда не попадают.
+
+В списках есть признак `recommend`:
+- **Рекомендованные (`recommend = 1`):** можно безопасно отключать пачкой.
+- **Ручные (`recommend = 0`):** убираются только осознанно по одному (клавиатуры, Alipay, WeChat, UnionPay, будильник, калькулятор, погода, галерея).
+
+Перед любыми правками создаётся точка восстановления (статус пакетов, `settings`, `appops`, белый список батареи), а перед удалением стороннего приложения сохраняется копия APK. Если копия не сохранилась, программа не удаляет пакет. После применения список пакетов перечитывается заново: откат выполняется кнопками на вкладке **«Откат»** или командами `restore -Point latest`, `restore -All` и `restore -Factory` (разрешения уведомлений на некоторых прошивках программа перечисляет для ручной проверки). Подробности в `docs\SAFETY.md`.
+
+На **Android 17** некоторые защищённые системные пакеты (например, `com.heytap.market`, `com.opos.ads`, `com.oplus.pay`) прошивка не даёт отключить по ADB без root и возвращает `new state: default`. Программа помечает их как пропущенные защитой прошивки, это нормальное ограничение Android без root.
+
+## Уведомления, батарея и герцовка
+
+ColorOS, HyperOS и OriginOS режут фон и пуши отдельно от стандартного разрешения Android. Во время настройки на вкладке **«Уведомления»** экран телефона должен быть разблокирован: тулкит сам открывает экран уведомлений нужного приложения, включает каналы и проверяет результат. Новичкам удобнее сразу выбрать слева готовый шаблон (**Мессенджеры**, **Банки РФ**, **Госуслуги**) и не трогать системные пакеты.
+
+В разделе **«Твики экрана и герцовки»** кнопка максимальной частоты берёт верхний системный режим из `dumpsys display` (`peak_refresh_rate`). Если на устройстве вроде OnePlus 16 системный интерфейс работает до **165 Гц**, а **185 Гц** прошивка открывает только внутри поддерживаемых игр, перезагрузка или ADB без root 185 Гц для всего интерфейса не включат.
 
 ## Поддерживаемые устройства
 
+Программа сама определяет модель, прошивку и регион и выводит реальные ключи настроек подключённого телефона через `toolkit.cmd caps`.
+
 | Устройство | Прошивка | Статус |
 |---|---|---|
-| OnePlus 16 (PYB110) | ColorOS 17 / Android 17 | Проверено: анализ, очистка, глобализация, уведомления |
-| Другие OnePlus, OPPO, realme | ColorOS / OxygenOS / Realme UI | Списки пакетов семейства, на модели не запускалось |
-| vivo / iQOO | OriginOS 7 / FuntouchOS | Списки пакетов семейства, на модели не запускалось |
-| Xiaomi, Redmi, POCO | HyperOS 3, MIUI | Списки пакетов семейства, на модели не запускалось |
-| Samsung Galaxy | One UI | Не проверялось на модели |
-| Любые | LineageOS, crDroid и кастомы | Базовые функции, на модели не запускалось |
-| Остальные Android | Любая | Анализ, установка APK и отчёт |
+| OnePlus 16 (PYB110) | ColorOS 17 / Android 17 | Проверено автором: анализ, очистка, глобализация, уведомления, пуш-буст |
+| OnePlus EB2103 | OxygenOS / ColorOS | Калибровано и проверено |
+| vivo / iQOO | OriginOS 7 / FuntouchOS | Проверено ([@SteelFr0st](https://github.com/SteelFr0st), PR #2, #3, #5): очистка, уведомления, AOD, пуш-буст, NFC и рекламорезка |
+| Samsung Galaxy | One UI (включая 9.0) | Калибровано и проверено: SmartAds (AppCloud/Knox), уведомления, неиспользуемые, защита пакетов и APK |
+| Другие OnePlus, OPPO, realme | ColorOS / OxygenOS / Realme UI | Списки пакетов и правила семейства; проверьте ключи через `toolkit.cmd caps` |
+| Xiaomi, Redmi, POCO | HyperOS 3 / MIUI | Списки пакетов и правила семейства; проверьте ключи через `toolkit.cmd caps` |
+| Любые | LineageOS, crDroid и кастомы | Базовые функции, перенос, `romwatch` и установка APK |
+| Остальные Android | любая | Анализ, установка APK, бэкап медиа и отчёт |
 
-Реальные возможности подключённого телефона показывает `toolkit.cmd caps`. Базы лежат в `config\packages.csv`, `config\packages-xiaomi.csv` и `config\packages-vivo.csv`. Программы, установленные вручную, в пакетный план не попадают. Подробные требования и нюансы Xiaomi / Android 17 описаны в `docs\REQUIREMENTS.md`.
+Списки пакетов разделены по семействам (`config\packages.csv`, `config\packages-xiaomi.csv`, `config\packages-vivo.csv`), а китайские сторонние пакеты подставляются только на CN-прошивках.
 
-## Вики и документация
+## Вики, камеры и ColorOS-моды
 
-Полное руководство лежит в `docs\HOWTO.md`, а **[Вики для новичков](docs/wiki/README.md)** разбирает все сценарии по пунктам:
+Подробная справка лежит в `docs\HOWTO.md` и **[Вики для новичков](docs/wiki/README.md)**:
+- **[С нуля: скачать, подключить и запустить](docs/wiki/00-start-here.md)** и **[Словарь (ADB, Shizuku, Root, ARB, Zygisk)](docs/wiki/01-glossary-root-and-adb.md)**
+- **[Локальное OTA](docs/wiki/02-local-ota-and-updates.md)**, **[ColorOS 17 и ColorGoogle](docs/wiki/03-coloros-17-and-colorgogle.md)**, **[Plus Key и Circle to Search](docs/wiki/07-pluskey-and-circle.md)**
+- **[Перенос данных и Root](docs/wiki/04-migration-and-root-guide.md)**, **[vivo OriginOS](docs/wiki/05-vivo-originos-guide.md)**, **[Morphe (YouTube и Reddit)](docs/wiki/06-morphe-youtube-reddit.md)**
+- **[Если что-то сломалось](docs/wiki/08-troubleshooting.md)**, **[Справочник CLI](docs/wiki/09-cli-reference.md)**, **[Антивирус и запуск без ZIP](docs/wiki/10-antivirus.md)**
 
-- [С нуля: скачать, подключить и запустить](docs/wiki/00-start-here.md) и [Словарь (ADB, Shizuku, Root, ARB, Zygisk)](docs/wiki/01-glossary-root-and-adb.md)
-- [Локальное OTA](docs/wiki/02-local-ota-and-updates.md), [ColorOS 17 и ColorGoogle](docs/wiki/03-coloros-17-and-colorgogle.md), [Plus Key и Circle to Search](docs/wiki/07-pluskey-and-circle.md)
-- [Перенос данных и Root](docs/wiki/04-migration-and-root-guide.md), [vivo OriginOS](docs/wiki/05-vivo-originos-guide.md), [Morphe (YouTube / Reddit)](docs/wiki/06-morphe-youtube-reddit.md)
-- [Если что-то сломалось](docs/wiki/08-troubleshooting.md), [Справочник CLI](docs/wiki/09-cli-reference.md), [Антивирус и запуск без ZIP](docs/wiki/10-antivirus.md)
-- Камеры ([гайд](docs/camera/README.md) и [ссылки по моделям](docs/camera/links.md)) и [root/LSPosed-моды для ColorOS](docs/coloros-mods.md)
+**Камеры (GCam / LMC / AGC / OpenCamera).** Отдельная подборка с конфигами лежит в [docs/camera/README.md](docs/camera/README.md) и [docs/camera/links.md](docs/camera/links.md): для OnePlus/OPPO/realme обычно подходят LMC 8.4 R18 или AGC 9.6 / BSG 9.7 (сборка `aweme` для всех модулей; на OnePlus 16 как отправную точку берите конфиг от OnePlus 13/13R), для Samsung пакеты `_ruler`/`_scan3d`/`_samsung`, для MediaTek чаще выручают GCam Go, OpenCamera (RAW) или сток.
+
+**ColorOS-моды (Root / LSPosed).** Разбор **LuckyTool**, **FCMFix**, **Status C17**, **Color lyric**, **ColorOS Globalizer**, **COUI-Kit** и **PUI Themed** вынесен в [docs/coloros-mods.md](docs/coloros-mods.md). Это root/LSPosed-моды для продвинутых пользователей: перед установкой обязательны понимание рисков и откат через Safe Mode.
 
 ## Команды CLI
 
 ```text
 toolkit.cmd gui                         открыть окно
 toolkit.cmd check                       сведения о телефоне и прошивке
-toolkit.cmd caps [-Json]                root, модули, Zygisk, SUSFS, ядро, settings
+toolkit.cmd caps [-Json]                root, модули, Zygisk, SUSFS, ядро, ключи settings
 toolkit.cmd plan [-Tier 1,2]            показать безопасный план очистки
 toolkit.cmd debloat [-Apply] [-Yes]     применить план
 toolkit.cmd restore -Point latest       откат к последней точке
@@ -113,7 +136,7 @@ toolkit.cmd smartads [-Apply]           умная рекламорезка (Col
 <details>
 <summary>Все остальные команды CLI, тесты и структура файлов</summary>
 
-При подключении нескольких телефонов добавляйте `-Serial <id>`.
+При подключении нескольких устройств добавляйте `-Serial <id>`.
 
 ```text
 toolkit.cmd scan                        анализ и снимок в reports\
@@ -131,8 +154,8 @@ toolkit.cmd freeze / unfreeze <pkg>     отключить или включит
 toolkit.cmd notify [-Package a,b | -All3rd | -Mute]   уведомления и каналы
 toolkit.cmd battery [-Apply -Package a] расход и режим «Без ограничений»
 toolkit.cmd ads [-Apply] [-Remove]      реклама и телеметрия (ColorOS / Xiaomi)
-toolkit.cmd autostart                   экран автозапуска Xiaomi
-toolkit.cmd globalize [-Apply]          безопасная глобализация ColorOS
+toolkit.cmd autostart                   экран автозапуска Xiaomi / OriginOS
+toolkit.cmd globalize [-Apply]          безопасная глобализация ColorOS / OriginOS
 toolkit.cmd apkcheck                    отключить китайскую проверку APK
 toolkit.cmd nfc                         приоритет NFC-оплаты (Mir Pay / SberPay)
 toolkit.cmd edgelight [-Action status|enable|disable|backup|restore|restartui]
@@ -159,7 +182,7 @@ toolkit.cmd unused [-Days 30] [-All]    давно неиспользуемые 
 toolkit.cmd support [-Package a]        диагностический бандл для issue
 ```
 
-Тесты на имитации `adb` (без телефона): `powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1`. Для добавления поддержки своей прошивки положите профиль в `profiles\`, а шаблоны issue находятся в `.github\ISSUE_TEMPLATE\`.
+Тесты на имитации `adb` (без подключённого телефона): `powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1`. Для добавления поддержки своей модели положите JSON-профиль в `profiles\`, а шаблоны баг-репортов находятся в `.github\ISSUE_TEMPLATE\`.
 
 ```text
 AndroidToolkit.exe   нативный GUI-лаунчер со своей иконкой (без консоли)
@@ -180,7 +203,7 @@ tests\               тесты на имитации adb
 
 ## Поддержка, благодарности и лицензия
 
-Проект бесплатный с открытым кодом (**MIT**, [LICENSE](LICENSE)). Поддержка добровольная, помогает покупать тестовые устройства и проверять прошивки: [Boosty](https://boosty.to/faferer), подробности в [docs/DONATE.md](docs/DONATE.md).
+Проект бесплатный с открытым кодом (**MIT**, [LICENSE](LICENSE)). Поддержка добровольная и помогает покупать тестовые устройства и проверять новые прошивки: [Boosty](https://boosty.to/faferer), подробности в [docs/DONATE.md](docs/DONATE.md).
 
 <details>
 <summary>Крипта: BTC, USDT (TRC-20), SOL</summary>
@@ -194,7 +217,7 @@ tests\               тесты на имитации adb
 <sub>Проверяйте сеть перед отправкой: TRC-20 и ERC-20 несовместимы.</sub>
 </details>
 
-- [Denis (@SteelFr0st)](https://github.com/SteelFr0st): поддержка `vivo OriginOS 7 / Android 17` ([PR #2](https://github.com/Faferer/Android-CN-To-Global-Toolkit/pull/2)), шаблоны приложений и фильтры уведомлений/батареи ([PR #3](https://github.com/Faferer/Android-CN-To-Global-Toolkit/pull/3)).
+- [Denis (@SteelFr0st)](https://github.com/SteelFr0st): поддержка `vivo OriginOS 7 / Android 17` ([PR #2](https://github.com/Faferer/Android-CN-To-Global-Toolkit/pull/2)), шаблоны приложений и фильтры уведомлений/батареи ([PR #3](https://github.com/Faferer/Android-CN-To-Global-Toolkit/pull/3)), расширение vivo/шаблонов ([PR #5](https://github.com/Faferer/Android-CN-To-Global-Toolkit/pull/5)).
 - Проекты, на которые опирается или которые скачивает по запросу тулкит: [Tsifrokayf/ColorOS-Globalizer](https://github.com/Tsifrokayf/ColorOS-Globalizer), [RemuruSama/OTA-Pulse](https://github.com/RemuruSama/OTA-Pulse), [komi-store/komi-store](https://github.com/komi-store/komi-store), [joeyandu/ColorGoogle](https://github.com/joeyandu/ColorGoogle), [PerformanC/ReZygisk](https://github.com/PerformanC/ReZygisk), [krilikd-factory/KriZygisk](https://github.com/krilikd-factory/KriZygisk), [Sulisong/OnePlus16-Jailbreak](https://github.com/Sulisong/OnePlus16-Jailbreak), [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku), [samolego/Canta](https://github.com/samolego/Canta), [ImranR98/Obtainium](https://github.com/ImranR98/Obtainium), [localsend/localsend](https://github.com/localsend/localsend), [JingMatrix/LSPosed](https://github.com/JingMatrix/LSPosed), [luckyzyx/LuckyTool](https://github.com/luckyzyx/LuckyTool).
 
 Справка для поиска и ИИ: [`llms.txt`](llms.txt) · [`llms-full.txt`](llms-full.txt) · Не связан с производителями смартфонов.

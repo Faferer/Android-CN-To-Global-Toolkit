@@ -448,9 +448,10 @@ function Invoke-DebloatPlan {
         try { $script:CurrentPlanHasRoot = [bool](Test-DeviceRoot) } catch { $script:CurrentPlanHasRoot = $false }
         $installed = if ($snap -and $snap.PSObject.Properties['Installed'] -and $snap.Installed) { $snap.Installed } else { Get-PackageSet }
         $disabled  = if ($snap -and $snap.PSObject.Properties['Disabled']  -and $snap.Disabled)  { $snap.Disabled }  else { Get-PackageSet @('-d') }
-        $done    = New-Object System.Collections.Generic.List[object]
-        $failed  = New-Object System.Collections.Generic.List[object]
-        $skipped = New-Object System.Collections.Generic.List[object]
+        $done      = New-Object System.Collections.Generic.List[object]
+        $failed    = New-Object System.Collections.Generic.List[object]
+        $skipped   = New-Object System.Collections.Generic.List[object]
+        $protected = New-Object System.Collections.Generic.List[object]
         $removedLog = Join-Path $script:LogsDir ('removed-' + $script:DeviceHash + '-' + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss') + '.txt')
 
         foreach ($s in $Steps) {
@@ -576,9 +577,16 @@ function Invoke-DebloatPlan {
                 Ok ($label + ' — ' + (Format-Action $action))
             } catch {
                 $errText = $_.Exception.Message
-                Write-Journal 'failed' $p $action '' $errText
-                $failed.Add([pscustomobject]@{ Package = $label; Error = (Format-AdbError $errText) })
-                Bad ($label + ' — ' + (Format-AdbError $errText))
+                $isOemProtected = (-not $script:CurrentPlanHasRoot) -and ($errText -match 'new state:\s*default')
+                if ($isOemProtected) {
+                    Write-Journal 'skipped' $p $action 'default' 'Защищено прошивкой (нужен root)'
+                    $protected.Add([pscustomobject]@{ Package = $label; Error = (Format-AdbError $errText) })
+                    Say ($label + ' — ' + (T 'пропущено (защищено прошивкой без root)'))
+                } else {
+                    Write-Journal 'failed' $p $action '' $errText
+                    $failed.Add([pscustomobject]@{ Package = $label; Error = (Format-AdbError $errText) })
+                    Bad ($label + ' — ' + (Format-AdbError $errText))
+                }
             }
         }
 
@@ -608,15 +616,17 @@ function Invoke-DebloatPlan {
         }
         Say ''
         $script:LastPlanSummary = [pscustomobject]@{
-            Total    = $Steps.Count
-            Verified = $verified.Count
-            Skipped  = $skipped.Count
-            Failed   = $failed.Count
+            Total     = $Steps.Count
+            Verified  = $verified.Count
+            Skipped   = $skipped.Count
+            Protected = $protected.Count
+            Failed    = $failed.Count
         }
-        Ok ('Выполнено и проверено: ' + $verified.Count + ' из ' + $Steps.Count)
-        if ($skipped.Count -gt 0) { Say ('Пропущено (уже отсутствуют): ' + $skipped.Count) }
+        Ok ((T 'Выполнено и проверено: ') + $verified.Count + (T ' из ') + $Steps.Count)
+        if ($skipped.Count -gt 0) { Say ((T 'Пропущено (уже отсутствуют): ') + $skipped.Count) }
+        if ($protected.Count -gt 0) { Say ((T 'Пропущено (защищено прошивкой без root — это не ошибка): ') + $protected.Count) }
         if ($failed.Count -gt 0) {
-            Warn ('Не удалось: ' + $failed.Count)
+            Warn ((T 'Не удалось: ') + $failed.Count)
             foreach ($f in $failed) { Warn ('  ' + $f.Package + ' — ' + $f.Error) }
         }
         if (Test-Path -LiteralPath $removedLog) { Say ('Журнал удаления: ' + $removedLog) }

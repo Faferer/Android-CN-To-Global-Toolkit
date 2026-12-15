@@ -727,21 +727,29 @@ function Invoke-DisplayTweaks {
                 return
             }
             if ($caps.MaxHz -gt 0 -and $hzInt -gt $caps.MaxHz) {
-                Warn ('Запрошено ' + $hzInt + ' Гц, но матрица поддерживает максимум ' + $caps.MaxHz + ' Гц. Ставлю ' + $caps.MaxHz + ' Гц.')
+                Warn ((T 'Запрошено ') + $hzInt + (T ' Гц, но системный потолок дисплея по dumpsys display равен ') + $caps.MaxHz + (T ' Гц (более высокие игровые частоты, например 185 Гц, прошивка открывает только для поддерживаемых игр). Ставлю ') + $caps.MaxHz + (T ' Гц.'))
                 $targetHz = [string]$caps.MaxHz
             }
             $snap = $null
             try { $snap = New-RestorePoint -Reason 'display-maxhz' } catch { }
             $hzSettings = @(
-                @{ Ns = 'system'; Key = 'min_refresh_rate'; Val = $targetHz }
                 @{ Ns = 'system'; Key = 'peak_refresh_rate'; Val = $targetHz }
             )
             if ($caps.Profile -and $caps.Profile.IsVivo) {
                 $hzSettings += @{ Ns = 'global'; Key = 'vivo_screen_refresh_rate_mode'; Val = $targetHz }
             }
             Set-SettingsSafe $hzSettings
-            $supTxt = if ($caps.Rates.Count -gt 0) { ' (матрица: ' + ($caps.Rates -join '/') + ' Гц)' } else { '' }
-            Ok ('Установлена максимальная герцовка: ' + $targetHz + ' Гц' + $supTxt + ' [Постоянно, LTPO/режим энергосбережения может снижать в простое].')
+            try {
+                $minRes = Set-ToolSetting -Namespace 'system' -Key 'min_refresh_rate' -Value $targetHz
+                Ok ('  system/min_refresh_rate = ' + $minRes)
+            } catch {
+                Say '  system/min_refresh_rate не используется на этой версии прошивки (достаточно peak_refresh_rate).'
+            }
+            $supTxt = if ($caps.Rates.Count -gt 0) { ' (' + (T 'матрица: ') + ($caps.Rates -join '/') + ' ' + (T 'Гц') + ')' } else { '' }
+            Ok ((T 'Установлена максимальная герцовка: ') + $targetHz + ' ' + (T 'Гц') + $supTxt + (T ' [Постоянно, LTPO/режим энергосбережения может снижать в простое].'))
+            if ($caps.Profile -and $caps.Profile.IsColorOs) {
+                Say '  Примечание: повышенные игровые частоты (например 185 Гц) прошивка открывает только внутри поддерживаемых игр — перезагрузка и ADB без root не включают их в интерфейсе.'
+            }
             if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
         }
         'autohz' {

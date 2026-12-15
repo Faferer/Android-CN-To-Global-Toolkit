@@ -842,7 +842,7 @@ function Gui-UpdatePresetHints {
         if ($nid -ne 'all' -and $gMap.ContainsKey($nid)) {
             Set-GuiText -Control $script:Gui.NotifyPresetHint -RuText (Format-PresetRecommendation -Group $gMap[$nid] -Scope 'notify')
         } else {
-            Set-GuiText -Control $script:Gui.NotifyPresetHint -RuText 'Выберите группу приложений или статус'
+            Set-GuiText -Control $script:Gui.NotifyPresetHint -RuText 'Совет: выберите шаблон (Мессенджеры, Банки РФ) — системным пакетам пуши не нужны'
         }
     }
 
@@ -1305,6 +1305,7 @@ function Gui-FillOverview {
             Append-RichJournalLine -Box $box -Text (T '◆ ПОДСКАЗКА') -Color $th.Accent -Bold
             Append-RichJournalLine -Box $box -Text (T '  • Перед применением всегда смотрите план на вкладке «Очистка».') -Color $th.TextDim
             Append-RichJournalLine -Box $box -Text (T '  • Любое действие можно откатить: вкладка «Откат» или restore -All.') -Color $th.TextDim
+            Append-RichJournalLine -Box $box -Text (T '  • Сообщения «state: default» / «защищено прошивкой» — не поломка, а ограничение Android без root.') -Color $th.TextDim
             Append-RichJournalLine -Box $box -Text (T '  • Границу между вкладками и Живым журналом можно двигать мышью.') -Color $th.TextDim
             $box.SelectionStart = 0
             $box.ScrollToCaret()
@@ -2213,7 +2214,7 @@ public class Op16Dpi {
 
     $notifyPresetHint = New-Object System.Windows.Forms.Label
     $notifyPresetHint.AutoSize = $true
-    $notifyPresetHint.Text = 'Выберите группу приложений или статус'
+    $notifyPresetHint.Text = 'Совет: выберите шаблон (Мессенджеры, Банки РФ) — системным пакетам пуши не нужны'
     $notifyPresetHint.Margin = New-Object Windows.Forms.Padding((S 6), (S 9), 0, (S 4))
     $barNotifyBottom.Controls.Add($notifyPresetHint)
     $script:Gui.NotifyPresetHint = $notifyPresetHint
@@ -4265,7 +4266,21 @@ function Gui-ApplyNotify {
     }
     $packages = @(Get-CheckedPackages -Grid $script:Gui.NotifyGrid)
     if ($packages.Count -eq 0) { $null = Show-Msg 'Отметьте приложения.', 'Нет выбора', 'OK', 'Information'; return }
-    $ans = Show-Msg ('Приложений: ' + $packages.Count + '. Экран телефона должен быть разблокирован. Продолжить?'), 'Уведомления', 'YesNo', 'Question'
+    if ($Mute) {
+        $critSet = @('com.android.vending', 'com.google.android.gms', 'com.coloros.alarmclock', 'com.android.deskclock', 'com.android.mms', 'com.android.dialer', 'com.oplus.sos', 'com.google.android.apps.messaging', 'com.whatsapp', 'org.telegram.messenger')
+        $critHits = @($packages | Where-Object { $_ -in $critSet })
+        if ($packages.Count -gt 10 -or $critHits.Count -gt 0) {
+            $critNote = if ($critHits.Count -gt 0) { "`r`n" + (T 'Задеты важные приложения: ') + (($critHits | Select-Object -First 6) -join ', ') } else { '' }
+            $warnMsg = (T 'ВНИМАНИЕ: вы выбрали «Выключить выбранные» сразу для ') + $packages.Count + (T ' приложений.') + $critNote + "`r`n`r`n" + (T 'Эти программы перестанут присылать уведомления. Если хотели настроить пуши, нажмите «Нет» и выберите «Включить выбранные». Точно выключить?')
+            $ans = Show-Msg $warnMsg, 'Уведомления', 'YesNo', 'Warning'
+        } else {
+            $ans = Show-Msg ((T 'ВЫКЛЮЧИТЬ уведомления для ') + $packages.Count + (T ' приложений?')), 'Уведомления', 'YesNo', 'Question'
+        }
+    } elseif ($packages.Count -ge 20) {
+        $ans = Show-Msg ((T 'Включить уведомления и звук сразу для ') + $packages.Count + (T ' приложений? На телефоне по очереди откроются их экраны настроек (1–2 мин). Для мессенджеров и банков быстрее выбрать готовый шаблон слева. Экран телефона должен быть разблокирован. Продолжить?')), 'Уведомления', 'YesNo', 'Question'
+    } else {
+        $ans = Show-Msg ((T 'Включить уведомления и звук для ') + $packages.Count + (T ' приложений? Экран телефона должен быть разблокирован. Продолжить?')), 'Уведомления', 'YesNo', 'Question'
+    }
     if ($ans -ne 'Yes') { return }
     Gui-Run $(if ($Mute) { 'Выключаю уведомления…' } else { 'Включаю уведомления…' }) {
         $snap = $null

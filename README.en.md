@@ -40,17 +40,17 @@ One-click launch via `AndroidToolkit.exe` (source in `tools\ToolkitLauncher.cs`,
   </tr>
 </table>
 
-## Quick start
+## Quick start and requirements
 
-Everything core runs from GUI buttons.
+Requires Windows 10 or 11, PowerShell 5.1, and USB debugging. You do not need to write any code: all core actions have GUI buttons.
 
-1. **Download:** open [Releases](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest) → **Assets** → **`Android-CN-To-Global-Toolkit-*.zip`** (ignore the green Code button).
-2. **Extract** into a clean ASCII path like `C:\Android-CN-To-Global-Toolkit`.
-3. **Phone:** Settings → About device → Version → tap "Version number" 7 times → Developer options → enable **USB debugging**. Connect USB ("File transfer"; on ColorOS 17 it may be named **"USB modem"**) and accept **Always allow**.
-4. **On PC:** run **`AndroidToolkit.exe`** (or `Start.cmd`), accept downloading official `platform-tools` (~7 MB), then click **Find → Analyze → First-Time Setup Wizard**.
-5. **Configure a fresh phone before signing in or migrating data**. Use **Rollback** anytime to revert changes.
+1. **Download:** open [Releases](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest) → **Assets** → **`Android-CN-To-Global-Toolkit-*.zip`** (ignore the green Code button and Source code archives).
+2. **Extract** into an ASCII path without spaces, e.g. `C:\Android-CN-To-Global-Toolkit`. No installer and no registry writes.
+3. **Prepare phone:** Settings → About device → Version → tap "Version number" 7 times → Developer options → enable **USB debugging** (Xiaomi requires additional security toggles, see `docs\REQUIREMENTS.md`). Plug USB ("File transfer"; on ColorOS 17 it may be named **"USB modem"**) and tap **Always allow**.
+4. **Launch on PC:** open **`AndroidToolkit.exe`** (or `Start.cmd`). `platform-tools` is not bundled in the ZIP, so on first GUI launch the app offers to download official Google ADB (~7 MB) into `platform-tools\`. CLI-only usage expects `adb.exe` on `PATH` or inside `platform-tools\`.
+5. **Setup:** click **Find → Analyze → Start here (wizard)**. Set up a new phone before signing into accounts or transferring data.
 
-If SmartScreen flags unsigned `AndroidToolkit.exe`, use `Start.cmd` or `git clone` (`git clone` avoids Mark-of-the-Web):
+If Windows SmartScreen warns about unsigned `AndroidToolkit.exe`, run `Start.cmd` or clone with Git (`git clone` does not attach Mark-of-the-Web):
 
 ```powershell
 git clone https://github.com/Faferer/Android-CN-To-Global-Toolkit.git
@@ -58,38 +58,59 @@ cd Android-CN-To-Global-Toolkit
 .\Start.cmd
 ```
 
-If PowerShell blocks local scripts: `Set-ExecutionPolicy -Scope Process Bypass; .\Start.cmd`. Verify release provenance with `gh attestation verify Android-CN-To-Global-Toolkit-*.zip --repo Faferer/Android-CN-To-Global-Toolkit`.
+If PowerShell blocks scripts: `Set-ExecutionPolicy -Scope Process Bypass; .\Start.cmd`. Verify release provenance with `gh attestation verify Android-CN-To-Global-Toolkit-*.zip --repo Faferer/Android-CN-To-Global-Toolkit` and `Get-FileHash`.
 
 ## Capabilities
 
-**Cleanup, presets, and rollback.** Disables or uninstalls bloatware while protecting the active keyboard, default roles (launcher, SMS, dialer, browser), System UI, GMS, and critical Xiaomi packages. Saves a restore point (`appops`, settings, battery whitelist, package states) and backs up third-party APKs before removal, then verifies post-action state.
+**Cleanup and presets.** Disables or removes preinstalled bloatware while protecting the active keyboard, default roles (launcher, SMS, dialer, browser, assistant), System UI, GMS, and critical Xiaomi services. Supports exporting and importing custom presets (`profiles\*.json`).
 
-**Notifications, Push Boost, and battery.** Opens app notification screens via `am start` + `uiautomator`, toggles channels/sound, and verifies via `dumpsys`. Includes 14 app category presets (`ru_all`, banks, messengers, gov, VPN), **CN Push Boost** (`pushboost`: GMS background/Doze whitelist without `CrossProfileTestApp`, disabling `phantom_procs` and `use_freezer`), unused-app audit (`unused`), live background services monitor, and batch battery profiles.
+**Notifications, Push Boost, and battery.** Configures channels and sound through stock Android screens (`am start` + `uiautomator`) and verifies state via `dumpsys`. Includes 14 category presets (`ru_all`, banks, messengers, gov, VPN), allowed/denied filters, **CN Push Boost** (`pushboost`: GMS/Doze whitelist without `CrossProfileTestApp`, disabling `phantom_procs` and `use_freezer`), unused-app audit (`unused`), live background services monitor, and battery profiles.
 
-**Globalization and smart ad cleaner.** 11-item globalization checklist, `smartads` (disables ad flags, ad SDKs, and marketing notification channels on ColorOS, HyperOS, OriginOS, MagicOS, and One UI without breaking Store or Browser), Google default roles, foreground NFC priority, `0.5x` animations, panel max refresh rate from `dumpsys display`, and 1-click Wi-Fi ADB.
+**Globalization and smart ad cleaner.** 12-item globalization checklist, `smartads` (disables ad flags, ad SDKs, and promotional notification channels on ColorOS, HyperOS, OriginOS, MagicOS, and One UI without removing the Store or Browser), Google default roles, NFC payment foreground priority, `0.5x` animations, `dumpsys display` refresh ceiling, and 1-click Wi-Fi ADB TCP/5555.
 
-**App catalog, APK analyzer, backup, and Root.** 64+ curated apps plus parallel search across F-Droid, IzzyOnDroid, and GitHub, binary `AndroidManifest.xml` / SHA-256 pre-install analyzer, `.apk` / `.apks` / `.apkm` / `.xapk` bundle install, rootless **Shizuku** launcher, phone-to-phone app migration, incremental ADB media backups, and a `Root` tab (module builder, Overlay unmount, Qualcomm EFS, OnePlus ARB checker, `romwatch`).
+**App catalog, APK analyzer, migration, and Root.** 64+ curated apps plus parallel search across F-Droid, IzzyOnDroid, and GitHub (GCam Hub, LSPosed modules, Morphe, Morphe Desktop `.jar`, VPNs), binary `AndroidManifest.xml` and SHA-256 pre-install inspector, `.apk` / `.apks` / `.apkm` / `.xapk` install bypassing `Streamed Install`, rootless **Shizuku** launcher, device-to-device migration (rootless APK/Split/OBB or full `/data/data` with `su`), incremental ADB media backup, and the `Root` tab (module builder, Overlay unmount, Qualcomm EFS, OnePlus ARB checker, `romwatch`).
 
 > [!WARNING]
-> **This tool modifies phone settings. Use at your own risk.** Back up important data first (see `docs\DISCLAIMER.md`).
+> **This tool modifies system settings and package state. Use at your own risk.** Back up important data first (see `docs\DISCLAIMER.md`).
+
+## How cleanup and rollback work
+
+The toolkit inspects live device state: installed `user 0` packages, `/my_preload/del-app/`, system vs preloaded status, and disabled packages. User-installed apps never enter bulk cleanup plans.
+
+Package lists mark items with `recommend`:
+- **Recommended (`recommend = 1`):** safe for batch disable/removal.
+- **Manual (`recommend = 0`):** handle intentionally one by one (keyboards, Alipay, WeChat, UnionPay, alarm, calculator, weather, gallery).
+
+Before any change, a restore point captures package states, `settings`, `appops`, and battery whitelist; third-party APKs are backed up before removal (or skipped/disabled instead of removed if backup fails). Roll back anytime via the **Rollback** tab or `restore -Point latest`, `restore -All`, and `restore -Factory`. See `docs\SAFETY.md`.
+
+On **Android 17**, protected OEM packages (such as `com.heytap.market`, `com.opos.ads`, `com.oplus.pay`) cannot be disabled over rootless ADB and return `new state: default`. The toolkit treats this cleanly as firmware-protected rather than a broken connection.
+
+## Notifications, battery, and refresh rate
+
+ColorOS, HyperOS, and OriginOS throttle background apps and push alerts outside standard Android permissions. Keep the phone unlocked during **Notifications** tuning so UI automation can flip channel toggles. Beginners should pick a category preset on the left (e.g. **Messengers**, **Banks**) rather than bulk-toggling system packages.
+
+In **Display tweaks**, the max refresh rate action reads the system UI ceiling reported by `dumpsys display` (`peak_refresh_rate`). On phones such as the OnePlus 16 where system UI maxes out at **165 Hz** and **185 Hz** is reserved by firmware for whitelisted games, neither rebooting nor rootless ADB enables 185 Hz system-wide.
 
 ## Supported devices
 
+The tool detects model, firmware family, and region automatically; run `toolkit.cmd caps` to inspect exact keys exposed on your phone.
+
 | Device | Firmware | Status |
 |---|---|---|
-| OnePlus 16 (PYB110) | ColorOS 17 / Android 17 | Verified: analysis, cleanup, globalization, notifications |
-| Other OnePlus, OPPO, realme | ColorOS / OxygenOS / Realme UI | Family package lists, untested on model |
-| vivo / iQOO | OriginOS 7 / FuntouchOS | Family package lists, untested on model |
-| Xiaomi, Redmi, POCO | HyperOS 3, MIUI | Family package lists, untested on model |
-| Samsung Galaxy | One UI | Untested on model |
-| Any | LineageOS, crDroid, custom ROMs | Basic features, untested on model |
-| Other Android | Any | Analysis, APK install, report |
+| OnePlus 16 (PYB110) | ColorOS 17 / Android 17 | Verified by author: analysis, cleanup, globalization, notifications, push boost |
+| OnePlus EB2103 | OxygenOS / ColorOS | Calibrated and verified |
+| vivo / iQOO | OriginOS 7 / FuntouchOS | Verified ([@SteelFr0st](https://github.com/SteelFr0st), PR #2, #3, #5): cleanup, notifications, AOD, push boost, NFC, SmartAds |
+| Samsung Galaxy | One UI (including 9.0) | Calibrated and verified: SmartAds (AppCloud/Knox), notifications, unused audit, package protections, APK install |
+| Other OnePlus, OPPO, realme | ColorOS / OxygenOS / Realme UI | Family package lists and rules; verify exposed keys with `toolkit.cmd caps` |
+| Xiaomi, Redmi, POCO | HyperOS 3 / MIUI | Family package lists and rules; verify exposed keys with `toolkit.cmd caps` |
+| Any | LineageOS, crDroid, custom ROMs | Core tools, migration, `romwatch`, APK install |
+| Other Android | Any | Analysis, APK install, media backup, report |
 
-Run `toolkit.cmd caps` to inspect actual device capabilities. Package databases live in `config\packages*.csv`; user-installed apps never enter bulk cleanup plans.
+Package databases are split by family (`config\packages.csv`, `config\packages-xiaomi.csv`, `config\packages-vivo.csv`); CN-only bloat applies solely to CN ROMs.
 
-## Wiki and documentation
+## Wiki, cameras, and ColorOS mods
 
-Full docs in Russian: `docs\HOWTO.md`, [Beginner Wiki](docs/wiki/README.md), [Cameras](docs/camera/README.md), and [ColorOS Root/LSPosed mods](docs/coloros-mods.md).
+Full documentation (in Russian): `docs\HOWTO.md`, [Beginner Wiki](docs/wiki/README.md), [Cameras (GCam / LMC / AGC / OpenCamera)](docs/camera/README.md) ([device links](docs/camera/links.md)), and [ColorOS Root / LSPosed mods](docs/coloros-mods.md) (LuckyTool, FCMFix, Status C17, Color lyric, ColorOS Globalizer, COUI-Kit, PUI Themed — root/LSPosed only, not for beginners).
 
 ## CLI commands
 
@@ -123,7 +144,7 @@ toolkit.cmd romwatch -Register / analyze -Path app.apk / mediabackup [-Out dir]
 toolkit.cmd display -Action anim05|maxhz|feed_off|wifi_adb_on / unlockprep / shizuku / unused
 ```
 
-Simulated-`adb` test suite: `powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1`.
+Simulated-`adb` test suite: `powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1`. Contribute device JSON profiles under `profiles\`.
 
 ```text
 AndroidToolkit.exe   native GUI launcher (no console window)
@@ -157,7 +178,7 @@ Free and open-source (**MIT**, [LICENSE](LICENSE)). Voluntary support helps fund
 <sub>Verify the network before sending: TRC-20 and ERC-20 are incompatible.</sub>
 </details>
 
-- [Denis (@SteelFr0st)](https://github.com/SteelFr0st): `vivo OriginOS 7 / Android 17` support ([PR #2](https://github.com/Faferer/Android-CN-To-Global-Toolkit/pull/2)), unified presets and notification/battery filters ([PR #3](https://github.com/Faferer/Android-CN-To-Global-Toolkit/pull/3)).
+- [Denis (@SteelFr0st)](https://github.com/SteelFr0st): `vivo OriginOS 7 / Android 17` support ([PR #2](https://github.com/Faferer/Android-CN-To-Global-Toolkit/pull/2)), app presets and notification/battery filters ([PR #3](https://github.com/Faferer/Android-CN-To-Global-Toolkit/pull/3)), vivo/preset expansion ([PR #5](https://github.com/Faferer/Android-CN-To-Global-Toolkit/pull/5)).
 - Referenced / on-demand tools: [Tsifrokayf/ColorOS-Globalizer](https://github.com/Tsifrokayf/ColorOS-Globalizer), [RemuruSama/OTA-Pulse](https://github.com/RemuruSama/OTA-Pulse), [komi-store/komi-store](https://github.com/komi-store/komi-store), [joeyandu/ColorGoogle](https://github.com/joeyandu/ColorGoogle), [PerformanC/ReZygisk](https://github.com/PerformanC/ReZygisk), [krilikd-factory/KriZygisk](https://github.com/krilikd-factory/KriZygisk), [Sulisong/OnePlus16-Jailbreak](https://github.com/Sulisong/OnePlus16-Jailbreak), [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku), [samolego/Canta](https://github.com/samolego/Canta), [ImranR98/Obtainium](https://github.com/ImranR98/Obtainium), [localsend/localsend](https://github.com/localsend/localsend), [JingMatrix/LSPosed](https://github.com/JingMatrix/LSPosed), [luckyzyx/LuckyTool](https://github.com/luckyzyx/LuckyTool).
 
 Search & AI docs: [`llms.txt`](llms.txt) · [`llms-full.txt`](llms-full.txt) · Not affiliated with any phone manufacturer.
