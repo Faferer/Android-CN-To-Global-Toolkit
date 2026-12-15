@@ -261,7 +261,7 @@ function Gui-PresetDialog {
 
 function Gui-SetupWizardDialog {
     $th = $script:Gui.Theme
-    $dlg = New-ThemedModalForm -Title 'Мастер первого запуска (Новый CN-телефон из коробки)' -Width 780 -Height 560 -MinW 660 -MinH 460
+    $dlg = New-ThemedModalForm -Title 'Мастер первого запуска (Новый CN-телефон из коробки)' -Width 780 -Height 620 -MinW 660 -MinH 500
 
     $lay = New-Object System.Windows.Forms.TableLayoutPanel
     $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 14))
@@ -311,17 +311,23 @@ function Gui-SetupWizardDialog {
 
         switch ($s) {
             1 {
-                $lblStep.Text = (T 'Шаг 1 из 5: Проверка телефона и точка восстановления')
+                $lblStep.Text = (T 'Шаг 1 из 5: Подключение телефона и точка восстановления')
+                $connectSteps = (T 'Как подключить телефон (по шагам):') + "`r`n" +
+                    (T '1) Настройки -> Об устройстве -> Версия -> 7 раз нажать «Номер версии».') + "`r`n" +
+                    (T '2) Для разработчиков -> включить «Отладка по USB».') + "`r`n" +
+                    (T '3) Подключить кабель, разблокировать телефон и нажать «Разрешить отладку по USB».') + "`r`n" +
+                    (T '4) Режим USB: «Передача файлов» (на ColorOS 17 — «USB-модем»).')
                 $devText = if ($script:WizSum) {
                     (T 'Подключено:') + ' ' + (Format-DeviceProfile $script:WizSum.Profile) + "`r`n" +
                     (T 'Безопасных кандидатов очистки (Tier 1 / Tier 2):') + ' ' + $script:WizSum.Tier1Count + ' / ' + $script:WizSum.Tier2Count + "`r`n`r`n" +
+                    $connectSteps + "`r`n`r`n" +
                     (T 'Перед любыми действиями рекомендуется создать точку восстановления — тогда всё можно будет откатить в один клик.')
                 } else {
-                    (T 'Телефон не обнаружен! Подключите устройство по USB с включённой отладкой по USB и нажмите «Проверить телефон».')
+                    (T 'Телефон не обнаружен! Подключите устройство по USB и нажмите «Проверить телефон».') + "`r`n`r`n" + $connectSteps
                 }
-                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point((S 10), (S 10)); $info.Size = New-Object Drawing.Size((S 610), (S 130)); $info.Anchor = 'Top,Left,Right'; $info.Text = $devText
+                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point((S 10), (S 10)); $info.Size = New-Object Drawing.Size((S 610), (S 215)); $info.Anchor = 'Top,Left,Right'; $info.Text = $devText
                 $btnCheck = New-Object System.Windows.Forms.Button; Style-ModalButton $btnCheck 'Проверить телефон и создать точку отката' -Width 320 -Accent
-                $btnCheck.Location = New-Object Drawing.Point((S 10), (S 155))
+                $btnCheck.Location = New-Object Drawing.Point((S 10), (S 235))
                 $btnCheck.Add_Click({
                     try {
                         Ensure-Device
@@ -334,19 +340,36 @@ function Gui-SetupWizardDialog {
                         $lblStatus.Text = $_.Exception.Message; $lblStatus.ForeColor = $th.Bad
                     }
                 })
-                $body.Controls.AddRange(@($info, $btnCheck))
+                $btnHelp = New-Object System.Windows.Forms.Button; Style-ModalButton $btnHelp 'Как подключить телефон (подробно)' -Width 265
+                $btnHelp.Location = New-Object Drawing.Point((S 340), (S 235))
+                $btnHelp.Add_Click({
+                    $helpText = (T 'Если телефон не виден в программе, проверьте по порядку:') + "`r`n`r`n" +
+                        (T '1) Экран телефона разблокирован.') + "`r`n" +
+                        (T '2) В «Для разработчиков» включена «Отладка по USB».') + "`r`n" +
+                        (T '3) При подключении кабеля подтверждён запрос «Разрешить отладку по USB» (поставьте галочку «Всегда разрешать для этого компьютера»).') + "`r`n" +
+                        (T '4) Режим USB — «Передача файлов», а на ColorOS 17 — «USB-модем» (рядом могут быть «По умолчанию» и «Обычная конфигурация»). Если режим не меняется, это не критично.') + "`r`n" +
+                        (T '5) Если запрос не появился: «Для разработчиков» -> «Отозвать авторизацию отладки по USB», затем переподключить кабель.') + "`r`n" +
+                        (T '6) Кабель не «только зарядка»; подключите его напрямую в порт ПК без USB-хаба.') + "`r`n`r`n" +
+                        (T 'Подробная инструкция «С нуля» — во вкладке «0. С нуля (новичкам)» кнопки «Вики».')
+                    $null = Show-Msg $helpText (T 'Как подключить телефон') 'OK' 'Information'
+                })
+                if (Get-Command -Name 'Set-UiTooltip' -ErrorAction SilentlyContinue) {
+                    Set-UiTooltip -Control $btnHelp -Text '[Безопасно · справка] Пошаговая подсказка, как включить отладку по USB и подтвердить подключение на телефоне.'
+                }
+                $body.Controls.AddRange(@($info, $btnCheck, $btnHelp))
             }
             2 {
                 $lblStep.Text = (T 'Шаг 2 из 5: Безопасная очистка китайского хлама (без root)')
-                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point((S 10), (S 10)); $info.Size = New-Object Drawing.Size((S 610), (S 90)); $info.Anchor = 'Top,Left,Right'
+                $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point((S 10), (S 10)); $info.Size = New-Object Drawing.Size((S 610), (S 110)); $info.Anchor = 'Top,Left,Right'
                 $t1 = if ($script:WizSum) { $script:WizSum.Tier1Count } else { 0 }
                 $t2 = if ($script:WizSum) { $script:WizSum.Tier2Count } else { 0 }
                 $info.Text = (T 'Тулкит отобрал только проверенный мусор (магазины приложений, китайские рекомендации, рекламные сервисы) с защитой звонилки, SMS, GMS и системных оболочек.') + "`r`n" +
-                             (T 'Доступно к безопасному отключению: Tier 1 = ') + $t1 + ', Tier 2 = ' + $t2
-                $chkT2 = New-Object System.Windows.Forms.CheckBox; $chkT2.Text = (T 'Включать рекомендуемые Tier 2 (безопасные встроенные сервисы)'); $chkT2.Checked = $true; $chkT2.AutoSize = $true; $chkT2.Location = New-Object Drawing.Point((S 10), (S 110))
+                             (T 'Доступно к безопасному отключению: Tier 1 = ') + $t1 + ', Tier 2 = ' + $t2 + "`r`n" +
+                             (T 'Всё обратимо: если что-то понадобится, верните кнопкой «Откат» в главном окне.')
+                $chkT2 = New-Object System.Windows.Forms.CheckBox; $chkT2.Text = (T 'Включать рекомендуемые Tier 2 (безопасные встроенные сервисы)'); $chkT2.Checked = $true; $chkT2.AutoSize = $true; $chkT2.Location = New-Object Drawing.Point((S 10), (S 125))
                 $wizState.ChkT2 = $chkT2
                 $btnClean = New-Object System.Windows.Forms.Button; Style-ModalButton $btnClean 'Отключить найденный хлам (обратимо)' -Width 300 -Accent
-                $btnClean.Location = New-Object Drawing.Point((S 10), (S 150))
+                $btnClean.Location = New-Object Drawing.Point((S 10), (S 165))
                 $btnClean.Add_Click({
                     try {
                         $tiers = if ($wizState.ChkT2 -and $wizState.ChkT2.Checked) { @('1', '2') } else { @('1') }
@@ -357,9 +380,9 @@ function Gui-SetupWizardDialog {
                 $body.Controls.AddRange(@($info, $chkT2, $btnClean))
             }
             3 {
-                $lblStep.Text = (T 'Шаг 3 из 5: Язык системы, глобализация и DNS без рекламы')
+                $lblStep.Text = (T 'Шаг 3 из 5: Язык, базовая глобализация и DNS без рекламы')
                 $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point((S 10), (S 10)); $info.Size = New-Object Drawing.Size((S 610), (S 66)); $info.Anchor = 'Top,Left,Right'
-                $info.Text = (T 'Применяет настройки оболочки без root: отключение рекламы/аналитики, проверка APK, фиксы NFC (Mir Pay/SberPay), Link to Windows, поиск по точкам и Private DNS (герцовка Авто LTPO сохраняется).')
+                $info.Text = (T 'Применяет настройки оболочки без root: отключение рекламы/аналитики, проверка APK, фиксы NFC (Mir Pay/SberPay), Link to Windows, поиск по точкам и Private DNS (авто-частота экрана не меняется).')
                 $lblLoc = New-Object System.Windows.Forms.Label; $lblLoc.Text = (T 'Язык системы:'); $lblLoc.AutoSize = $true; $lblLoc.Location = New-Object Drawing.Point((S 10), (S 86))
                 $cmbLoc = New-Object System.Windows.Forms.ComboBox; $cmbLoc.DropDownStyle = 'DropDownList'; $cmbLoc.Width = (S 230); $cmbLoc.Location = New-Object Drawing.Point((S 130), (S 82)); $cmbLoc.BackColor = $th.Panel; $cmbLoc.ForeColor = $th.Text; $cmbLoc.FlatStyle = 'Flat'
                 [void]$cmbLoc.Items.AddRange(@((T 'Не менять (текущий)'), 'Русский (ru-RU)', 'English (en-US)'))
@@ -386,7 +409,7 @@ function Gui-SetupWizardDialog {
                 $body.Controls.AddRange(@($info, $lblLoc, $cmbLoc, $chkDns, $btnGlob))
             }
             4 {
-                $lblStep.Text = (T 'Шаг 4 из 5: Установка стартовых FOSS / Global приложений')
+                $lblStep.Text = (T 'Шаг 4 из 5: Базовые приложения вместо китайских')
                 $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object Drawing.Point((S 10), (S 10)); $info.Size = New-Object Drawing.Size((S 610), (S 55)); $info.Anchor = 'Top,Left,Right'
                 $info.Text = (T 'Отметьте базовые замены китайским приложениям и open-source инструменты. Всё скачается напрямую из GitHub / проверенного зеркала:')
                 $cStore = New-Object System.Windows.Forms.CheckBox; $cStore.Text = (T 'Droid-ify (быстрый магазин открытых приложений F-Droid)'); $cStore.Checked = $true; $cStore.AutoSize = $true; $cStore.Location = New-Object Drawing.Point((S 12), (S 72))
@@ -1826,6 +1849,27 @@ function Gui-WikiDialog {
     $wikiDir = Join-Path $script:Root 'docs\wiki'
     $sections = @(
         @{
+            Title = '0. С нуля (новичкам)'
+            File  = '00-start-here.md'
+            Body  = (
+                (T 'Что скачать с GitHub: откройте Releases -> Assets -> Android-CN-To-Global-Toolkit-<версия>.zip. Зелёная кнопка Code и «Source code» НЕ нужны.') + "`r`n" +
+                (T 'Код никуда вписывать не нужно: всё основное делается кнопками в окне программы, а toolkit.cmd — необязательный способ для продвинутых.') + "`r`n`r`n" +
+                (T 'Как подключить телефон (по порядку):') + "`r`n" +
+                (T '1) Настройки -> Об устройстве -> Версия -> 7 раз нажать «Номер версии».') + "`r`n" +
+                (T '2) Настройки -> Система -> Для разработчиков -> включить «Отладка по USB». Если есть «Отключить мониторинг разрешений» — тоже включите.') + "`r`n" +
+                (T '3) Подключите кабель, разблокируйте телефон. В меню USB выберите «Передача файлов» (на ColorOS 17 пункт может называться «USB-модем»; если режим не меняется — это не критично).') + "`r`n" +
+                (T '4) На экране телефона нажмите «Разрешить отладку по USB» и «Всегда разрешать для этого компьютера».') + "`r`n" +
+                (T '5) В окне программы на ПК: «Найти» -> выбрать телефон -> «Анализировать».') + "`r`n`r`n" +
+                (T 'Что делает программа сама, а что нужно нажать на телефоне:') + "`r`n" +
+                (T '• Сама (по кабелю): анализ, очистка, глобализация, пуши, батарея, рекламорезка, твики экрана, откат.') + "`r`n" +
+                (T '• Вы на телефоне: включить отладку по USB, нажать «Разрешить отладку», подтвердить установку нового APK в окне Smart Shield («Установить»), войти в аккаунты.') + "`r`n`r`n" +
+                (T 'Порядок для нового телефона: СНАЧАЛА программа на чистом телефоне (очистка, глобализация, пуши) -> ПОТОМ вход в Google/Play/банки и перенос данных (Clone Phone / «Бэкап медиа»).') + "`r`n`r`n" +
+                (T '«Не обновляйся» — это про прошивку телефона (OTA) и только если планируется Temp-Root или постоянный Root: OTA закрывает уязвимости и может поднять ARB. Без root обновлять прошивку можно, но после крупного OTA прогоните очистку ещё раз. Сам тулкит обновляется отдельно: кнопка «Обновления», новый ZIP или git pull.') + "`r`n" +
+                (T 'Максимальная частота экрана без root: «Сервис -> Твики экрана, герцовки, анимаций и сети» -> «Макс. частота матрицы» (если матрица поддерживает; выше её предела программно не получить). Вернуть авто-режим — «Вернуть Авто-герцовку».') + "`r`n" +
+                (T 'Безопасность: всё, кроме вкладки Root, не перепрошивает телефон и не стирает данные; перед изменениями создаётся точка отката (вкладка «Откат»).')
+            )
+        },
+        @{
             Title = '1. С чего начать'
             File  = 'README.md'
             Body  = (
@@ -1833,9 +1877,9 @@ function Gui-WikiDialog {
                 (T '• Очистка, уведомления, батарея, CN Пуш-буст, рекламорезка — ничего не стирают и перед каждым шагом делают точку восстановления (вкладка «Откат»).') + "`r`n" +
                 (T '• Shizuku и ColorGoogle работают до перезагрузки и не трогают банки/гарантию.') + "`r`n" +
                 (T '• Вкладка Root нужна только тем, кто осознанно хочет разблокировку загрузчика, кастомную прошивку или root-модули.') + "`r`n`r`n" +
-                (T 'Быстрый порядок для нового телефона из коробки:') + "`r`n" +
-                (T '1) Включите Отладку по USB и выберите режим USB «Передача файлов».') + "`r`n" +
-                (T '2) Нажмите «Найти» -> «Анализировать».') + "`r`n" +
+                (T 'Быстрый порядок для нового телефона из коробки (подробно — вкладка «0. С нуля»):') + "`r`n" +
+                (T '1) На телефоне включите «Отладка по USB» (Настройки -> Об устройстве -> Версия -> 7 нажатий -> Для разработчиков) и подтвердите запрос на экране. Режим USB: «Передача файлов» (на ColorOS 17 — «USB-модем»).') + "`r`n" +
+                (T '2) В окне программы на ПК нажмите «Найти» -> «Анализировать» (или «Сервис -> Мастер первого запуска»).') + "`r`n" +
                 (T '3) Очистка: Отключать -> Отметить рекомендованные -> Применить.') + "`r`n" +
                 (T '4) Уведомления + Сервис -> «CN Пуш-буст» и «Умная рекламорезка».')
             )
@@ -1872,7 +1916,7 @@ function Gui-WikiDialog {
             Title = '4. ColorOS 17 и NFC'
             File  = '03-coloros-17-and-colorgogle.md'
             Body  = (
-                (T '• Отладка по USB + Передача файлов (MTP) — обязательны. Пункты «Мониторинг разрешений» и «Тайм-аут ADB» — опциональны (если их нет на ColorOS 17, пропустите).') + "`r`n" +
+                (T '• Отладка по USB обязательна; подтвердите запрос на экране. Режим USB — «Передача файлов» (MTP), но на ColorOS 17 пункт может называться «USB-модем» — выбирайте его; если режим не меняется, это не критично. Пункты «Мониторинг разрешений» и «Тайм-аут ADB» — опциональны (если их нет на ColorOS 17, пропустите).') + "`r`n" +
                 (T '• Ответ «new state: default» — не поломка кабеля, а защита Android 17 для системных пакетов без root (используйте Shizuku + Canta или Умную рекламорезку).') + "`r`n" +
                 (T '• Убрать «Экран -1» (Quick Glance) за 5 сек: зажмите пустое место рабочего стола -> Ещё -> выключите «Экран -1» (на ColorOS 17 без root китайские карточки из Breeno Feed не вырезать — глобальный AssistantScreen можно прошить только через Temp-Root bind-mount).') + "`r`n" +
                 (T '• Глобальные аналоги 1:1 (кнопка «Глобальные стоковые аналоги 1:1» на вкладке Сервис): ставит глобальные Часы, Погоду, Калькулятор, Компас, Файлы, Диктофон, Панель, Chrome/Календарь без китайского языка.') + "`r`n" +

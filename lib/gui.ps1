@@ -1697,7 +1697,7 @@ public class Op16Dpi {
     $btnFind.FlatStyle = 'Flat'
     $btnFind.Cursor = [Windows.Forms.Cursors]::Hand
     $btnFind.Add_Click({ Gui-Find })
-    Set-UiTooltip -Control $btnFind -Text '[Безопасно] Ищет телефон по USB или Wi-Fi ADB и сразу подсказывает, если висит запрос «Разрешить отладку» или выключена передача файлов.'
+    Set-UiTooltip -Control $btnFind -Text '[Безопасно] Ищет телефон по USB или Wi-Fi ADB и сразу подсказывает, если висит запрос «Разрешить отладку по USB» или не выбран режим USB («Передача файлов», на ColorOS 17 — «USB-модем»).'
     $flow.Controls.Add($btnFind)
     $script:Gui.Buttons.Add($btnFind)
     Register-Themed -Control $btnFind -Role 'button'
@@ -1723,18 +1723,18 @@ public class Op16Dpi {
     $btnHelp.FlatStyle = 'Flat'
     $btnHelp.Cursor = [Windows.Forms.Cursors]::Hand
     $btnHelp.Add_Click({
-        $text = "1. Подключите телефон, включите отладку по USB и подтвердите запрос.`r`n" +
-                "2. Нажмите «Найти», выберите телефон, нажмите «Анализировать».`r`n" +
-                "3. «Очистка»: отметьте приложения, выберите «Убирать» или «Отключать», примените.`r`n" +
-                "4. «Уведомления»: отметьте нужные приложения и включите. Экран должен быть разблокирован.`r`n" +
-                "5. «Батарея»: отметьте приложения и разрешите работу без ограничений.`r`n" +
-                "6. «Сервис»: GMS, реклама, автозапуск, часы, APK, ColorGoogle, CN Пуш-буст.`r`n" +
-                "7. «Вики» рядом со Справкой — простым языком про Shizuku, Root, Zygisk и обновление OTA.`r`n" +
-                "8. Если что-то не так — вкладка «Откат» или «Вернуть всё».`r`n`r`n" +
-                "Программа меняет настройки телефона на ваш страх и риск. Подробности — README.md и docs\."
-        $null = Show-Msg $text, 'Краткая инструкция', 'OK', 'Information'
+        $text = (T '1. Скачайте ZIP со страницы Releases -> Assets (зелёная кнопка Code и Source code не нужны).') + "`r`n" +
+                (T '2. Распакуйте архив и запустите AndroidToolkit.exe (или Start.cmd); при первом запуске согласитесь скачать ADB.') + "`r`n" +
+                (T '3. На телефоне: Настройки -> Об устройстве -> Версия (7 нажатий) -> Для разработчиков -> включить «Отладка по USB». Рядом с ПК выберите режим USB: «Передача файлов» (на ColorOS 17 — «USB-модем»).') + "`r`n" +
+                (T '4. Подключите кабель, разблокируйте телефон и подтвердите запрос «Разрешить отладку по USB» (галочка «Всегда разрешать»).') + "`r`n" +
+                (T '5. В окне программы на ПК: «Найти» -> выбрать телефон -> «Анализировать».') + "`r`n" +
+                (T '6. Нажмите «С чего начать (мастер)» — он проведёт по шагам: точка отката -> очистка -> глобализация -> базовые приложения -> уведомления.') + "`r`n" +
+                (T '7. Сначала настройте чистый телефон программой, и только потом входите в аккаунты и переносите данные.') + "`r`n" +
+                (T '8. Если что-то не так — вкладка «Откат» вернёт изменения. Кнопка «Вики» (вкладка «0. С нуля») — подробные инструкции простым языком.') + "`r`n`r`n" +
+                (T 'Программа меняет настройки телефона на ваш страх и риск. Подробности — README.md и docs\.')
+        $null = Show-Msg $text, (T 'Краткая инструкция: с чего начать'), 'OK', 'Information'
     })
-    Set-UiTooltip -Control $btnHelp -Text '[Безопасно] Короткая памятка из 8 шагов: с чего начать на новом телефоне и как откатить изменения.'
+    Set-UiTooltip -Control $btnHelp -Text '[Безопасно] Короткая памятка: что скачать, как подключить телефон, что нажимать в окне на ПК и как откатить изменения.'
     $flow.Controls.Add($btnHelp)
     $script:Gui.Buttons.Add($btnHelp)
     Register-Themed -Control $btnHelp -Role 'button'
@@ -1747,7 +1747,7 @@ public class Op16Dpi {
     $btnWiki.FlatStyle = 'Flat'
     $btnWiki.Cursor = [Windows.Forms.Cursors]::Hand
     $btnWiki.Add_Click({ Gui-WikiDialog })
-    Set-UiTooltip -Control $btnWiki -Text '[Для новичков] Понятный словарь без сложных терминов: без root vs Root, Shizuku, Zygisk (ReZygisk/KriZygisk), ARB и инструкция локального обновления ColorOS (серая кнопка).'
+    Set-UiTooltip -Control $btnWiki -Text '[Для новичков] Инструкции простым языком: вкладка «0. С нуля» (что скачать, как подключить телефон), словарь без сложных терминов (без root vs Root, Shizuku, Zygisk, ARB) и локальное обновление ColorOS.'
     $flow.Controls.Add($btnWiki)
     $script:Gui.Buttons.Add($btnWiki)
     Register-Themed -Control $btnWiki -Role 'button'
@@ -1867,7 +1867,7 @@ public class Op16Dpi {
     $layOverview.Controls.Add($barOverviewQuick, 0, 0)
 
     foreach ($qBtn in @(
-        @{ Text = 'Мастер первого запуска'; W = 185; Accent = $true; Hint = '[Для новичков · без root] Пошагово ведёт по настройке нового CN-телефона: точка восстановления -> очистка -> глобализация -> базовые программы -> уведомления.'; Click = { Gui-SetupWizardDialog } },
+        @{ Text = 'С чего начать (мастер)'; W = 175; Accent = $true; Hint = '[Для новичков · без root] Пошагово ведёт по настройке нового CN-телефона: подключение -> точка восстановления -> очистка -> глобализация -> базовые приложения -> уведомления.'; Click = { Gui-SetupWizardDialog } },
         @{ Text = 'Перенос телефона';       W = 148; Accent = $false; Hint = '[Без root или с Root] Переносит приложения (.apk / split / OBB) со старого телефона на новый с защитой от дублей.'; Click = { Gui-TransferDialog } },
         @{ Text = 'Магазин приложений';     W = 158; Accent = $false; Hint = '[Безопасно] Каталог 65+ проверенных программ (FOSS, VPN, Google, OTA Pulse, ColorGoogle) + поиск по F-Droid, IzzyOnDroid и GitHub.'; Click = { Gui-CatalogDialog } },
         @{ Text = 'Ввод с ПК / Скрин';      W = 142; Accent = $false; Hint = '[Однократно] Позволяет вставлять пароли/ссылки с клавиатуры ПК прямо в телефон и сохранять PNG-скриншот экрана.'; Click = { Gui-RemoteInputDialog } },
@@ -2649,7 +2649,7 @@ public class Op16Dpi {
     )
 
     $gOemFeatures = Gui-ServiceGroup -Title 'Оболочки, перенос и роли Android' -Buttons @(
-        (New-ServiceButton 'Мастер первого запуска (из коробки)' { Gui-SetupWizardDialog } -Hint 'Пошаговый сценарий для нового телефона из коробки: точка восстановления -> деблоат -> безопасная глобализация -> базовые программы -> мессенджеры.'),
+        (New-ServiceButton 'С чего начать: мастер первого запуска' { Gui-SetupWizardDialog } -Hint '[Для новичков · без root] Пошаговый сценарий для телефона из коробки: подключение и точка восстановления -> очистка -> безопасная глобализация -> базовые приложения -> мессенджеры.'),
         (New-ServiceButton 'Перенос с телефона на телефон (APK / данные)' { Gui-TransferDialog } -Hint 'Метод 1 (без root): перенос сторонних APK, Split-APK и OBB с защитой от дублей. Метод 2 (с root su на обоих телефонах): перенос данных /data/data (также вынесен на вкладку Root).'),
         (New-ServiceButton 'HyperOS / MIUI / OriginOS: открыть экран автозапуска' { Gui-Run 'Автозапуск' { Invoke-Autostart } } -CapKey 'xiaomi' -Hint 'Для Xiaomi (HyperOS / MIUI) и vivo / iQOO (OriginOS / FuntouchOS): открывает экран «Автозапуск», чтобы мессенджеры и будильники не убивались в фоне. [Постоянно после включения на экране]'),
         (New-ServiceButton 'ColorOS: поиск по точкам и Breeno с кнопки' {

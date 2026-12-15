@@ -340,10 +340,10 @@ function Get-AdbDeviceDiagnostics {
             return 'Телефон подключён, но ждёт подтверждения на экране (unauthorized): разблокируйте телефон и нажмите «Разрешить отладку по USB».'
         }
         if ($raw -match '(?m)^\S+\s+offline\b') {
-            return 'Телефон в состоянии offline: разблокируйте экран, переключите USB в «Передача файлов» и переподключите кабель.'
+            return 'Телефон в состоянии offline: разблокируйте экран, переподключите кабель и при необходимости переключите USB в «Передача файлов» (на ColorOS 17 — «USB-модем»).'
         }
     } catch { }
-    return 'Телефон не найден. Включите отладку по USB, выберите режим «Передача файлов» и подтвердите запрос на экране.'
+    return 'Телефон не найден. Включите отладку по USB, подтвердите запрос «Разрешить отладку по USB» на экране, при необходимости выберите режим «Передача файлов» (на ColorOS 17 — «USB-модем»).'
 }
 
 function Select-Device {
@@ -744,9 +744,9 @@ function Format-AdbError {
     }
     if ($t -match 'adb не ответил|did not respond within') {
         if ($isEn) {
-            return ($t + "`r`nWhat to do: 1) Unlock phone screen; 2) In Developer Options keep 'USB debugging' ON and switch USB mode to File Transfer; 3) Optional (if present on your ROM): enable 'Disable permission monitoring' and 'Disable ADB authorization timeout'; 4) Plug cable directly into a PC port and click Find.")
+            return ($t + "`r`nWhat to do: 1) Unlock phone screen; 2) In Developer Options keep 'USB debugging' ON and confirm the Allow prompt on screen; 3) Switch USB mode to File Transfer (called USB Modem on ColorOS 17); 4) Optional (if present on your ROM): enable 'Disable permission monitoring' and 'Disable ADB authorization timeout'; 5) Plug cable directly into a PC port and click Find.")
         }
-        return ($t + "`r`nЧто сделать: 1) Разблокируйте экран телефона; 2) В «Для разработчиков» обязательно включите «Отладку по USB» и переключите USB на «Передача файлов»; 3) Опционально (если пункты есть в вашей прошивке): «Отключить мониторинг разрешений» и «Отключить тайм-аут авторизации ADB»; 4) Воткните кабель в прямой порт ПК и нажмите «Найти».")
+        return ($t + "`r`nЧто сделать: 1) Разблокируйте экран телефона; 2) В «Для разработчиков» обязательно включите «Отладку по USB» и подтвердите запрос на экране; 3) Переключите USB на «Передача файлов» (на ColorOS 17 пункт может называться «USB-модем»); 4) Опционально (если пункты есть в вашей прошивке): «Отключить мониторинг разрешений» и «Отключить тайм-аут авторизации ADB»; 5) Воткните кабель в прямой порт ПК и нажмите «Найти».")
     }
     if ($t -match 'new state:\s*default') {
         if ($isEn) {
@@ -759,8 +759,8 @@ function Format-AdbError {
         return 'Телефон ждёт подтверждения отладки по USB (unauthorized): разблокируйте экран телефона и нажмите «Разрешить отладку по USB» (поставьте «Всегда разрешать»).'
     }
     if ($t -match 'device offline|protocol fault') {
-        if ($isEn) { return 'USB connection dropped (offline): unlock screen, switch USB to File Transfer, replug the cable, and click Find.' }
-        return 'Телефон временно отвалился по USB (offline): разблокируйте экран, переключите USB на «Передача файлов», переподключите кабель и нажмите «Найти».'
+        if ($isEn) { return 'USB connection dropped (offline): unlock screen, replug the cable, switch USB to File Transfer (called USB Modem on ColorOS 17), and click Find.' }
+        return 'Телефон временно отвалился по USB (offline): разблокируйте экран, переподключите кабель, при необходимости переключите USB на «Передача файлов» (на ColorOS 17 — «USB-модем») и нажмите «Найти».'
     }
     if ($t -match 'WRITE_SECURE_SETTINGS|SecurityException') {
         if ($isEn) { return 'Firmware blocked system setting: in Developer Options enable Disable permission monitoring (ColorOS/OPPO/OnePlus) or USB debugging Security settings (Xiaomi/HyperOS).' }

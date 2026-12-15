@@ -32,6 +32,18 @@
 
 Launch directly via **`AndroidToolkit.exe`** (native icon, zero console flash, open source in `tools\ToolkitLauncher.cs`) or `Start.cmd` / `toolkit.cmd`. Includes full RU / EN interface, Dark & Light themes, and bundled [Medeo Sans & Medeo Mono](https://github.com/DNFDEVS/medeo-font) fonts (SIL OFL 1.1).
 
+### 👋 First time here? Start with these 5 steps
+
+You do not need to type any code — **almost everything is done with buttons in the app**. The `toolkit.cmd` commands below are an optional path for advanced users.
+
+1. **Download:** open [Releases](https://github.com/Faferer/Android-CN-To-Global-Toolkit/releases/latest) → **Assets** → **`Android-CN-To-Global-Toolkit-<version>.zip`**. Ignore the green **Code** button and "Source code".
+2. **Unpack** into a folder without spaces/Cyrillic, e.g. `C:\Android-CN-To-Global-Toolkit`. There is no installer — the app runs from the folder.
+3. **Phone:** Settings → About device → Version → tap "Version number" 7 times → Developer options → enable **USB debugging**. Connect the cable, unlock the phone and tap **Allow USB debugging → Always allow**. USB mode: "File transfer" (on ColorOS 17 the item may be called **"USB modem"**).
+4. **On the PC:** run **`AndroidToolkit.exe`** (or **`Start.cmd`** if Windows blocks it). Agree to download ADB (~7 MB) on first launch. In the window: **Find → Analyze**, then **First-Time Setup Wizard** (cleanup, globalization, base apps, notifications).
+5. **Set up the new phone with the toolkit first**, then sign in to accounts and migrate data. If anything looks wrong — the **Rollback** tab restores changes.
+
+**Step-by-step guide (in Russian, with screenshots in words): [Wiki: Start from zero](docs/wiki/00-start-here.md).**
+
 ### 🚀 Quick start without ZIP (recommended)
 
 If SmartScreen/antivirus blocks the unsigned exe or you simply don't want to download a ZIP, run from source. `git clone` does not set Mark-of-the-Web, so Windows does not treat the files as "downloaded from the internet".
@@ -126,18 +138,19 @@ Details (Russian): `docs\REQUIREMENTS.md`.
 
 ## Quick start
 
-1. Unpack the archive anywhere, for example `C:\Android-CN-To-Global-Toolkit`.
+1. Unpack the archive anywhere without spaces/Cyrillic, for example `C:\Android-CN-To-Global-Toolkit`.
 2. **ADB:** if `platform-tools\adb.exe` is missing, click **"Yes"** when the toolkit offers to download official platform-tools (~7 MB). Alternatively, place it at `C:\Android-CN-To-Global-Toolkit\platform-tools\adb.exe`.
-3. Connect the phone, enable USB debugging and confirm the prompt on the screen.
+3. **On the phone:** Settings → About device → Version → tap "Version number" 7 times → Developer options → **USB debugging**. Connect the cable (USB mode "File transfer"; on ColorOS 17 it may be called **"USB modem"**) and confirm **Allow USB debugging** on the screen.
 4. Run **`AndroidToolkit.exe`** (or `Start.cmd`) — the window opens.
-5. "Find" → pick the phone → "Analyze".
-6. Tab "Cleanup": "Select recommended" → "Apply".
+5. In the PC window: **"Find" → pick the phone → "Analyze"**.
+6. Click **"First-Time Setup Wizard"** (Overview tab) — it creates a restore point and walks through cleanup, globalization, base apps and notifications. Or manually: "Cleanup" tab → "Select recommended" → "Apply".
 7. If something looks wrong — tab "Rollback" or `toolkit.cmd restore -Point latest`.
 
 Full guide (Russian): `docs\HOWTO.md`.
 
 **[Beginner wiki (Russian)](docs/wiki/README.md)** covers every subsystem in plain language:
 
+* **[Start from zero](docs/wiki/00-start-here.md)** — what to download, how to connect the phone, what is automatic vs manual, new-phone order, updates and max-Hz FAQ;
 * **[Glossary](docs/wiki/01-glossary-root-and-adb.md)** — ADB, Shizuku, Temp-Root, EDL, ARB, Zygisk explained;
 * **[Local OTA](docs/wiki/02-local-ota-and-updates.md)** — flashing a `.zip` and fixing the greyed-out install button;
 * **[ColorOS 17 & ColorGoogle](docs/wiki/03-coloros-17-and-colorgogle.md)** — Screen −1, NFC/SberPay, search button → Gemini;
