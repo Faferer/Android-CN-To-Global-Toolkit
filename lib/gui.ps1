@@ -2754,7 +2754,7 @@ public class Op16Dpi {
             $rootBanner.MaximumSize = New-Object Drawing.Size($w, 0)
         } catch { }
     })
-    Set-GuiText -Control $rootBanner -RuText 'Важно для новичков: 90% очистки, уведомлений и глобализации работают БЕЗ root (на соседних вкладках). Ниже — сначала безопасные проверки (ARB, загрузчик, локальное OTA), а в правом столбце — функции для тех, кто осознанно получил Root (su).'
+    Set-GuiText -Control $rootBanner -RuText 'Важно: 90% очистки, уведомлений и глобализации работают БЕЗ root (соседние вкладки). Temp-Root (Shark-en + Stellar + SukiSU Nova) НЕ требует аккаунта OPPO, ожидания и разблокировки загрузчика. Аккаунт/ожидание нужны только для полного Unlock и постоянного Root.'
     $rootBannerWrap.Controls.Add($rootBanner)
     $script:Gui.RootBanner = $rootBanner
     $rootLay.Controls.Add($rootBannerWrap, 0, 0)
@@ -2767,8 +2767,9 @@ public class Op16Dpi {
     $rootQuickStrip.BackColor = $theme.Back
     Register-Themed -Control $rootQuickStrip -Role 'back'
     foreach ($rq in @(
-        @{ Text = 'Разблокировка + ARB'; W = 160; Acc = $true; Hint = '[Безопасно · ничего не меняет] Проверяет, заблокирован ли загрузчик, можно ли его открыть на вашей модели и какой индекс ARB у OnePlus (защита от отката).'; Click = { Gui-UnlockPrepDialog } },
-        @{ Text = 'Гайды Root / Temp-Root'; W = 180; Acc = $true; Hint = '[Инфо + ссылки] Простым языком объясняет Shizuku (без root), KernelSU/APatch/Magisk, Zygisk (ReZygisk / KriZygisk) и ссылки на официальные гайды GitHub.'; Click = { Gui-RootGuideDialog } },
+        @{ Text = 'Temp-Root: 3 APK в Каталоге'; W = 195; Acc = $true; Hint = '[БЕЗ аккаунта OPPO и БЕЗ анлока!] Открывает в Каталоге ровно 3 нужных APK для Temp-Root (Stellar + SukiSU Nova + Shark-en) с автоподбором релизов GitHub. На поддерживаемых ядрах (вкл. OnePlus 16 PYB110) ожидание и аккаунт не нужны.'; Click = { Gui-CatalogDialog -InitialTag 'temp-root' } },
+        @{ Text = 'Разблокировка + ARB'; W = 160; Acc = $false; Hint = '[ТОЛЬКО для полного Unlock / постоянного Root] Проверяет, заблокирован ли загрузчик, нужен ли аккаунт/ожидание Deep Testing и индекс ARB (OnePlus). Для Temp-Root анлок НЕ нужен.'; Click = { Gui-UnlockPrepDialog } },
+        @{ Text = 'Гайды Root / Temp-Root'; W = 180; Acc = $true; Hint = '[Инфо + прямые ссылки] Объясняет разницу Shizuku, Temp-Root (3 APK) и постоянного Root + открывает прямые ссылки на GitHub/XDA/4PDA под ваше устройство.'; Click = { Gui-RootGuideDialog } },
         @{ Text = 'Прошивки: Unlock -> ROM'; W = 180; Acc = $false; Hint = '[Безопасно · только справка] Ищет кастомные прошивки под вашу модель и показывает 2-шаговый маршрут (Этап 1: Unlock -> Этап 2: Установка ROM).'; Click = { Gui-RomGuideDialog } },
         @{ Text = 'Локальное OTA + серая кнопка'; W = 195; Acc = $false; Hint = '[Инструкция] Пошагово: как установить официальный .zip прошивки через «Обновление ПО -> Установить на устройство» и оживить серую кнопку.'; Click = { Gui-LocalOtaGuideDialog } },
         @{ Text = 'ИИ-промпт: Unlock и ROM'; W = 185; Acc = $false; Hint = '[Безопасно] Копирует в буфер промпт строго про разблокировку загрузчика, ARB, EDL и переход на Global/Custom ROM (без смешивания с Temp-Root).'; Click = { Invoke-GuiAiPromptCopy } },
@@ -3690,11 +3691,11 @@ function Gui-RootGuideDialog {
     $lblStat.Margin = New-Object Windows.Forms.Padding(0, 0, 0, (S 8))
     $lay.Controls.Add($lblStat, 0, 0)
 
-    $intro = (T ("Простым языком — что и зачем (и какого Root достаточно):`r`n" +
-        "• Shizuku / Stellar (БЕЗ root): временные shell-права по ADB до перезагрузки (Stellar нужен для Shark-en).`r`n" +
-        "• Temp-Root (Shark-en + SukiSU Nova, БЕЗ анлока!): даёт su до перезагрузки на уязвимых ядрах (OTA закрывают!). Его ХВАТАЕТ на 100% деблоата рекламы/слежки/Quick Glance (отключения сохраняются НАВСЕГДА после ребута!) и сессионного Root-патча.`r`n" +
-        "• Постоянный Root (KSU/APatch/Magisk): требует анлока (стирает данные); нужен только для постоянных модулей, AutoSystemBoost, кастомных ROM.`r`n" +
-        "• Zygisk (ReZygisk или KriZygisk): для LSPosed в KernelSU/APatch. Ставьте СТРОГО ОДИН Zygisk!"))
+    $intro = (T ("Простым языком — что ставить (и почему для Temp-Root НЕ нужен аккаунт OPPO):`r`n" +
+        "• ВАЖНО: аккаунт OPPO / Deep Testing / ожидание дней нужны ТОЛЬКО для полной разблокировки загрузчика (Постоянный Root). Для Temp-Root ни аккаунт, ни анлок НЕ нужны!`r`n" +
+        "• Temp-Root (ровно 3 APK без анлока!): ставите из Каталога Stellar + SukiSU Nova (не открывая) + Shark-en -> OneClick Root. Хватает для отключения защищённых «state: default» пакетов НАВСЕГДА после ребута и сессионного Root-патча.`r`n" +
+        "• Постоянный Root (KSU/APatch/Magisk): требует разблокировки загрузчика (стирает данные); нужен только для постоянных оверлеев, LSPosed (LuckyTool, ColorOS Mod) и кастомных ROM.`r`n" +
+        "• Zygisk (ReZygisk или KriZygisk): для LSPosed в KSU/APatch/Magisk. Ставьте СТРОГО ОДИН Zygisk!"))
     $lblIntro = New-Object System.Windows.Forms.Label
     $lblIntro.Text = $intro
     $lblIntro.UseMnemonic = $false
@@ -3716,6 +3717,12 @@ function Gui-RootGuideDialog {
     }
 
     $guides = New-Object System.Collections.Generic.List[object]
+    $guides.Add(@{ Label = 'Установить набор Temp-Root прямо в Каталоге (ровно 3 APK: Stellar + SukiSU Nova + Shark-en)'; Action = 'temp_root_catalog' })
+    if ($script:DeviceProfile -and $script:DeviceProfile.Model -eq 'PYB110') {
+        $guides.Add(@{ Label = 'OnePlus 16 / PYB110 Temp-Root / Jailbreak (Sulisong/OnePlus16-Jailbreak)'; Url = 'https://github.com/Sulisong/OnePlus16-Jailbreak' })
+        $guides.Add(@{ Label = 'CVE-2026-98260 Temp-Root для PYB110 (AzirX1337)'; Url = 'https://github.com/AzirX1337/CVE-2026-98260-OnePlus16-PYB110-Jailbreak' })
+        $guides.Add(@{ Label = 'OnePlus 16 Jailbreak — альтернативный гайд (xingranya)'; Url = 'https://github.com/xingranya/OnePlus16-Jailbreak' })
+    }
     if ($script:DeviceProfile) {
         $qModel = (@($script:DeviceProfile.Family, $script:DeviceProfile.Model, $script:DeviceProfile.Device, 'bootloader unlock root') | Where-Object { $_ -and $_ -ne 'Другое' }) -join ' '
         $mLabel = if ($script:DeviceProfile.Model) { $script:DeviceProfile.Model } else { 'устройства' }
@@ -3737,11 +3744,6 @@ function Gui-RootGuideDialog {
         @{ Label = 'LSPosed / Vector — модули для root, требует Zygisk (JingMatrix/LSPosed)'; Url = 'https://github.com/JingMatrix/LSPosed' }
     )) { $guides.Add($gBase) }
     if ($script:DeviceProfile) {
-        if ($script:DeviceProfile.Model -eq 'PYB110') {
-            $guides.Add(@{ Label = 'OnePlus 16 / PYB110 Temp-Root / Jailbreak (Sulisong/OnePlus16-Jailbreak)'; Url = 'https://github.com/Sulisong/OnePlus16-Jailbreak' })
-            $guides.Add(@{ Label = 'CVE-2026-98260 Temp-Root (AzirX1337)'; Url = 'https://github.com/AzirX1337/CVE-2026-98260-OnePlus16-PYB110-Jailbreak' })
-            $guides.Add(@{ Label = 'OnePlus 16 Jailbreak — альтернативный гайд (xingranya)'; Url = 'https://github.com/xingranya/OnePlus16-Jailbreak' })
-        }
         if ($script:DeviceProfile.IsXiaomi -or $script:DeviceProfile.Family -eq 'Xiaomi') {
             $guides.Add(@{ Label = 'HyperOS / MIUI Bootloader Bypass & Unlock (MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass)'; Url = 'https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass' })
         }
@@ -3752,12 +3754,14 @@ function Gui-RootGuideDialog {
             $guides.Add(@{ Label = ("LineageOS Wiki — прошивки и Recovery для $($script:DeviceProfile.Device)"); Url = ('https://wiki.lineageos.org/devices/' + [uri]::EscapeDataString($script:DeviceProfile.Device) + '/') })
         }
     } else {
+        $guides.Add(@{ Label = 'OnePlus 16 / PYB110 Temp-Root / Jailbreak (Sulisong/OnePlus16-Jailbreak)'; Url = 'https://github.com/Sulisong/OnePlus16-Jailbreak' })
         $guides.Add(@{ Label = 'OTA Pulse — скачка OTA, проверка ARB и init_boot.img (RemuruSama/OTA-Pulse)'; Url = 'https://github.com/RemuruSama/OTA-Pulse' })
         $guides.Add(@{ Label = 'HyperOS / MIUI Bootloader Bypass & Unlock (MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass)'; Url = 'https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass' })
     }
     foreach ($g in $guides) {
         $btnG = New-Object System.Windows.Forms.Button
-        $btnG.Text = ('↗  ' + (T $g.Label))
+        $isAct = ($g.ContainsKey('Action') -and $g.Action)
+        $btnG.Text = ($(if ($isAct) { '»  ' } else { '↗  ' }) + (T $g.Label))
         $btnG.UseMnemonic = $false
         $btnG.UseCompatibleTextRendering = $true
         $btnG.Width = (S 618)
@@ -3765,21 +3769,25 @@ function Gui-RootGuideDialog {
         $btnG.Font = (New-UiFont -Size 9)
         $btnG.TextAlign = 'MiddleLeft'
         $btnG.FlatStyle = 'Flat'
-        $btnG.BackColor = $th.Panel
-        $btnG.ForeColor = $th.Text
-        $btnG.FlatAppearance.BorderColor = $th.Border
+        $btnG.BackColor = if ($isAct) { $th.Accent } else { $th.Panel }
+        $btnG.ForeColor = if ($isAct) { [Drawing.Color]::White } else { $th.Text }
+        $btnG.FlatAppearance.BorderColor = if ($isAct) { $th.Accent } else { $th.Border }
         $btnG.Margin = New-Object Windows.Forms.Padding(0, 0, 0, (S 6))
         Resize-WrappedButton -Button $btnG -MinHeight 36
-        $btnG.Tag = $g.Url
-        $btnG.Add_Click({
-            param($s, $e)
-            try {
-                Start-Process -FilePath ([string]$s.Tag)
-                Write-Ui ('Открыт гайд GitHub: ' + [string]$s.Tag) 'info'
-            } catch {
-                $null = Show-Msg $_.Exception.Message, 'GitHub', 'OK', 'Warning'
-            }
-        })
+        if ($isAct) {
+            $btnG.Add_Click({ Gui-CatalogDialog -InitialTag 'temp-root' })
+        } else {
+            $btnG.Tag = $g.Url
+            $btnG.Add_Click({
+                param($s, $e)
+                try {
+                    Start-Process -FilePath ([string]$s.Tag)
+                    Write-Ui ('Открыт гайд GitHub: ' + [string]$s.Tag) 'info'
+                } catch {
+                    $null = Show-Msg $_.Exception.Message, 'GitHub', 'OK', 'Warning'
+                }
+            })
+        }
         $linksFlow.Controls.Add($btnG)
     }
 
