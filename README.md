@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/readme-banner.svg" alt="Android CN-to-Global Toolkit — ColorOS 17, OriginOS 7, HyperOS, One UI" width="100%">
+  <img src="assets/readme-banner.png" alt="Android CN-to-Global Toolkit — ColorOS 17, OriginOS 7, HyperOS, One UI" width="100%">
 </p>
 
 <p align="center"><strong>Универсальный деблоатер и глобализатор CN-прошивок Android под Windows — обратимо, с точками восстановления.</strong></p>
