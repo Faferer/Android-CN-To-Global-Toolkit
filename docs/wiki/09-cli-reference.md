@@ -30,7 +30,7 @@
 | `toolkit.cmd unused [-Days 30] [-All]` | Когда приложение запускали последний раз. |
 | `toolkit.cmd support [-Package a]` | Собирает диагностический ZIP для issue на GitHub: логи, модель, прошивка, `capabilities.txt` и `verdict.txt` (факты / гипотезы / рекомендации). |
 | `toolkit.cmd caps [-Json]` | Что реально доступно на телефоне: root и менеджер, root-модули, Zygisk-провайдер, SUSFS, sysfs CPU, термальные зоны и какие ключи `settings` отсутствуют. |
-| `toolkit.cmd share [-NoOpen]` | Одна кнопка для новичка: собирает Support ZIP, открывает готовый issue на GitHub и выделяет файл в проводнике. Если задан `data\support-upload.json` с `url`, архив ещё и отправляется туда. |
+| `toolkit.cmd share [-NoOpen]` | Одна кнопка для новичка: собирает Support ZIP (кладёт на Рабочий стол), открывает готовый issue на GitHub и выделяет файл в проводнике. Если задан `data\support-upload.json` с `url`, архив ещё и отправляется туда. |
 | `toolkit.cmd modguard [-Action arm\|check\|recover\|status] [-Module id]` | Сторож root-модулей: снимок до установки, проверка после перезагрузки, отключение только новых модулей при загрузке с проблемами. |
 
 ## 🧹 Очистка

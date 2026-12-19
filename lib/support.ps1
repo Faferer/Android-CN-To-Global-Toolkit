@@ -264,6 +264,15 @@ function Invoke-CapabilityReport {
     return $data
 }
 
+function Get-SupportBundleDir {
+    # Готовый ZIP кладём туда, где пользователь его точно заметит — на Рабочий стол.
+    if ($env:OP16_SUPPORT_DIR) { return $env:OP16_SUPPORT_DIR }
+    if ($env:OP16_REPORTS_DIR) { return $script:ReportsDir }
+    $desktop = [Environment]::GetFolderPath('Desktop')
+    if ($desktop -and (Test-Path -LiteralPath $desktop)) { return $desktop }
+    return $script:ReportsDir
+}
+
 function New-SupportBundle {
     param([string]$Package)
     Ensure-Device
@@ -379,7 +388,9 @@ function New-SupportBundle {
 '@
     Set-Content -LiteralPath (Join-Path $stage 'README.txt') -Value $readme -Encoding UTF8
 
-    $zip = Join-Path $script:ReportsDir ('support-' + $stamp + '.zip')
+    $zipDir = Get-SupportBundleDir
+    if (-not (Test-Path -LiteralPath $zipDir)) { New-Item -ItemType Directory -Path $zipDir -Force | Out-Null }
+    $zip = Join-Path $zipDir ('support-' + $stamp + '.zip')
     if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
     Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
     Remove-Item -LiteralPath $stage -Recurse -Force

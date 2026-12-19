@@ -1874,6 +1874,7 @@ $script:MsgEn['Откройте issue вручную: '] = 'Open the issue manua
 $script:MsgEn['  Файл:   '] = '  File:   '
 $script:MsgEn['  Issue:  '] = '  Issue:  '
 $script:MsgEn['  Прикрепите ZIP к issue: файл уже выделен в проводнике, путь в буфере обмена.'] = '  Attach the ZIP to the issue: the file is already selected in Explorer and its path is in the clipboard.'
+$script:MsgEn['Открывает папку reports\ с текстовыми отчётами и скриншотами. Support ZIP сохраняется отдельно — на Рабочий стол.'] = 'Opens the reports\ folder with text reports and screenshots. The Support ZIP is saved separately — on the Desktop.'
 
 # v2.7.25 — beginner onboarding: Start from zero wiki tab, wizard and connecting hints
 $script:MsgEn['0. С нуля (новичкам)'] = '0. Start here (beginners)'

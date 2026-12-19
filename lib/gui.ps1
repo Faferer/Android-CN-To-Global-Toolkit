@@ -2757,7 +2757,7 @@ public class Op16Dpi {
                 }
             }
         } -Hint 'Проверяет последний релиз Android-CN-To-Global-Toolkit на GitHub и сравнивает с текущей версией.'),
-        (New-ServiceButton 'Открыть папку журнала / отчётов' { Start-Process -FilePath $script:ReportsDir } -Hint 'Открывает папку reports\ с текстовыми отчётами, скриншотами и Support ZIP.')
+        (New-ServiceButton 'Открыть папку журнала / отчётов' { Start-Process -FilePath $script:ReportsDir } -Hint 'Открывает папку reports\ с текстовыми отчётами и скриншотами. Support ZIP сохраняется отдельно — на Рабочий стол.')
     )
 
     foreach ($sg in @($gGlobalize, $gApk, $gFirmwares, $gOemFeatures, $gNetLocale, $gReport)) {
