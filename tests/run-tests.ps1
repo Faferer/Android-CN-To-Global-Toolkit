@@ -1752,6 +1752,56 @@ Test-Case 'AST New-UiFont/GUI, Вики vivo (05) и EN-локализация �
     })
 }
 
+Test-Case 'pushboost раздельные флаги (-GmsOnly, -ThirdOnly, -NoGms) и globalize GMS Doze' {
+    Reset-Fake
+    $gmsOut = Run @('pushboost', '-Apply', '-GmsOnly', '-NoFreezer')
+    $gmsOk = ($gmsOut -match 'только GMS в фоне') -and ($gmsOut -match 'Анти-заморозка.*без изменений')
+
+    Reset-Fake
+    $thOut = Run @('pushboost', '-Apply', '-ThirdOnly', '-NoFreezer')
+    $thOk = ($thOut -match 'только сторонние -3 в фоне, без GMS') -and ($thOut -notmatch 'use_freezer = false')
+
+    Reset-Fake
+    $frzOut = Run @('pushboost', '-Apply', '-NoGms', '-GmsOnly')
+    $frzOk = ($frzOut -match 'фон пакетов не меняется') -and ($frzOut -match 'анти-заморозка применена')
+
+    Reset-Fake
+    $emptyOut = Run @('pushboost', '-Apply', '-NoGms', '-GmsOnly', '-NoFreezer')
+    $emptyOk = ($emptyOut -match 'Не выбран ни один пункт')
+
+    Reset-Fake
+    $gRev = Run @('globalize')
+    $gApp = Run @('globalize', '-Apply')
+    $gOk = ($gRev -match 'GMS Doze') -and ($gApp -match 'добавлен в белый список Doze') -and ($gApp -match 'pushboost -Apply')
+
+    $enPb = With-Lang 'en' { Run @('pushboost', '-ThirdOnly', '-NoFreezer') }
+    $enGlob = With-Lang 'en' { Run @('globalize') }
+    $enGmsLine = ($enGlob -split "`r?`n" | Where-Object { $_ -match 'GMS Doze' }) -join "`n"
+    $enOk = ($enPb -match '3rd-party -3 background only') -and ($enPb -notmatch '\p{IsCyrillic}') -and ($enGmsLine -match 'in Doze whitelist') -and ($enGmsLine -notmatch '\p{IsCyrillic}')
+
+    if (-not ($gmsOk -and $thOk -and $frzOk -and $emptyOk -and $gOk -and $enOk)) {
+        Write-Host ("DBGPB gms=$gmsOk th=$thOk frz=$frzOk empty=$emptyOk g=$gOk en=$enOk`nGMS=$gmsOut`nTH=$thOut`nFRZ=$frzOut`nEMPTY=$emptyOut`nGREV=$gRev`nGAPP=$gApp`nEN=$enPb")
+    }
+    return ($gmsOk -and $thOk -and $frzOk -and $emptyOk -and $gOk -and $enOk)
+}
+
+Test-Case 'battery -Optimize: аудит, советы и обратимые твики экономии заряда (RU+EN)' {
+    Reset-Fake
+    $rev = Run @('battery', '-Optimize')
+    $revOk = ($rev -match 'Аудит и экономия заряда') -and ($rev -match 'wifi_scan_always_enabled') -and ($rev -match 'Советы по экономии заряда')
+
+    $app = Run @('battery', '-Optimize', '-Apply', '-FreezeCached', '-Timeout60', '-AutoRefresh')
+    $appOk = ($app -match 'wifi_scan_always_enabled =') -and ($app -match 'mobile_data_always_on =') -and ($app -match 'Оптимизация экономии заряда завершена') -and ($app -match 'restore -Point')
+
+    $enBat = With-Lang 'en' { Run @('battery', '-Optimize') }
+    $enOk = ($enBat -match 'Battery audit & saving') -and ($enBat -match 'Battery-saving tips:') -and ($enBat -notmatch '\p{IsCyrillic}')
+
+    if (-not ($revOk -and $appOk -and $enOk)) {
+        Write-Host ("DBGBAT rev=$revOk app=$appOk en=$enOk`nREV=$rev`nAPP=$app`nEN=$enBat")
+    }
+    return ($revOk -and $appOk -and $enOk)
+}
+
 Write-Host ''
 Write-Host ('Пройдено: ' + $script:Pass + ', провалено: ' + $script:Fail)
 if ($script:Fail -gt 0) { exit 1 }

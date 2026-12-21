@@ -1700,6 +1700,8 @@ function Invoke-CnPushBoost {
     param(
         [switch]$Apply,
         [switch]$GmsOnly,
+        [switch]$ThirdOnly,
+        [switch]$NoGms,
         [switch]$NoFreezer,
         [switch]$AodWhitelist,
         [ValidateSet('important', 'all')][string]$AodMode = 'important',
@@ -1724,12 +1726,25 @@ function Invoke-CnPushBoost {
         'com.google.android.gm',
         'com.google.android.projection.gearhead'
     )
-    $targets = New-Object System.Collections.Generic.List[string]
-    foreach ($p in $googlePkgs) {
-        if ($installed.ContainsKey($p) -and -not $disabled.ContainsKey($p) -and -not $targets.Contains($p)) { [void]$targets.Add($p) }
+    $googleSet = @{}
+    foreach ($gp in $googlePkgs) { $googleSet[$gp] = $true }
+
+    $includeGms = -not ($NoGms -or ($ThirdOnly -and -not $GmsOnly))
+    $includeThird = (-not $GmsOnly) -or $ThirdOnly
+    if ($NoGms -and $GmsOnly -and -not $ThirdOnly) {
+        $includeGms = $false
+        $includeThird = $false
     }
-    if (-not $GmsOnly) {
+
+    $targets = New-Object System.Collections.Generic.List[string]
+    if ($includeGms) {
+        foreach ($p in $googlePkgs) {
+            if ($installed.ContainsKey($p) -and -not $disabled.ContainsKey($p) -and -not $targets.Contains($p)) { [void]$targets.Add($p) }
+        }
+    }
+    if ($includeThird) {
         foreach ($p in $third.Keys) {
+            if (-not $includeGms -and $googleSet.ContainsKey($p)) { continue }
             if ($installed.ContainsKey($p) -and -not $disabled.ContainsKey($p) -and -not $targets.Contains($p)) { [void]$targets.Add($p) }
         }
     }
@@ -1759,9 +1774,21 @@ function Invoke-CnPushBoost {
         Say '  Примечание: на Global Pixel/AOSP пуши обычно работают без агрессивного Doze; буст нужен в основном для CN-прошивок ColorOS / HyperOS / OriginOS.'
     }
     if (-not $AodOnly) {
-        Say ('  Целевых пакетов (GMS + сторонние в фоне): ' + $targets.Count)
-        Say ('  Дочерние процессы (phantom_procs): ' + $(if ($phantomCur -and $phantomCur -ne 'null') { $phantomCur } else { 'по умолчанию' }) + ' -> 0')
-        Say ('  Заморозка кеша (use_freezer):      ' + $(if ($freezerCur -and $freezerCur -ne 'null') { $freezerCur } else { 'по умолчанию' }) + ' -> false')
+        if ($includeGms -and $includeThird) {
+            Say ('  Целевых пакетов (GMS + сторонние в фоне): ' + $targets.Count)
+        } elseif ($includeGms) {
+            Say ('  Целевых пакетов (только GMS в фоне): ' + $targets.Count)
+        } elseif ($includeThird) {
+            Say ('  Целевых пакетов (только сторонние -3 в фоне, без GMS): ' + $targets.Count)
+        } else {
+            Say '  Целевых пакетов: фон пакетов не меняется.'
+        }
+        if (-not $NoFreezer) {
+            Say ('  Дочерние процессы (phantom_procs): ' + $(if ($phantomCur -and $phantomCur -ne 'null') { $phantomCur } else { 'по умолчанию' }) + ' -> 0')
+            Say ('  Заморозка кеша (use_freezer):      ' + $(if ($freezerCur -and $freezerCur -ne 'null') { $freezerCur } else { 'по умолчанию' }) + ' -> false')
+        } else {
+            Say '  Анти-заморозка (phantom_procs / use_freezer): без изменений.'
+        }
     }
     if ($isVivo) {
         $aodModeLbl = if ($AodMode -eq 'all') { 'все сторонние' } else { 'важные приложения' }
@@ -1770,10 +1797,17 @@ function Invoke-CnPushBoost {
 
     $okCount = 0
     if ($Apply) {
+        $doPkgBg = (-not $AodOnly) -and ($includeGms -or $includeThird) -and ($targets.Count -gt 0)
+        $doFreezer = (-not $AodOnly) -and (-not $NoFreezer)
+        $doAodNow = $isVivo -and ($AodWhitelist -or $AodOnly)
+        if (-not $doPkgBg -and -not $doFreezer -and -not $doAodNow) {
+            Warn 'Не выбран ни один пункт для применения (укажите GMS, сторонние (-3), анти-заморозку или AOD).'
+            return
+        }
         $snapPkgs = if ($AodOnly) { @($aodTargets) } else { @($targets) }
         $snap = $null
         try { $snap = New-RestorePoint -Reason 'pushboost' -Packages $snapPkgs } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
-        if (-not $AodOnly) {
+        if ($doPkgBg) {
             $idleMap = @{}
             foreach ($w in @(Get-DeviceIdleWhitelist)) { if ($w) { $idleMap[$w] = $true } }
             $batchAppOps = @{}
@@ -1805,20 +1839,20 @@ function Invoke-CnPushBoost {
                     }
                 }
             }
-            if (-not $NoFreezer) {
-                try {
-                    [void](Set-ToolSetting -Namespace 'global' -Key 'settings_enable_monitor_phantom_procs' -Value '0')
-                    Ok '  settings_enable_monitor_phantom_procs = 0 [Постоянно]'
-                } catch {
-                    Say '  phantom_procs: прошивка не подтвердила изменение (не критично).'
-                }
-                Invoke-Sh 'device_config put activity_manager_native_boot use_freezer false' -AllowFail | Out-Null
-                $frzAfter = (Invoke-Sh 'device_config get activity_manager_native_boot use_freezer' -AllowFail).Trim()
-                if ($frzAfter -eq 'false') { Ok '  use_freezer = false (заморозка кешированных приложений отключена) [Постоянно, проверить после OTA]' }
-                else { Say '  use_freezer: отключите «Приостановить работу кешированных приложений» в Параметрах разработчика вручную и перезагрузите.' }
-            }
         }
-        if ($isVivo -and ($AodWhitelist -or $AodOnly)) {
+        if ($doFreezer) {
+            try {
+                [void](Set-ToolSetting -Namespace 'global' -Key 'settings_enable_monitor_phantom_procs' -Value '0')
+                Ok '  settings_enable_monitor_phantom_procs = 0 [Постоянно]'
+            } catch {
+                Say '  phantom_procs: прошивка не подтвердила изменение (не критично).'
+            }
+            Invoke-Sh 'device_config put activity_manager_native_boot use_freezer false' -AllowFail | Out-Null
+            $frzAfter = (Invoke-Sh 'device_config get activity_manager_native_boot use_freezer' -AllowFail).Trim()
+            if ($frzAfter -eq 'false') { Ok '  use_freezer = false (заморозка кешированных приложений отключена) [Постоянно, проверить после OTA]' }
+            else { Say '  use_freezer: отключите «Приостановить работу кешированных приложений» в Параметрах разработчика вручную и перезагрузите.' }
+        }
+        if ($doAodNow) {
             if ($aodMissing.Count -eq 0) {
                 Ok ('  AOD-список (' + $aodKey + '): все целевые приложения уже добавлены.')
             } else {
@@ -1832,12 +1866,14 @@ function Invoke-CnPushBoost {
                 }
             }
         }
-        if (-not $AodOnly) {
+        if ($doPkgBg) {
             Ok ('Готово: фон и Doze whitelist разрешены для ' + $okCount + ' из ' + $targets.Count + ' приложений [Постоянно].')
+        } elseif ($doFreezer) {
+            Ok 'Готово: анти-заморозка применена [Постоянно, проверить после OTA].'
         }
         if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
     } else {
-        $hint = '  Запуск: .\toolkit.ps1 pushboost -Apply [-GmsOnly] [-NoFreezer]'
+        $hint = '  Запуск: .\toolkit.ps1 pushboost -Apply [-GmsOnly|-ThirdOnly] [-NoFreezer]'
         if ($isVivo) { $hint += ' [-AodWhitelist] [-AodMode important|all]' }
         Say $hint
     }

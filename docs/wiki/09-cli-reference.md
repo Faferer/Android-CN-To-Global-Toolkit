@@ -1,4 +1,4 @@
-# 🧰 Справочник команд (CLI)
+﻿# 🧰 Справочник команд (CLI)
 
 [← Оглавление Вики](README.md) · [Словарь](01-glossary-root-and-adb.md) · [Локальное OTA](02-local-ota-and-updates.md) · [ColorOS 17 и ColorGoogle](03-coloros-17-and-colorgogle.md) · [Перенос данных и Root](04-migration-and-root-guide.md) · [vivo OriginOS](05-vivo-originos-guide.md) · [Morphe](06-morphe-youtube-reddit.md) · [Plus Key и Circle](07-pluskey-and-circle.md)
 
@@ -68,7 +68,8 @@
 | `toolkit.cmd battery -Apply [-Package a\|-Preset id]` | Режим «Без ограничений». |
 | `toolkit.cmd battery -Restrict [-Package a]` | Жёстко ограничить фон. |
 | `toolkit.cmd battery -Stop -Package a` | Принудительно остановить. |
-| `toolkit.cmd pushboost [-Apply] [-GmsOnly] [-NoFreezer] [-AodWhitelist]` | CN Пуш-буст: фон GMS, анти-заморозка, AOD vivo. |
+| `toolkit.cmd battery -Optimize [-Apply] [-FreezeCached] [-Timeout60] [-AutoRefresh]` | Аудит жора, советы и системная экономия заряда. |
+| `toolkit.cmd pushboost [-Apply] [-GmsOnly\|-ThirdOnly] [-NoGms] [-NoFreezer] [-AodWhitelist]` | CN Пуш-буст: раздельно GMS / сторонние (-3), анти-заморозка, AOD vivo. |
 | `toolkit.cmd autostart` | Открыть экран автозапуска Xiaomi / vivo. |
 
 ## 🎨 Глобализация и внешний вид

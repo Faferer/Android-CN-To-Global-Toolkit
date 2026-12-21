@@ -84,6 +84,7 @@ function Show-Help {
         '  toolkit.cmd battery -Apply [-Package a|-Preset id]     режим «Без ограничений»'
         '  toolkit.cmd battery -Restrict [-Package a|-Preset id]  ограничить фон (appops + restricted)'
         '  toolkit.cmd battery -Stop -Package a      принудительно остановить (force-stop)'
+        '  toolkit.cmd battery -Optimize [-Apply] [-FreezeCached] [-Timeout60] [-AutoRefresh]  аудит жора, советы и системная экономия заряда'
         '  toolkit.cmd search                      поиск по точкам на рабочем столе'
         '  toolkit.cmd power                       отключить Breeno с кнопки питания'
         '  toolkit.cmd ads [-Apply] [-Remove]      реклама ColorOS / Xiaomi / vivo / Samsung'
@@ -128,7 +129,7 @@ function Show-Help {
         '  toolkit.cmd smartads [-Apply] [-MuteChannels] [-UiAuto]  умная рекламорезка (сохранить Магазин/Браузер)'
         '  toolkit.cmd shizuku [-Install] [-Start]                 установка и запуск Shizuku через ADB'
         '  toolkit.cmd unused [-Days 30] [-All]                    когда последний раз запускались приложения'
-        '  toolkit.cmd pushboost [-Apply] [-GmsOnly] [-NoFreezer] [-AodWhitelist] [-AodMode important|all] [-AodOnly]  CN Пуш-буст (фон GMS + анти-заморозка + AOD vivo)'
+        '  toolkit.cmd pushboost [-Apply] [-GmsOnly|-ThirdOnly] [-NoGms] [-NoFreezer] [-AodWhitelist] [-AodMode important|all] [-AodOnly]  CN Пуш-буст (фон GMS/сторонние + анти-заморозка + AOD vivo)'
         '  toolkit.cmd vivo [-Action autostart|battery|nfc|defaults|aod|setedit]  быстрые экраны OriginOS / SetEdit'
         '  toolkit.cmd wear                        часы Huawei / Wear OS / OHealth'
         '  toolkit.cmd root [-AiPrompt]            совместимость с временным root или промпт ИИ под ядро'
@@ -224,7 +225,7 @@ try {
             Invoke-NotifyCli -Packages (Split-List $Opt['package']) -Preset ([string]$Opt['preset']) -All3rd:(Has-Opt 'all3rd') -Mute:(Has-Opt 'mute') -GrantOnly:(Has-Opt 'grantonly')
         }
         'battery' {
-            Invoke-BatteryCli -Packages (Split-List $Opt['package']) -Preset ([string]$Opt['preset']) -Apply:(Has-Opt 'apply') -Restrict:(Has-Opt 'restrict') -Stop:(Has-Opt 'stop')
+            Invoke-BatteryCli -Packages (Split-List $Opt['package']) -Preset ([string]$Opt['preset']) -Apply:(Has-Opt 'apply') -Restrict:(Has-Opt 'restrict') -Stop:(Has-Opt 'stop') -Optimize:(Has-Opt 'optimize') -FreezeCached:(Has-Opt 'freezecached') -Timeout60:(Has-Opt 'timeout60') -AutoRefresh:(Has-Opt 'autorefresh')
         }
         'search' {
             Enable-Search
@@ -330,7 +331,7 @@ try {
         }
         'pushboost' {
             $aodM = if ($Opt['aodmode'] -in @('important', 'all')) { [string]$Opt['aodmode'] } else { 'important' }
-            Invoke-CnPushBoost -Apply:(Has-Opt 'apply') -GmsOnly:(Has-Opt 'gmsonly') -NoFreezer:(Has-Opt 'nofreezer') -AodWhitelist:(Has-Opt 'aodwhitelist') -AodMode $aodM -AodOnly:(Has-Opt 'aodonly')
+            Invoke-CnPushBoost -Apply:(Has-Opt 'apply') -GmsOnly:(Has-Opt 'gmsonly') -ThirdOnly:(Has-Opt 'thirdonly') -NoGms:(Has-Opt 'nogms') -NoFreezer:(Has-Opt 'nofreezer') -AodWhitelist:(Has-Opt 'aodwhitelist') -AodMode $aodM -AodOnly:(Has-Opt 'aodonly')
         }
         'vivo' {
             $vAct = if ($Opt['action']) { [string]$Opt['action'] } elseif ($Pos.Count -gt 0) { [string]$Pos[0] } else { 'autostart' }

@@ -2485,6 +2485,17 @@ public class Op16Dpi {
     $script:Gui.Buttons.Add($btnUsage)
     Register-Themed -Control $btnUsage -Role 'button'
 
+    $btnBatOptimize = New-Object System.Windows.Forms.Button
+    $btnBatOptimize.Text = 'Экономия и советы'
+    $btnBatOptimize.Width = (S 145)
+    $btnBatOptimize.Height = (S 26)
+    $btnBatOptimize.Margin = New-Object Windows.Forms.Padding(0, (S 3), (S 6), (S 4))
+    $btnBatOptimize.FlatStyle = 'Flat'
+    $btnBatOptimize.Add_Click({ Gui-BatteryOptimizeDialog })
+    $barBattery.Controls.Add($btnBatOptimize)
+    $script:Gui.Buttons.Add($btnBatOptimize)
+    Register-Themed -Control $btnBatOptimize -Role 'accent'
+
     $batteryPresetHint = New-Object System.Windows.Forms.Label
     $batteryPresetHint.AutoSize = $true
     $batteryPresetHint.Text = 'Выберите группу или статус фона'
@@ -2526,6 +2537,7 @@ public class Op16Dpi {
         Set-UiTooltip -Control $btnBatAll -Text '[Безопасно] Отмечает все строки, видимые с учётом текущих фильтров.'
         Set-UiTooltip -Control $btnBatNone -Text '[Безопасно] Снимает отметку со всех строк в таблице батареи.'
         Set-UiTooltip -Control $btnBatProfile -Text '[Без root · с откатом] Отмечает видимые приложения группы и применяет рекомендуемый профиль («Без ограничений» для критичных, «Ограничить фон» для второстепенных, пропуская защищённые пакеты).'
+        Set-UiTooltip -Control $btnBatOptimize -Text '[Без root · с откатом] Живой аудит расхода (Wi-Fi/BLE-поиск, мобильные данные на Wi-Fi, Adaptive Battery, заморозка кэша, LTPO, таймаут, Doze whitelist), советы под вашу прошивку и обратимое применение.'
     }
 
     # --- Откат ---
@@ -2638,7 +2650,7 @@ public class Op16Dpi {
         (New-ServiceButton 'Полная глобализация ColorOS / OriginOS (без root)' {
             $ans = Show-Msg 'Применить безопасную глобализацию оболочки (экран «-1», NFC, Link to Windows, реклама, и для ColorOS — проверка APK, поиск по точкам, кнопка питания)? Ненужные шаги пропустятся автоматически. Создаётся точка восстановления.', 'Глобализация оболочки', 'YesNo', 'Question'
             if ($ans -eq 'Yes') { Gui-Run 'Глобализация' { Invoke-GlobalizePreset -Apply; Gui-FillRestore; Gui-UpdateJournal } }
-        } -CapKey 'oem_global' -Hint 'Запускает пакет безопасной глобализации ColorOS/OxygenOS и vivo OriginOS: левый экран, NFC (вкл. vivo Pay), LinkWin, реклама, GMS Doze и (для ColorOS) проверка APK / поиск по точкам / кнопка питания. [Постоянно]'),
+        } -CapKey 'oem_global' -Hint 'Запускает пакет безопасной глобализации ColorOS/OxygenOS и vivo OriginOS: левый экран, NFC (вкл. vivo Pay), LinkWin, реклама, GMS Doze (gms/vending) и (для ColorOS) проверка APK / поиск по точкам / кнопка питания. [Постоянно]'),
         (New-ServiceButton 'Глобальные стоковые аналоги 1:1 (без CN)' {
             $ans = Show-Msg 'Установить глобальные стоковые аналоги 1:1 без китайского языка (для ColorOS: Калькулятор, Часы, Погода, Файлы, Диктофон, Компас, Панель, Заметки + Chrome/Календарь; для Xiaomi/vivo: Google/FOSS-замены и Chrome)? Более новые версии на телефоне не затираются.', 'Глобальные аналоги 1:1', 'YesNo', 'Question'
             if ($ans -eq 'Yes') { Gui-Run 'Глобальные аналоги 1:1' { Invoke-GlobalStockReplace -Apply; Gui-Scan; Gui-FillRestore; Gui-UpdateJournal } }

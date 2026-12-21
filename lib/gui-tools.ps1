@@ -1559,11 +1559,12 @@ function Gui-RomGuideDialog {
 
 function Gui-CnPushBoostDialog {
     $th = $script:Gui.Theme
-    $dlg = New-ThemedModalForm -Title 'CN Пуш-буст и анти-заморозка уведомлений (без root)' -Width 740 -Height 530 -MinW 620 -MinH 430
+    $dlg = New-ThemedModalForm -Title 'CN Пуш-буст и анти-заморозка уведомлений (без root)' -Width 740 -Height 565 -MinW 620 -MinH 460
     $lay = New-Object System.Windows.Forms.TableLayoutPanel
     $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
-    $lay.ColumnCount = 1; $lay.RowCount = 6
+    $lay.ColumnCount = 1; $lay.RowCount = 7
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 30))))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 30))))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 30))))
     [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 30))))
@@ -1585,15 +1586,20 @@ function Gui-CnPushBoostDialog {
         (T '3. Gmail: Настройки -> аккаунт -> «Уведомления о входящих» -> «Уведомлять о каждом сообщении = вкл» (иначе писем не будет!).'))
     $lay.Controls.Add($info, 0, 0)
 
+    $chkGms = New-Object System.Windows.Forms.CheckBox
+    $chkGms.Text = (T 'Разрешить фон GMS (Play Store, GSF, Поиск, Gmail, Android Auto)')
+    $chkGms.Checked = $true; $chkGms.AutoSize = $true; $chkGms.ForeColor = $th.Text
+    $lay.Controls.Add($chkGms, 0, 1)
+
     $chkAllThird = New-Object System.Windows.Forms.CheckBox
-    $chkAllThird.Text = (T 'Разрешить фон не только GMS, но и всем сторонним приложениям (-3) [как oppo_script.bat]')
+    $chkAllThird.Text = (T 'Разрешить фон всем сторонним приложениям (-3) [как oppo_script.bat]')
     $chkAllThird.Checked = $true; $chkAllThird.AutoSize = $true; $chkAllThird.ForeColor = $th.Text
-    $lay.Controls.Add($chkAllThird, 0, 1)
+    $lay.Controls.Add($chkAllThird, 0, 2)
 
     $chkFreezer = New-Object System.Windows.Forms.CheckBox
     $chkFreezer.Text = (T 'Отключить заморозку кешированных приложений (use_freezer=false) и phantom_procs=0')
     $chkFreezer.Checked = $true; $chkFreezer.AutoSize = $true; $chkFreezer.ForeColor = $th.Text
-    $lay.Controls.Add($chkFreezer, 0, 2)
+    $lay.Controls.Add($chkFreezer, 0, 3)
 
     if (Get-Command -Name 'Sync-SelectedDeviceFromBox' -ErrorAction SilentlyContinue) { Sync-SelectedDeviceFromBox }
     if (-not $script:DeviceProfile -and $script:Serial) { try { $script:DeviceProfile = Get-DeviceProfile } catch { } }
@@ -1601,7 +1607,7 @@ function Gui-CnPushBoostDialog {
     $chkAod = New-Object System.Windows.Forms.CheckBox
     $chkAod.Text = (T 'OriginOS: добавить приложения в белый список иконок AOD (allow_notification_applist_v3)')
     $chkAod.Checked = [bool]$isVivoProf; $chkAod.Enabled = [bool]$isVivoProf; $chkAod.AutoSize = $true; $chkAod.ForeColor = $th.Text
-    $lay.Controls.Add($chkAod, 0, 3)
+    $lay.Controls.Add($chkAod, 0, 4)
 
     $aodRow = New-Object System.Windows.Forms.FlowLayoutPanel; $aodRow.Dock = 'Fill'; $aodRow.WrapContents = $false
     $lblAodMode = New-Object System.Windows.Forms.Label; $lblAodMode.Text = (T 'Режим AOD-списка:'); $lblAodMode.AutoSize = $true; $lblAodMode.ForeColor = $th.Muted; $lblAodMode.Margin = New-Object Windows.Forms.Padding(0, (S 7), (S 8), 0)
@@ -1614,27 +1620,155 @@ function Gui-CnPushBoostDialog {
     if (Get-Command -Name 'Initialize-ThemedCombo' -ErrorAction SilentlyContinue) { Initialize-ThemedCombo $cmbAodMode }
     $chkAod.Add_CheckedChanged({ $cmbAodMode.Enabled = ($chkAod.Enabled -and $chkAod.Checked) })
     $aodRow.Controls.AddRange(@($lblAodMode, $cmbAodMode))
-    $lay.Controls.Add($aodRow, 0, 4)
+    $lay.Controls.Add($aodRow, 0, 5)
 
     $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
     $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 100; $bClose.DialogResult = 'Cancel'
     $bApply = New-Object System.Windows.Forms.Button; Style-ModalButton $bApply 'Применить Пуш-буст' -Width 185 -Accent
     $bDry = New-Object System.Windows.Forms.Button; Style-ModalButton $bDry 'Проверить статус' -Width 155
     $bot.Controls.AddRange(@($bClose, $bApply, $bDry))
-    $lay.Controls.Add($bot, 0, 5)
+    $lay.Controls.Add($bot, 0, 6)
+
+    if (Get-Command -Name 'Set-UiTooltip' -ErrorAction SilentlyContinue) {
+        Set-UiTooltip -Control $chkGms -Text '[Без root · с откатом] Добавляет GMS, GSF, Play Store, Google Поиск, Gmail и Android Auto в Doze whitelist и разрешает фон/WAKE_LOCK.'
+        Set-UiTooltip -Control $chkAllThird -Text '[Без root · с откатом] Добавляет все установленные сторонние приложения (-3) в Doze whitelist и разрешает фон/WAKE_LOCK. Увеличивает расход заряда, если их много.'
+        Set-UiTooltip -Control $chkFreezer -Text '[Без root · с откатом] Выключает заморозку кэшированных приложений (use_freezer=false) и мониторинг дочерних процессов (phantom_procs=0).'
+        Set-UiTooltip -Control $chkAod -Text '[Без root · с откатом] Только для vivo OriginOS: добавляет выбранные приложения в белый список иконок AOD.'
+    }
 
     $script:PushAct = ''
     $bDry.Add_Click({ $script:PushAct = 'check'; $dlg.DialogResult = 'OK' })
-    $bApply.Add_Click({ $script:PushAct = 'apply'; $dlg.DialogResult = 'OK' })
+    $bApply.Add_Click({
+        if (-not $chkGms.Checked -and -not $chkAllThird.Checked -and -not $chkFreezer.Checked -and -not ($chkAod.Checked -and $chkAod.Enabled)) {
+            Show-Msg 'Выберите хотя бы один пункт для применения.', 'CN Пуш-буст', 'OK', 'Information' | Out-Null
+            return
+        }
+        $script:PushAct = 'apply'
+        $dlg.DialogResult = 'OK'
+    })
 
     if ($dlg.ShowDialog($script:Gui.Form) -eq 'OK') {
-        $gmsOnly = (-not $chkAllThird.Checked)
+        $incGms = [bool]$chkGms.Checked
+        $incThird = [bool]$chkAllThird.Checked
+        $gmsOnly = (-not $incThird)
+        $noGms = (-not $incGms)
+        $thirdOnly = (-not $incGms -and $incThird)
         $noFrz = (-not $chkFreezer.Checked)
         $doAod = [bool]($chkAod.Checked -and $chkAod.Enabled)
         $aodMode = if ($cmbAodMode.SelectedIndex -eq 1) { 'all' } else { 'important' }
         $doApply = ($script:PushAct -eq 'apply')
         Gui-Run 'CN Пуш-буст' {
-            Invoke-CnPushBoost -Apply:$doApply -GmsOnly:$gmsOnly -NoFreezer:$noFrz -AodWhitelist:$doAod -AodMode $aodMode
+            Invoke-CnPushBoost -Apply:$doApply -GmsOnly:$gmsOnly -ThirdOnly:$thirdOnly -NoGms:$noGms -NoFreezer:$noFrz -AodWhitelist:$doAod -AodMode $aodMode
+            if ($doApply) { Gui-FillRestore; Gui-UpdateJournal }
+        }
+    }
+    $dlg.Dispose()
+}
+
+function Gui-BatteryOptimizeDialog {
+    $th = $script:Gui.Theme
+    $dlg = New-ThemedModalForm -Title 'Экономия заряда и советы (без root)' -Width 760 -Height 600 -MinW 640 -MinH 480
+    $lay = New-Object System.Windows.Forms.TableLayoutPanel
+    $lay.Dock = 'Fill'; $lay.Padding = New-Object Windows.Forms.Padding((S 12))
+    $lay.ColumnCount = 1; $lay.RowCount = 10
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Percent, 100)))
+    for ($ri = 0; $ri -lt 8; $ri++) {
+        [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 28))))
+    }
+    [void]$lay.RowStyles.Add((New-Object Windows.Forms.RowStyle([Windows.Forms.SizeType]::Absolute, (S 44))))
+    $dlg.Controls.Add($lay)
+
+    if (Get-Command -Name 'Sync-SelectedDeviceFromBox' -ErrorAction SilentlyContinue) { Sync-SelectedDeviceFromBox }
+    $rep = $null
+    if ($script:Serial) {
+        try { $rep = Get-BatteryOptimizationReport } catch { $rep = $null }
+    }
+
+    $info = New-Object System.Windows.Forms.TextBox
+    $info.Multiline = $true; $info.ReadOnly = $true; $info.ScrollBars = 'Vertical'; $info.Dock = 'Fill'
+    $info.BackColor = $th.Panel; $info.ForeColor = $th.Text; $info.BorderStyle = 'FixedSingle'
+    if ($rep) {
+        $fmtV = { param([string]$v) if (-not $v -or $v -eq 'null') { return (T 'не задано') } else { return $v } }
+        $sb = New-Object System.Text.StringBuilder
+        [void]$sb.AppendLine((T 'Текущее состояние (реальные ключи устройства):') + ' ' + $rep.Profile.Model)
+        [void]$sb.AppendLine((T '• Поиск Wi-Fi / BLE в фоне: ') + (& $fmtV $rep.WifiScan) + ' / ' + (& $fmtV $rep.BleScan))
+        [void]$sb.AppendLine((T '• Мобильные данные на Wi-Fi: ') + (& $fmtV $rep.MobileDataOn) + (T ' · Адаптивная батарея: ') + (& $fmtV $rep.AdaptiveBattery))
+        $frzGui = if ($rep.UseFreezer -and $rep.UseFreezer -ne 'null') { $rep.UseFreezer } elseif ($rep.CachedAppsFreezer -and $rep.CachedAppsFreezer -ne 'null') { 'cached_apps_freezer=' + $rep.CachedAppsFreezer } else { (T 'не задано') }
+        [void]$sb.AppendLine((T '• Сетевые рекомендации: ') + (& $fmtV $rep.NetworkRecs) + (T ' · Заморозка кэша (use_freezer): ') + $frzGui)
+        $toTxt = if ($rep.TimeoutMs -gt 0) { ([string][math]::Round($rep.TimeoutMs / 1000)) + (T ' с') } else { (T 'не задано') }
+        [void]$sb.AppendLine((T '• Экран: min/peak Гц = ') + (& $fmtV $rep.MinHz) + ' / ' + (& $fmtV $rep.PeakHz) + (T ' · таймаут = ') + $toTxt + (T ' · автояркость = ') + (& $fmtV $rep.AutoBrightness))
+        [void]$sb.AppendLine((T '• Doze whitelist (user): ') + $rep.UserIdleCount + (T ' · Ограничено (appops / bucket): ') + $rep.RestrictedOps + ' / ' + $rep.BucketRestricted)
+        if ($rep.TopUsage -and $rep.TopUsage.Count -gt 0) {
+            [void]$sb.AppendLine('')
+            [void]$sb.AppendLine((T 'Топ-3 по оценке расхода (Estimated power use, не амперметр):'))
+            foreach ($u in $rep.TopUsage) {
+                [void]$sb.AppendLine(('  - {0:N1} mAh  {1}' -f $u.Mah, $u.Package))
+            }
+        }
+        $tips = @(Get-BatterySavingTips -Report $rep)
+        if ($tips.Count -gt 0) {
+            [void]$sb.AppendLine('')
+            [void]$sb.AppendLine((T 'Советы по экономии заряда:'))
+            foreach ($tip in $tips) { [void]$sb.AppendLine('• ' + (T $tip)) }
+        }
+        $info.Text = $sb.ToString()
+    } else {
+        $info.Text = (T 'Устройство не выбрано или данные недоступны. Подключите телефон и нажмите «Обновить» или «Проверить в консоли».')
+    }
+    $lay.Controls.Add($info, 0, 0)
+
+    $chkWifi = New-Object System.Windows.Forms.CheckBox; $chkWifi.Text = (T 'Отключить постоянный фоновый поиск Wi-Fi (wifi_scan_always_enabled = 0)'); $chkWifi.Checked = $true; $chkWifi.AutoSize = $true; $chkWifi.ForeColor = $th.Text
+    $chkBle = New-Object System.Windows.Forms.CheckBox; $chkBle.Text = (T 'Отключить постоянный фоновый поиск BLE / Bluetooth (ble_scan_always_enabled = 0)'); $chkBle.Checked = $true; $chkBle.AutoSize = $true; $chkBle.ForeColor = $th.Text
+    $chkData = New-Object System.Windows.Forms.CheckBox; $chkData.Text = (T 'Не держать мобильные данные активными при Wi-Fi (mobile_data_always_on = 0)'); $chkData.Checked = $true; $chkData.AutoSize = $true; $chkData.ForeColor = $th.Text
+    $chkNetRec = New-Object System.Windows.Forms.CheckBox; $chkNetRec.Text = (T 'Отключить фоновые сетевые рекомендации (network_recommendations_enabled = 0)'); $chkNetRec.Checked = $true; $chkNetRec.AutoSize = $true; $chkNetRec.ForeColor = $th.Text
+    $chkAdapt = New-Object System.Windows.Forms.CheckBox; $chkAdapt.Text = (T 'Включить адаптивный режим батареи (adaptive_battery_management_enabled = 1)'); $chkAdapt.Checked = $true; $chkAdapt.AutoSize = $true; $chkAdapt.ForeColor = $th.Text
+    $chkFreeze = New-Object System.Windows.Forms.CheckBox; $chkFreeze.Text = (T 'Включить заморозку кэшированных приложений (use_freezer = true) [может задерживать пуши на CN]'); $chkFreeze.Checked = $false; $chkFreeze.AutoSize = $true; $chkFreeze.ForeColor = $th.Text
+    $chkTo60 = New-Object System.Windows.Forms.CheckBox; $chkTo60.Text = (T 'Снизить таймаут экрана до 60 с (screen_off_timeout = 60000, если сейчас больше)'); $chkTo60.Checked = $false; $chkTo60.AutoSize = $true; $chkTo60.ForeColor = $th.Text
+    $chkAutoHz = New-Object System.Windows.Forms.CheckBox; $chkAutoHz.Text = (T 'Вернуть адаптивную частоту экрана LTPO (сбросить min_refresh_rate)'); $chkAutoHz.Checked = [bool]($rep -and $rep.MinHzNum -ge 90); $chkAutoHz.AutoSize = $true; $chkAutoHz.ForeColor = $th.Text
+
+    $lay.Controls.Add($chkWifi, 0, 1)
+    $lay.Controls.Add($chkBle, 0, 2)
+    $lay.Controls.Add($chkData, 0, 3)
+    $lay.Controls.Add($chkNetRec, 0, 4)
+    $lay.Controls.Add($chkAdapt, 0, 5)
+    $lay.Controls.Add($chkFreeze, 0, 6)
+    $lay.Controls.Add($chkTo60, 0, 7)
+    $lay.Controls.Add($chkAutoHz, 0, 8)
+
+    if (Get-Command -Name 'Set-UiTooltip' -ErrorAction SilentlyContinue) {
+        Set-UiTooltip -Control $chkWifi -Text '[Без root · с откатом] Отключает скрытое сканирование Wi-Fi сетей для геолокации в простое.'
+        Set-UiTooltip -Control $chkBle -Text '[Без root · с откатом] Отключает фоновое сканирование Bluetooth-маячков. Не отключает наушники и часы.'
+        Set-UiTooltip -Control $chkData -Text '[Без root · с откатом] Экономит модем при подключённом Wi-Fi. Переключение на LTE/5G при выходе из Wi-Fi может занять на ~0.5–1 с больше.'
+        Set-UiTooltip -Control $chkNetRec -Text '[Без root · с откатом] Отключает фоновый подбор/рекомендации открытых сетей.'
+        Set-UiTooltip -Control $chkAdapt -Text '[Без root · с откатом] Включает Android Adaptive Battery (поддерживается не всеми CN-сборками; статус проверяется после записи).'
+        Set-UiTooltip -Control $chkFreeze -Text '[Без root · с откатом] Включает системную заморозку кэша (use_freezer=true). Экономит заряд, но на CN-прошивках может задерживать пуши.'
+        Set-UiTooltip -Control $chkTo60 -Text '[Без root · с откатом] Уменьшает время свечения экрана при простое до 60 секунд.'
+        Set-UiTooltip -Control $chkAutoHz -Text '[Без root · с откатом] Удаляет принудительный system/min_refresh_rate, возвращая экономичную адаптивную частоту (LTPO).'
+    }
+
+    $bot = New-Object System.Windows.Forms.FlowLayoutPanel; $bot.Dock = 'Fill'; $bot.FlowDirection = 'RightToLeft'
+    $bClose = New-Object System.Windows.Forms.Button; Style-ModalButton $bClose 'Закрыть' -Width 100; $bClose.DialogResult = 'Cancel'
+    $bApply = New-Object System.Windows.Forms.Button; Style-ModalButton $bApply 'Применить выбранное' -Width 195 -Accent
+    $bCheck = New-Object System.Windows.Forms.Button; Style-ModalButton $bCheck 'Проверить в консоли' -Width 170
+    $bot.Controls.AddRange(@($bClose, $bApply, $bCheck))
+    $lay.Controls.Add($bot, 0, 9)
+
+    $script:BatOptAct = ''
+    $bCheck.Add_Click({ $script:BatOptAct = 'check'; $dlg.DialogResult = 'OK' })
+    $bApply.Add_Click({ $script:BatOptAct = 'apply'; $dlg.DialogResult = 'OK' })
+
+    if ($dlg.ShowDialog($script:Gui.Form) -eq 'OK') {
+        $doApply = ($script:BatOptAct -eq 'apply')
+        $wOff = [bool]$chkWifi.Checked
+        $bOff = [bool]$chkBle.Checked
+        $dOff = [bool]$chkData.Checked
+        $nOff = [bool]$chkNetRec.Checked
+        $adOn = [bool]$chkAdapt.Checked
+        $frzOn = [bool]$chkFreeze.Checked
+        $t60 = [bool]$chkTo60.Checked
+        $autoHz = [bool]$chkAutoHz.Checked
+        Gui-Run 'Экономия заряда' {
+            Invoke-BatteryOptimize -Apply:$doApply -WifiScanOff:$wOff -BleScanOff:$bOff -MobileDataOff:$dOff -NetRecOff:$nOff -AdaptiveBattery:$adOn -FreezeCached:$frzOn -Timeout60:$t60 -AutoRefresh:$autoHz
             if ($doApply) { Gui-FillRestore; Gui-UpdateJournal }
         }
     }

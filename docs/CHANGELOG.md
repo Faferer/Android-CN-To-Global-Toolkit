@@ -1,5 +1,13 @@
 ﻿# История версий
 
+## 2.7.28 — 22.12.2026
+
+* **CN Пуш-буст — раздельные чекбоксы:** общий пункт «Разрешить фон не только GMS, но и всем сторонним приложениям» разделён на два независимых: **GMS** (`Play Store, GSF, Поиск, Gmail, Android Auto`) и **все сторонние приложения (`-3`)**. В `Invoke-CnPushBoost` и CLI `pushboost` добавлены `-ThirdOnly` и `-NoGms` (при снятом GMS пакеты Google явно исключаются из ветки `-3`; можно применять только анти-заморозку и/или AOD на vivo).
+* **Полная глобализация — синхронизация `GMS Doze`:** в `Invoke-GlobalizePreset -Apply` на ColorOS добавлен вызов `Enable-Gms` (ранее `gms`/`vending` добавлялись в Doze whitelist только на OriginOS), в обзоре отображается строка статуса `GMS Doze` (ColorOS + OriginOS), уточнена подсказка кнопки и добавлено напоминание о полном `CN Пуш-бусте`.
+* **Батарея — кнопка «Экономия и советы» и CLI `battery -Optimize`:** добавлен живой аудит системных ключей экономии заряда (`wifi_scan_always_enabled`, `ble_scan_always_enabled`, `mobile_data_always_on`, `network_recommendations_enabled`, `adaptive_battery_management_enabled`, `use_freezer` / `cached_apps_freezer`, `min/peak_refresh_rate`, `screen_off_timeout`, автояркость, число `user`-пакетов в Doze whitelist, `restricted` bucket, топ-3 по оценке `Estimated power use`), советы под прошивку (ColorOS / HyperOS / OriginOS / общий Android) и обратимые переключатели с точкой восстановления. Проверено вживую (read-only) на OnePlus 16 (`PYB110`, ColorOS 17 / Android 17).
+* **Локализация и документация:** RU + EN переводы для всех новых строк и подсказок, обновлена справка CLI (`docs/wiki/09-cli-reference.md`).
+* **Проверка:** 91/91 тестов.
+
 ## 2.7.27 — 19.12.2026
 
 * **Support ZIP теперь на Рабочем столе:** «Что-то не так? Отчёт в один клик» и `toolkit.cmd share` / `support` кладут готовый `support-<дата>.zip` на Рабочий стол, а не в `reports\` внутри тулкита — файл сразу видно и легко прикрепить к issue. Путь можно переопределить переменной `OP16_SUPPORT_DIR`; в автотестах остаётся изолированная папка.

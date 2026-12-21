@@ -170,8 +170,16 @@ function Invoke-BatteryCli {
         [string]$Preset = '',
         [switch]$Apply,
         [switch]$Restrict,
-        [switch]$Stop
+        [switch]$Stop,
+        [switch]$Optimize,
+        [switch]$FreezeCached,
+        [switch]$Timeout60,
+        [switch]$AutoRefresh
     )
+    if ($Optimize) {
+        Invoke-BatteryOptimize -Apply:$Apply -FreezeCached:$FreezeCached -Timeout60:$Timeout60 -AutoRefresh:$AutoRefresh
+        return
+    }
     $resolvedPackages = @($Packages | Where-Object { $_ } | Sort-Object -Unique)
     if ($Preset -and $resolvedPackages.Count -eq 0) {
         if (-not (Get-AppPresetGroupById -GroupId $Preset)) {

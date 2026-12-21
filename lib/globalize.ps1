@@ -330,6 +330,13 @@ function Invoke-GlobalizePreset {
                     Say ('  ' + $vp + ': ' + $st)
                 }
             }
+            $idleList = @(Get-DeviceIdleWhitelist)
+            foreach ($gp in @('com.google.android.gms', 'com.android.vending')) {
+                if ($installed.ContainsKey($gp)) {
+                    $st = if ($idleList -contains $gp) { 'в Doze whitelist' } else { 'не в Doze whitelist' }
+                    Say ('  GMS Doze (' + $gp + '): ' + $st)
+                }
+            }
             Say ''
             Say '  Применить всё разом: .\toolkit.ps1 globalize -Apply'
             return
@@ -356,6 +363,7 @@ function Invoke-GlobalizePreset {
         Say '   1. Автозапуск и Связанный запуск: .\toolkit.ps1 vivo -Action autostart'
         Say '   2. Выключите «Оптимизацию режима ожидания во сне»: .\toolkit.ps1 vivo -Action battery'
         Say '   3. Добавьте важные приложения на AOD: .\toolkit.ps1 pushboost -Apply -AodWhitelist'
+        Say '   4. Для полного Push-Boost (6 пакетов Google, AppOps, сторонние, анти-заморозка): .\toolkit.ps1 pushboost -Apply'
         if ($snap) { Say ('Общая точка отката: .\toolkit.ps1 restore -Point ' + $snap.Id) }
         return
     }
@@ -380,12 +388,21 @@ function Invoke-GlobalizePreset {
             elseif ($cur -eq 'null' -and -not $profile.IsCn) { Say ('  ' + $c.Name + ': не используется на этой сборке (не требуется)') }
             else { Say ('  ' + $c.Name + ': сейчас ' + $cur + ', нужно ' + $c.Want) }
         }
+        $installed = Get-PackageSet
+        $idleList = @(Get-DeviceIdleWhitelist)
+        foreach ($gp in @('com.google.android.gms', 'com.android.vending')) {
+            if ($installed.ContainsKey($gp)) {
+                $st = if ($idleList -contains $gp) { 'в Doze whitelist' } else { 'не в Doze whitelist' }
+                Say ('  GMS Doze (' + $gp + '): ' + $st)
+            }
+        }
         Say ''
         Say '  Применить всё разом: .\toolkit.ps1 globalize -Apply'
         return
     }
     $snap = $null
     try { $snap = New-RestorePoint -Reason 'globalize' } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
+    try { Enable-Gms } catch { Warn ('GMS Doze: ' + $_.Exception.Message) }
     Invoke-ApkCheckTweak
     Invoke-NfcTweak
     Invoke-LinkWindowsTweak
@@ -394,6 +411,7 @@ function Invoke-GlobalizePreset {
     try { Disable-PowerAssistant } catch { Warn ('Кнопка питания: ' + $_.Exception.Message) }
     Say ''
     Ok 'Базовая глобализация ColorOS (без root) выполнена.'
+    Say '  Примечание: для полного Push-Boost (6 пакетов Google, AppOps, сторонние приложения, анти-заморозка) запустите «CN Пуш-буст» (.\toolkit.ps1 pushboost -Apply).'
     if ($snap) { Say ('Общая точка отката: .\toolkit.ps1 restore -Point ' + $snap.Id) }
 }
 
