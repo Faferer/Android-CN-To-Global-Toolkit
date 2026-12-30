@@ -218,9 +218,28 @@ function New-RestorePoint {
     }
 
     $settings = [ordered]@{}
-    foreach ($key in (Get-ToolSettingKeys)) {
-        $parts = $key -split ' '
-        $settings[$key] = (Invoke-Sh ('settings get ' + $parts[0] + ' ' + $parts[1]) -AllowFail).Trim()
+    $settingKeys = @(Get-ToolSettingKeys)
+    if ($settingKeys.Count -gt 0) {
+        $sb = New-Object System.Text.StringBuilder
+        for ($ki = 0; $ki -lt $settingKeys.Count; $ki++) {
+            $parts = $settingKeys[$ki] -split ' '
+            [void]$sb.Append("echo '@@K$ki@@'; settings get $($parts[0]) $($parts[1]); ")
+            $settings[$settingKeys[$ki]] = ''
+        }
+        $rawSettings = Invoke-Sh ($sb.ToString()) -AllowFail
+        $curIdx = -1
+        foreach ($line in ($rawSettings -split "`r?`n")) {
+            $t = $line.Trim()
+            if ($t -match '^@@K(\d+)@@$') {
+                $curIdx = [int]$Matches[1]
+                continue
+            }
+            if ($curIdx -ge 0 -and $curIdx -lt $settingKeys.Count) {
+                $k = $settingKeys[$curIdx]
+                if (-not $settings[$k]) { $settings[$k] = $t }
+                else { $settings[$k] = ($settings[$k] + "`n" + $t).Trim() }
+            }
+        }
     }
 
     $appops = [ordered]@{}

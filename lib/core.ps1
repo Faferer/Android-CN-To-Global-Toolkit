@@ -459,6 +459,7 @@ function Get-NotificationStateBundle {
     $text = Invoke-Sh 'dumpsys notification' -AllowFail
     if (-not $text) { return $null }
     $channels = @{}
+    $channelDetails = @{}
     $banned = @{}
     $pkg = $null
     foreach ($line in ($text -split "`r?`n")) {
@@ -466,7 +467,7 @@ function Get-NotificationStateBundle {
             $uid = 0
             [void][int]::TryParse($Matches[2], [ref]$uid)
             $pkg = if ($uid -lt 100000) { $Matches[1] } else { $null }
-            if ($pkg -and ($line -match '\bimportance=0\b' -or $line -match '\bbanned=true\b')) {
+            if ($pkg -and ($line -match '\bimportance=(?:0|NONE)\b' -or $line -match '\bbanned=true\b')) {
                 $banned[$pkg] = $true
             }
             continue
@@ -476,20 +477,37 @@ function Get-NotificationStateBundle {
                 $pkg = $null
                 continue
             }
-            if ($line -notmatch 'NotificationChannel\{' -and ($line -match '\bimportance=0\b' -or $line -match '\bbanned=true\b')) {
+            if ($line -notmatch 'NotificationChannel\{' -and ($line -match '\bimportance=(?:0|NONE)\b' -or $line -match '\bbanned=true\b')) {
                 $banned[$pkg] = $true
             }
             if ($line -notmatch 'mDeleted=true' -and $line -match "NotificationChannel\{mId='(.*?)', mName=") {
                 $id = $Matches[1]
                 $importance = 0
                 if ($line -match 'mImportance=(\d+)') { $importance = [int]$Matches[1] }
+                $hasShowBanner = ($line -match 'mShowBanner=(true|false)')
+                $showBanner = if ($hasShowBanner) { $Matches[1] -eq 'true' } else { $true }
+                $vib = ($line -match 'mVibrationEnabled=true')
+                $hasSound = ($line -notmatch 'mSound=null\b')
+                $lockHidden = ($line -match 'mLockscreenVisibility=-1\b')
+                $locked = ($line -match 'mImportanceLockedDefaultApp=true')
                 $working = ($importance -ge 3)
                 if (-not $channels.ContainsKey($pkg)) { $channels[$pkg] = @{} }
+                if (-not $channelDetails.ContainsKey($pkg)) { $channelDetails[$pkg] = @{} }
                 $channels[$pkg][$id] = $working
+                $channelDetails[$pkg][$id] = [pscustomobject]@{
+                    Importance    = $importance
+                    Working       = $working
+                    HasShowBanner = $hasShowBanner
+                    ShowBanner    = $showBanner
+                    Vibration     = $vib
+                    Sound         = $hasSound
+                    LockHidden    = $lockHidden
+                    Locked        = $locked
+                }
             }
         }
     }
-    return [pscustomobject]@{ Channels = $channels; Banned = $banned }
+    return [pscustomobject]@{ Channels = $channels; ChannelDetails = $channelDetails; Banned = $banned }
 }
 
 function Get-NotificationChannels {
@@ -537,8 +555,7 @@ function Get-AppNames {
     foreach ($kv in $script:Names.GetEnumerator()) { $names[$kv.Key] = $kv.Value }
     if (-not $Props) { $Props = Get-PropMap }
     $revision = Get-ShortHash ($Props['ro.build.fingerprint'] + '|' + $Props['ro.build.display.id'])
-    $langTag = if ((Get-Lang) -eq 'en') { '-en' } else { '' }
-    $cacheFile = Join-Path $script:DataDir ('labels-' + $script:DeviceHash + $langTag + '.json')
+    $cacheFile = Join-Path $script:DataDir ('labels-' + $script:DeviceHash + '.json')
     $cachedMap = @{}
     $missingSet = @{}
     if (Test-Path -LiteralPath $cacheFile) {
@@ -564,11 +581,11 @@ function Get-AppNames {
     if ($unknown.Count -eq 0) { return $names }
 
     $seenInOutput = @{}
-    for ($start = 0; $start -lt $unknown.Count; $start += 20) {
-        $batch = @($unknown[$start..([Math]::Min($start + 19, $unknown.Count - 1))])
+    for ($start = 0; $start -lt $unknown.Count; $start += 40) {
+        $batch = @($unknown[$start..([Math]::Min($start + 39, $unknown.Count - 1))])
         if ($start -eq 0) {
             Write-Ui ("Загрузка названий приложений (0 из $($unknown.Count))…") 'info'
-        } elseif ($unknown.Count -ge 100 -and $start -ge ($unknown.Count / 2) -and ($start - 20) -lt ($unknown.Count / 2)) {
+        } elseif ($unknown.Count -ge 100 -and $start -ge ($unknown.Count / 2) -and ($start - 40) -lt ($unknown.Count / 2)) {
             Write-Ui ("Загрузка названий приложений ($start из $($unknown.Count))…") 'info'
         }
         $cmd = 'for p in ' + ($batch -join ' ') + '; do echo $p; cmd overlay lookup $p $p:string/app_name; done'
