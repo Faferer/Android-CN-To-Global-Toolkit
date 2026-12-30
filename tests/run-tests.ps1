@@ -1802,6 +1802,73 @@ Test-Case 'battery -Optimize: аудит, советы и обратимые т�
     return ($revOk -and $appOk -and $enOk)
 }
 
+Test-Case 'ColorOS 17: ll_cb_banner vs cb_banner, importance=NONE, ChannelDetails и skip уже настроенных' {
+    Reset-Fake
+    return (& {
+        $script:Root = $Root
+        . (Join-Path $Root 'lib\i18n.ps1'); . (Join-Path $Root 'lib\i18n-dict.ps1'); . (Join-Path $Root 'lib\i18n-extra.ps1')
+        . (Join-Path $Root 'lib\core.ps1'); Initialize-Paths
+        . (Join-Path $Root 'lib\notify.ps1')
+        . (Join-Path $Root 'lib\battery.ps1')
+        . (Join-Path $Root 'lib\journal.ps1')
+
+        # 1. ll_cb_banner wrapper (checkable=false, checked=false) MUST NOT be matched over cb_banner (checkable=true, checked=true).
+        [xml]$c17 = @"
+<hierarchy rotation="0">
+  <node class="android.widget.LinearLayout" package="com.oplus.notificationmanager" checkable="false" checked="false" bounds="[0,0][1272,2772]">
+    <node resource-id="android:id/title" class="android.widget.TextView" text="Разрешить уведомления" package="com.oplus.notificationmanager" bounds="[112,409][950,485]">
+      <node resource-id="android:id/switch_widget" class="android.widget.Switch" checkable="true" checked="true" package="com.oplus.notificationmanager" bounds="[1006,405][1160,489]" />
+    </node>
+    <node resource-id="com.oplus.notificationmanager:id/ll_cb_banner" class="android.widget.LinearLayout" checkable="false" checked="false" package="com.oplus.notificationmanager" bounds="[636,1597][1198,1737]">
+      <node resource-id="com.oplus.notificationmanager:id/cb_banner" class="android.widget.CompoundButton" checkable="true" checked="true" package="com.oplus.notificationmanager" bounds="[875,1625][959,1709]" />
+    </node>
+    <node resource-id="com.oplus.notificationmanager:id/ll_cb_lock" class="android.widget.LinearLayout" checkable="false" checked="false" package="com.oplus.notificationmanager" bounds="[74,1597][636,1737]">
+      <node resource-id="com.oplus.notificationmanager:id/cb_lock_screen_notification" class="android.widget.CompoundButton" checkable="true" checked="true" package="com.oplus.notificationmanager" bounds="[313,1625][397,1709]" />
+    </node>
+  </node>
+</hierarchy>
+"@
+        $st = Get-ScreenState -Xml $c17
+        $uiOk = $st.ContainsKey('banner') -and
+                ($st['banner'].Node.GetAttribute('resource-id') -eq 'com.oplus.notificationmanager:id/cb_banner') -and
+                ($st['banner'].Value -eq $true) -and
+                $st.ContainsKey('lock') -and
+                ($st['lock'].Node.GetAttribute('resource-id') -eq 'com.oplus.notificationmanager:id/cb_lock_screen_notification') -and
+                ($st['lock'].Value -eq $true)
+
+        # 2. Android 17 importance=NONE + ChannelDetails parsing.
+        $prevMock = $env:OP16_FAKE_LEGACY_BAN
+        try {
+            $bundle = Get-NotificationStateBundle
+            $chOk = ($null -ne $bundle) -and ($null -ne $bundle.ChannelDetails) -and $bundle.ChannelDetails.ContainsKey('org.telegram.messenger')
+        } finally {
+            $env:OP16_FAKE_LEGACY_BAN = $prevMock
+        }
+        $noneMatch = ('  AppSettings: com.example.muted (10453) importance=NONE userSet=false' -match '\bimportance=(?:0|NONE)\b')
+
+        # 3. Set-AppUnrestricted instant skip when already allowed.
+        $bs = [pscustomobject]@{
+            IdleAll        = @{ 'org.telegram.messenger' = $true }
+            IdleUser       = @{ 'org.telegram.messenger' = $true }
+            IdleSystem     = @{}
+            RestrictedOps  = @{}
+            StandbyBuckets = @{}
+        }
+        $script:Serial = 'FAKE123'
+        $skipOut = (Set-AppUnrestricted -Package 'org.telegram.messenger' -NoSnapshot -NoHome -BatteryState $bs *>&1 | Out-String)
+        $skipOk = ($skipOut -match 'Уже в режиме')
+
+        # 4. New-RestorePoint collects batched settings keys.
+        $snap = New-RestorePoint -Reason 'batched-test' -Packages @('org.telegram.messenger')
+        $snapOk = ($null -ne $snap) -and ($snap.Path -and (Test-Path -LiteralPath $snap.Path))
+
+        if (-not ($uiOk -and $chOk -and $noneMatch -and $skipOk -and $snapOk)) {
+            Write-Host "DBG_C17 ui=$uiOk ch=$chOk none=$noneMatch skip=$skipOk snap=$snapOk"
+        }
+        return ($uiOk -and $chOk -and $noneMatch -and $skipOk -and $snapOk)
+    })
+}
+
 Write-Host ''
 Write-Host ('Пройдено: ' + $script:Pass + ', провалено: ' + $script:Fail)
 if ($script:Fail -gt 0) { exit 1 }

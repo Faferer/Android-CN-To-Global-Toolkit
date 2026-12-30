@@ -8,7 +8,7 @@ function Open-BatteryScreen {
         '-a', 'android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL', '-d', ('package:' + $Package))
     $out = Invoke-Adb -Arguments $cmdArgs -AllowFail
     if ($out -notmatch 'Status: ok') { throw 'Телефон не открыл экран батареи для этого приложения.' }
-    Start-Sleep -Milliseconds 650
+    Start-Sleep -Milliseconds 250
 }
 
 function Get-BatteryRowLabels {
@@ -43,10 +43,19 @@ function Get-UnrestrictedBox {
 function Set-AppUnrestricted {
     param(
         [string]$Package,
-        [switch]$NoSnapshot
+        [switch]$NoSnapshot,
+        [switch]$NoHome,
+        $BatteryState = $null
     )
     Ensure-Device
     if (-not (Test-PackageName $Package)) { throw 'Недопустимое имя пакета.' }
+    if ($null -ne $BatteryState) {
+        $curSt = Get-AppBatteryStatus -Package $Package -BatteryState $BatteryState
+        if ($curSt -and $curSt.Status -eq 'allowed') {
+            Ok ('Уже в режиме «Без ограничений»: ' + $Package)
+            return
+        }
+    }
     Write-Ui ('Батарея: ' + $Package) 'info'
     $screenOpened = $false
     try {
@@ -59,32 +68,52 @@ function Set-AppUnrestricted {
             Open-BatteryScreen -Package $Package
             $xml = Get-UiXml -Packages $script:BatteryUiPackages -Retries 3 -RetryDelayMs 450
         }
-        $bg = Find-UiNode -Xml $xml -Labels $labels -Scroll -Packages $script:BatteryUiPackages
-        if (-not $bg) { throw 'Не найден пункт расхода батареи приложения.' }
-        Tap-UiNode -Node $bg
-        $xml = Get-UiXml -Packages $script:BatteryUiPackages -Retries 3 -RetryDelayMs 400
-        $masterRow = Find-UiNode -Xml $xml -Labels $labels
-        if ($masterRow) {
-            $masterSw = Get-NodeSwitch -Node $masterRow
-            if ($masterSw -and [string]$masterSw.GetAttribute('checked') -ne 'true') {
-                Tap-UiNode -Node $masterSw
-                Start-Sleep -Milliseconds 350
-                $xml = Get-UiXml -Packages $script:BatteryUiPackages -Retries 3 -RetryDelayMs 400
+
+        # ColorOS 17 / Android 15-17 opens directly on the radio-button screen.
+        $box = Get-UnrestrictedBox -Xml $xml
+        if ($box) {
+            $masterRow = Find-UiNode -Xml $xml -Labels $labels
+            if ($masterRow) {
+                $masterSw = Get-NodeSwitch -Node $masterRow
+                if ($masterSw -and [string]$masterSw.GetAttribute('checked') -ne 'true') {
+                    Tap-UiNode -Node $masterSw
+                    Start-Sleep -Milliseconds 250
+                    $xml = Get-UiXml -Packages $script:BatteryUiPackages -Retries 3 -RetryDelayMs 350
+                    $box = Get-UnrestrictedBox -Xml $xml
+                }
+            }
+        } else {
+            $bg = Find-UiNode -Xml $xml -Labels $labels -Scroll -Packages $script:BatteryUiPackages
+            if (-not $bg) { throw 'Не найден пункт расхода батареи приложения.' }
+            Tap-UiNode -Node $bg
+            $xml = Get-UiXml -Packages $script:BatteryUiPackages -Retries 3 -RetryDelayMs 400
+            $masterRow = Find-UiNode -Xml $xml -Labels $labels
+            if ($masterRow) {
+                $masterSw = Get-NodeSwitch -Node $masterRow
+                if ($masterSw -and [string]$masterSw.GetAttribute('checked') -ne 'true') {
+                    Tap-UiNode -Node $masterSw
+                    Start-Sleep -Milliseconds 250
+                    $xml = Get-UiXml -Packages $script:BatteryUiPackages -Retries 3 -RetryDelayMs 350
+                }
+            }
+            $box = Get-UnrestrictedBox -Xml $xml
+        }
+        if (-not $box) { throw 'У этой версии нет режима «Без ограничений».' }
+        if ([string]$box.GetAttribute('checked') -ne 'true') {
+            Tap-UiNode -Node $box
+            Start-Sleep -Milliseconds 250
+        }
+
+        # Fast verification without reopening the screen from scratch.
+        $wlOk = (@(Get-DeviceIdleWhitelist) -contains $Package)
+        $opOk = ((Get-AppOpsMode -Package $Package -Op 'RUN_ANY_IN_BACKGROUND') -notin @('ignore', 'deny'))
+        if (-not ($wlOk -and $opOk)) {
+            $xml = Get-UiXml -Packages $script:BatteryUiPackages -Retries 2 -RetryDelayMs 300
+            $box = Get-UnrestrictedBox -Xml $xml
+            if (-not $box -or [string]$box.GetAttribute('checked') -ne 'true') {
+                throw 'Режим «Без ограничений» не подтвердился.'
             }
         }
-        $box = Get-UnrestrictedBox -Xml $xml
-        if (-not $box) { throw 'У этой версии нет режима «Без ограничений».' }
-        if ([string]$box.GetAttribute('checked') -ne 'true') { Tap-UiNode -Node $box }
-
-        # Повторная проверка.
-        Open-BatteryScreen -Package $Package
-        $xml = Get-UiXml -Packages $script:BatteryUiPackages -Retries 3 -RetryDelayMs 400
-        $bg = Find-UiNode -Xml $xml -Labels $labels -Scroll -Packages $script:BatteryUiPackages
-        if (-not $bg) { throw 'Повторная проверка: пункт расхода батареи не найден.' }
-        Tap-UiNode -Node $bg
-        $xml = Get-UiXml -Packages $script:BatteryUiPackages -Retries 3 -RetryDelayMs 400
-        $box = Get-UnrestrictedBox -Xml $xml
-        if (-not $box -or [string]$box.GetAttribute('checked') -ne 'true') { throw 'Режим «Без ограничений» не подтвердился.' }
         Ok ('Разрешена работа без ограничений: ' + $Package)
     } catch {
         $err = $_.Exception.Message
@@ -114,8 +143,10 @@ function Set-AppUnrestricted {
             throw
         }
     } finally {
-        Invoke-Sh 'input keyevent 3' -AllowFail | Out-Null
-        Start-Sleep -Milliseconds 400
+        if (-not $NoHome) {
+            Invoke-Sh 'input keyevent 3' -AllowFail | Out-Null
+            Start-Sleep -Milliseconds 200
+        }
     }
 }
 

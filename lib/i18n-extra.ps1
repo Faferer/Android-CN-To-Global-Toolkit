@@ -2091,3 +2091,13 @@ $script:MsgEn['[Без root · с откатом] Удаляет принуди�
 $script:MsgEn['Применить выбранное'] = 'Apply selected'
 $script:MsgEn['Проверить в консоли'] = 'Check in console'
 $script:MsgEn['Сетевые рекомендации включены (network_recommendations_enabled=1) — отключение убирает лишний фоновый подбор открытых сетей.'] = 'Network recommendations are enabled (network_recommendations_enabled=1) — disabling them cuts extra background open-network checks.'
+
+# --- ColorOS 17 notify fix & performance optimizations ---
+$script:MsgEn['Уже в режиме «Без ограничений»: '] = 'Already in Unrestricted mode: '
+$script:MsgEn['  пропущено каналов: заблокировано системой = '] = '  skipped channels: system-locked = '
+$script:MsgEn[', уже настроено = '] = ', already configured = '
+$script:MsgEn['  повтор канала: '] = '  retrying channel: '
+$script:MsgEn['  не удалось переключить '] = '  failed to toggle '
+$script:MsgEn[' (заблокировано прошивкой или каналом)'] = ' (locked by firmware or channel)'
+$script:MsgEn[' не настроен: '] = ' not configured: '
+$script:MsgEn['Телефон не сохранил переключатель «Разрешить уведомления».'] = 'Phone did not save the "Allow notifications" switch.'

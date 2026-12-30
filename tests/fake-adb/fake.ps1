@@ -437,6 +437,39 @@ if ($cmd -eq 'getprop') {
     foreach ($k in $props.Keys) { Write-Output ('[' + $k + ']: [' + $props[$k] + ']') }
     return
 }
+if ($cmd -match "^echo '@@K0@@';") {
+    $matchesK = [regex]::Matches($cmd, "echo '@@K(\d+)@@';\s*settings get ([^\s;]+) ([^\s;]+)")
+    foreach ($mk in $matchesK) {
+        $ki = $mk.Groups[1].Value
+        $ns = $mk.Groups[2].Value
+        $key = $mk.Groups[3].Value
+        Write-Output ("@@K$ki@@")
+        if ($key -eq 'supportIndicatorEntryMenu') { Write-Output ([string]$state.search) }
+        elseif ($key -eq 'speech_assist_power_wakeup') { Write-Output ([string]$state.power) }
+        elseif ($key -eq 'default_input_method') { Write-Output 'com.iflytek.inputmethod/.ImeService' }
+        else {
+            $sk = $ns + ' ' + $key
+            $sp = $state.settings.PSObject.Properties[$sk]
+            if ($sp) { Write-Output ([string]$sp.Value) } else { Write-Output 'null' }
+        }
+    }
+    return
+}
+if ($cmd -match '^(pm (?:grant|revoke)\s+\S+\s+android\.permission\.POST_NOTIFICATIONS[^;]*)(;\s*cmd appops set\s+\S+\s+\S+\s+\S+.*)?$') {
+    foreach ($seg in ($cmd -split ';')) {
+        $s = ($seg -replace '\s*2>/dev/null\s*', '').Trim()
+        if ($s -match '^pm grant\s+(\S+)\s+android\.permission\.POST_NOTIFICATIONS') {
+            $ns = Get-NotifState $Matches[1]; $ns.allow = $true; Save-State
+        } elseif ($s -match '^pm revoke\s+(\S+)\s+android\.permission\.POST_NOTIFICATIONS') {
+            $ns = Get-NotifState $Matches[1]; $ns.allow = $false; Save-State
+        } elseif ($s -match '^cmd appops set\s+(\S+)\s+(\S+)\s+(\S+)$') {
+            $key = $Matches[1] + '|' + $Matches[2]
+            $state.appops | Add-Member -NotePropertyName $key -NotePropertyValue $Matches[3] -Force
+            Save-State
+        }
+    }
+    return
+}
 if ($cmd -match '^settings get (\S+) (\S+)') {
     $ns = $Matches[1]; $key = $Matches[2]
     if ($key -eq 'supportIndicatorEntryMenu') { Write-Output ([string]$state.search); return }
@@ -581,10 +614,14 @@ if ($cmd -match '^cmd package query-activities') {
 }
 if ($cmd -match '^dumpsys package\s+([A-Za-z0-9_.]+)$' -and $Matches[1] -ne 'packages') {
     $pk = $Matches[1]
+    $ns = Get-NotifState $pk
+    $grant = if ($ns.allow) { 'true' } else { 'false' }
     Write-Output ('Package [' + $pk + '] (fake):')
     Write-Output '  userId=10255'
     Write-Output '  versionCode=120 minSdk=26 targetSdk=35'
     Write-Output '  versionName=1.2.0'
+    Write-Output '  User 0:'
+    Write-Output ('    android.permission.POST_NOTIFICATIONS: granted=' + $grant)
     return
 }
 if ($cmd -match '^dumpsys activity services') {
@@ -799,8 +836,8 @@ if ($cmd -match '^am start') {
     Write-Output 'Activity: com.android.settings/.Settings$AppNotificationSettingsActivity'
     return
 }
-if ($cmd -match '^uiautomator dump') { Write-Output 'UI hierchary dumped to: /data/local/tmp/x.xml'; return }
-if ($cmd -match '^cat .*/data/local/tmp/') {
+if ($cmd -match '^uiautomator dump' -and $cmd -notmatch 'out=\$\(uiautomator dump') { Write-Output 'UI hierchary dumped to: /data/local/tmp/x.xml'; return }
+if ($cmd -match '^cat .*/data/local/tmp/' -or $cmd -match 'out=\$\(uiautomator dump') {
     $pkg = [string]$state.lastPkg
     if (-not $pkg) { $pkg = 'com.android.settings' }
     if ([string]$state.lastIntent -eq 'battery') {
@@ -848,22 +885,28 @@ if ($cmd -match '^cat .*oplus-feature') {
 if ($cmd -match '^cat ') { return }
 if ($cmd -match '^input keyevent') { return }
 if ($cmd -match '^input tap (\d+) (\d+)') {
-    $x = [int]$Matches[1]; $y = [int]$Matches[2]
     $pkg = [string]$state.lastPkg
+    $tapMatches = [regex]::Matches($cmd, 'input tap (\d+) (\d+)')
     if ($pkg) {
         if ([string]$state.lastIntent -eq 'battery') {
-            if ([Math]::Abs($x - 940) -lt 70 -and [Math]::Abs($y - 680) -lt 70) {
-                $cur = $false
-                $n = $state.unrestricted.PSObject.Properties[$pkg]
-                if ($n) { $cur = [bool]$n.Value }
-                $state.unrestricted | Add-Member -NotePropertyName $pkg -NotePropertyValue (-not $cur) -Force
-                Save-State
+            foreach ($tm in $tapMatches) {
+                $x = [int]$tm.Groups[1].Value; $y = [int]$tm.Groups[2].Value
+                if ([Math]::Abs($x - 940) -lt 70 -and [Math]::Abs($y - 680) -lt 70) {
+                    $cur = $false
+                    $n = $state.unrestricted.PSObject.Properties[$pkg]
+                    if ($n) { $cur = [bool]$n.Value }
+                    $state.unrestricted | Add-Member -NotePropertyName $pkg -NotePropertyValue (-not $cur) -Force
+                }
             }
+            Save-State
         } else {
             $ns = Get-NotifState $pkg
-            if ([Math]::Abs($x - 940) -lt 70 -and [Math]::Abs($y - 460) -lt 70) { $ns.allow = -not $ns.allow }
-            elseif ([Math]::Abs($x - 540) -lt 70 -and [Math]::Abs($y - 610) -lt 70) { $ns.banner = -not $ns.banner }
-            elseif ([Math]::Abs($x - 540) -lt 70 -and [Math]::Abs($y - 730) -lt 70) { $ns.lock = -not $ns.lock }
+            foreach ($tm in $tapMatches) {
+                $x = [int]$tm.Groups[1].Value; $y = [int]$tm.Groups[2].Value
+                if ([Math]::Abs($x - 940) -lt 70 -and [Math]::Abs($y - 460) -lt 70) { $ns.allow = -not $ns.allow }
+                elseif ([Math]::Abs($x - 540) -lt 70 -and [Math]::Abs($y - 610) -lt 70) { $ns.banner = -not $ns.banner }
+                elseif ([Math]::Abs($x - 540) -lt 70 -and [Math]::Abs($y - 730) -lt 70) { $ns.lock = -not $ns.lock }
+            }
             Save-State
         }
     }

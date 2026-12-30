@@ -296,6 +296,7 @@ function Apply-Language {
     }
     if (Get-Command -Name 'Update-UiTooltipsLanguage' -ErrorAction SilentlyContinue) { Update-UiTooltipsLanguage }
     Gui-RefreshCapabilityStates
+    Gui-RelayoutAdaptiveGrids -Force
 }
 
 function Update-TabStyles {
@@ -331,6 +332,7 @@ function Select-GuiTab {
         $script:Gui.TabPages[$i].Visible = ($i -eq $Index)
     }
     Update-TabStyles
+    Gui-RelayoutAdaptiveGrids
     if ($null -ne $script:Gui.ScrollOverlays) {
         foreach ($ov in $script:Gui.ScrollOverlays) { try { $ov.Sync() } catch { } }
     }
@@ -628,6 +630,7 @@ function Gui-RefreshCapabilityStates {
         }
         Resize-WrappedButton -Button $b -MinHeight 40
     }
+    Gui-RelayoutAdaptiveGrids -Force
 }
 
 function Gui-Run {
@@ -1380,10 +1383,9 @@ function Gui-ServiceGroup {
     $theme = $script:Gui.Theme
     $group = New-Object System.Windows.Forms.GroupBox
     $group.Text = $Title
-    $group.AutoSize = $true
-    $group.AutoSizeMode = 'GrowAndShrink'
-    $group.Padding = New-Object Windows.Forms.Padding(8)
-    $group.Margin = New-Object Windows.Forms.Padding(0, 0, (S 12), (S 12))
+    $group.AutoSize = $false
+    $group.Padding = New-Object Windows.Forms.Padding(0)
+    $group.Margin = New-Object Windows.Forms.Padding(0)
     $group.BackColor = $theme.Panel
     $group.ForeColor = $theme.Text
     $group.Add_Paint({
@@ -1400,40 +1402,51 @@ function Gui-ServiceGroup {
             $pen = New-Object Drawing.Pen($th.Border, 1)
             $g.DrawRectangle($pen, $rect)
             $pen.Dispose()
-            $titleRect = New-Object Drawing.Rectangle((S 8), 0, ($textSize.Width + 4), $textSize.Height)
+            $maxTitleW = [Math]::Max(20, ($sender.Width - (S 20)))
+            $titleW = [Math]::Min(($textSize.Width + (S 4)), $maxTitleW)
+            $titleRect = New-Object Drawing.Rectangle((S 8), 0, $titleW, $textSize.Height)
             $bgBrush = New-Object Drawing.SolidBrush($th.Panel)
             $g.FillRectangle($bgBrush, $titleRect)
             $bgBrush.Dispose()
-            [Windows.Forms.TextRenderer]::DrawText($g, $titleText, $sender.Font, (New-Object Drawing.Point((S 10), 0)), $th.Text, [Windows.Forms.TextFormatFlags]::NoPrefix)
+            $drawRect = New-Object Drawing.Rectangle((S 10), 0, [Math]::Max(10, ($maxTitleW - (S 2))), $textSize.Height)
+            $flags = [Windows.Forms.TextFormatFlags]::NoPrefix -bor [Windows.Forms.TextFormatFlags]::EndEllipsis -bor [Windows.Forms.TextFormatFlags]::SingleLine
+            [Windows.Forms.TextRenderer]::DrawText($g, $titleText, $sender.Font, $drawRect, $th.Text, $flags)
         } catch { }
     })
-    $flow = New-Object System.Windows.Forms.FlowLayoutPanel
-    $flow.Dock = 'Fill'
-    $flow.AutoSize = $true
-    $flow.FlowDirection = 'TopDown'
-    $flow.WrapContents = $false
-    $flow.BackColor = $theme.Panel
-    foreach ($b in $Buttons) {
-        $flow.Controls.Add($b)
+    $body = New-Object System.Windows.Forms.Panel
+    $body.BackColor = $theme.Panel
+    $btnList = @($Buttons)
+    foreach ($b in $btnList) {
+        $body.Controls.Add($b)
         $script:Gui.Buttons.Add($b)
     }
-    $group.Controls.Add($flow)
+    $group.Controls.Add($body)
+    $group.Tag = [pscustomobject]@{
+        Body    = $body
+        Buttons = $btnList
+    }
     Register-Themed -Control $group -Role 'group'
-    Register-Themed -Control $flow -Role 'panel'
+    Register-Themed -Control $body -Role 'panel'
     return $group
 }
 
 function Resize-WrappedButton {
-    param([System.Windows.Forms.Button]$Button, [int]$MinHeight = 40)
+    param([System.Windows.Forms.Button]$Button, [int]$MinHeight = 40, [System.Drawing.Graphics]$Graphics = $null)
     if (-not $Button) { return }
+    $ownG = $false
+    $g = $Graphics
     try {
         $availW = [Math]::Max(80, ($Button.Width - $Button.Padding.Horizontal - (S 12)))
-        $g = [Drawing.Graphics]::FromHwnd([IntPtr]::Zero)
+        if (-not $g) {
+            $g = [Drawing.Graphics]::FromHwnd([IntPtr]::Zero)
+            $ownG = $true
+        }
         $sz = $g.MeasureString([string]$Button.Text, $Button.Font, $availW)
-        $g.Dispose()
         $needH = [Math]::Max((S $MinHeight), ([int][Math]::Ceiling($sz.Height) + $Button.Padding.Vertical + (S 22)))
         if ($Button.Height -ne $needH) { $Button.Height = $needH }
-    } catch { }
+    } catch { } finally {
+        if ($ownG -and $g) { try { $g.Dispose() } catch { } }
+    }
 }
 
 function New-ServiceButton {
@@ -1469,6 +1482,172 @@ function New-ServiceButton {
     }
     Register-Themed -Control $b -Role $(if ($Accent) { 'accent' } else { 'button' })
     return $b
+}
+
+function Update-AdaptiveGroupLayout {
+    param($State, [switch]$Force)
+    if (-not $State -or $State.InLayout) { return }
+    if (-not $State.Scroll -or $State.Scroll.IsDisposed -or -not $State.Canvas -or $State.Canvas.IsDisposed) { return }
+    if ($State.Page -and -not $State.Page.Visible) {
+        $State.Dirty = $true
+        return
+    }
+    $availW = if ($State.ClipPanel -and -not $State.ClipPanel.IsDisposed -and $State.ClipPanel.ClientSize.Width -gt 0) {
+        $State.ClipPanel.ClientSize.Width
+    } else {
+        $State.Scroll.ClientSize.Width
+    }
+    if ($availW -lt (S 120)) {
+        $State.Dirty = $true
+        return
+    }
+    if ((-not $Force) -and (-not $State.Dirty) -and ([Math]::Abs($availW - $State.LastWidth) -lt 2)) { return }
+
+    $State.InLayout = $true
+    try {
+        $padL = S 2
+        $padR = S 6
+        $padT = S 2
+        $padB = S 12
+        $gapX = S 12
+        $gapY = S 12
+        $minColW = S $State.MinColWidth
+        $groupPadX = S 10
+        $groupPadB = S 10
+        $btnGap = S 6
+
+        $innerW = [Math]::Max((S 220), ($availW - $padL - $padR))
+        $groups = @($State.Groups)
+        if ($groups.Count -eq 0) { return }
+        $cols = [int][Math]::Floor(($innerW + $gapX) / ($minColW + $gapX))
+        $cols = [Math]::Max(1, [Math]::Min($State.MaxCols, [Math]::Min($groups.Count, $cols)))
+        $colW = [int][Math]::Floor(($innerW - ($cols - 1) * $gapX) / $cols)
+        $btnW = [Math]::Max((S 120), ($colW - ($groupPadX * 2)))
+
+        $oldScrollY = [Math]::Max(0, -$State.Scroll.AutoScrollPosition.Y)
+        $measureG = $null
+        $State.Scroll.SuspendLayout()
+        $State.Canvas.SuspendLayout()
+        try {
+            $measureG = [Drawing.Graphics]::FromHwnd([IntPtr]::Zero)
+            $colY = New-Object 'int[]' $cols
+            for ($c = 0; $c -lt $cols; $c++) { $colY[$c] = $padT }
+
+            foreach ($grp in $groups) {
+                $bestCol = 0
+                for ($c = 1; $c -lt $cols; $c++) {
+                    if ($colY[$c] -lt $colY[$bestCol]) { $bestCol = $c }
+                }
+
+                $titleSz = [Windows.Forms.TextRenderer]::MeasureText($measureG, [string]$grp.Text, $grp.Font)
+                $topOffset = [Math]::Max((S 22), ($titleSz.Height + (S 6)))
+
+                $meta = $grp.Tag
+                $body = $meta.Body
+                $btns = @($meta.Buttons)
+                $by = 0
+                $body.SuspendLayout()
+                try {
+                    foreach ($b in $btns) {
+                        if (-not $b -or $b.IsDisposed) { continue }
+                        $b.Width = $btnW
+                        Resize-WrappedButton -Button $b -MinHeight 40 -Graphics $measureG
+                        $b.SetBounds(0, $by, $btnW, $b.Height)
+                        $by += $b.Height + $btnGap
+                    }
+                } finally {
+                    $body.ResumeLayout($false)
+                }
+                $bodyH = [Math]::Max(0, ($by - $btnGap))
+                $body.SetBounds($groupPadX, $topOffset, $btnW, $bodyH)
+
+                $grpH = $topOffset + $bodyH + $groupPadB
+                $gx = $padL + ($bestCol * ($colW + $gapX))
+                $gy = $colY[$bestCol]
+                $grp.SetBounds($gx, $gy, $colW, $grpH)
+                $grp.Invalidate()
+                $colY[$bestCol] = $gy + $grpH + $gapY
+            }
+
+            $maxColY = 0
+            for ($c = 0; $c -lt $cols; $c++) {
+                if ($colY[$c] -gt $maxColY) { $maxColY = $colY[$c] }
+            }
+            $maxY = [Math]::Max((S 60), ($maxColY - $gapY + $padB))
+            $viewH = [Math]::Max(1, $State.Scroll.ClientSize.Height)
+            $newScrollY = [Math]::Min($oldScrollY, [Math]::Max(0, ($maxY - $viewH)))
+
+            $State.Scroll.AutoScrollPosition = New-Object Drawing.Point(0, 0)
+            $State.Canvas.SetBounds(0, 0, $availW, $maxY)
+            $State.Scroll.AutoScrollMinSize = New-Object Drawing.Size(0, $maxY)
+            if ($newScrollY -gt 0) {
+                $State.Scroll.AutoScrollPosition = New-Object Drawing.Point(0, $newScrollY)
+            }
+            $State.LastWidth = $availW
+            $State.Dirty = $false
+        } finally {
+            if ($measureG) { try { $measureG.Dispose() } catch { } }
+            $State.Canvas.ResumeLayout($false)
+            $State.Scroll.ResumeLayout($true)
+        }
+    } finally {
+        $State.InLayout = $false
+    }
+    if ($State.Overlay) { try { $State.Overlay.Sync() } catch { } }
+}
+
+function New-AdaptiveGroupHost {
+    param($Page, [object[]]$Groups, [int]$MinColWidth = 290, [int]$MaxCols = 4)
+    $theme = $script:Gui.Theme
+    $scroll = New-Object System.Windows.Forms.Panel
+    $scroll.AutoScroll = $false
+    $scroll.HorizontalScroll.Maximum = 0
+    $scroll.HorizontalScroll.Enabled = $false
+    $scroll.HorizontalScroll.Visible = $false
+    $scroll.AutoScroll = $true
+    $scroll.BackColor = $theme.Back
+
+    $canvas = New-Object System.Windows.Forms.Panel
+    $canvas.AutoSize = $false
+    $canvas.Location = New-Object Drawing.Point(0, 0)
+    $canvas.BackColor = $theme.Back
+    $grpList = @($Groups)
+    foreach ($g in $grpList) {
+        $canvas.Controls.Add($g)
+    }
+    $scroll.Controls.Add($canvas)
+
+    $hostWrap = New-DarkScrollHost -Control $scroll -Theme $theme -BackRole 'back'
+    Register-Themed -Control $scroll -Role 'back'
+    Register-Themed -Control $canvas -Role 'back'
+
+    $state = [pscustomobject]@{
+        Page        = $Page
+        Scroll      = $scroll
+        ClipPanel   = $scroll.Parent
+        Canvas      = $canvas
+        Overlay     = $(if ($hostWrap -ne $scroll) { $hostWrap.Tag } else { $null })
+        Groups      = $grpList
+        MinColWidth = $MinColWidth
+        MaxCols     = $MaxCols
+        LastWidth   = -1
+        Dirty       = $true
+        InLayout    = $false
+    }
+    if ($script:Gui -and $null -ne $script:Gui.AdaptiveGrids) {
+        $script:Gui.AdaptiveGrids.Add($state)
+    }
+    $watch = if ($state.ClipPanel) { $state.ClipPanel } else { $scroll }
+    $watch.Add_SizeChanged({ Update-AdaptiveGroupLayout -State $state }.GetNewClosure())
+    return $hostWrap
+}
+
+function Gui-RelayoutAdaptiveGrids {
+    param([switch]$Force)
+    if (-not $script:Gui -or -not $script:Gui.AdaptiveGrids) { return }
+    foreach ($st in $script:Gui.AdaptiveGrids) {
+        Update-AdaptiveGroupLayout -State $st -Force:$Force
+    }
 }
 
 function Gui-RefreshLogColors {
@@ -1568,6 +1747,7 @@ public class Op16Dpi {
         LogEntries     = New-Object System.Collections.Generic.List[object]
         TabButtons    = New-Object System.Collections.Generic.List[object]
         TabPages      = New-Object System.Collections.Generic.List[object]
+        AdaptiveGrids = New-Object System.Collections.Generic.List[object]
         ActiveTab      = 0
         Devices        = @()
         BatteryUsage   = @()
@@ -1581,6 +1761,9 @@ public class Op16Dpi {
     $form.StartPosition = 'CenterScreen'
     $form.Size = New-Object Drawing.Size((S 1380), (S 860))
     $form.MinimumSize = New-Object Drawing.Size((S 1140), (S 720))
+    if ($env:OP16_GUI_TEST -and $env:OP16_GUI_SIZE -match '^(\d+)x(\d+)$') {
+        $form.Size = New-Object Drawing.Size([int]$Matches[1], [int]$Matches[2])
+    }
     $form.Font = (New-UiFont -Size 9)
     $form.BackColor = $theme.Back
     $form.ForeColor = $theme.Text
@@ -2628,21 +2811,6 @@ public class Op16Dpi {
 
     # --- Сервис (адаптивная сетка с переносом 1 / 2 / 3+ колонок при изменении ширины окна) ---
     $pageService = Add-GuiTab -Title 'Сервис'
-    $serviceScroll = New-Object System.Windows.Forms.Panel
-    $serviceScroll.AutoScroll = $true
-    $serviceScroll.BackColor = $theme.Back
-    $serviceGrid = New-Object System.Windows.Forms.FlowLayoutPanel
-    $serviceGrid.Dock = 'Top'
-    $serviceGrid.FlowDirection = 'LeftToRight'
-    $serviceGrid.WrapContents = $true
-    $serviceGrid.AutoSize = $true
-    $serviceGrid.AutoSizeMode = 'GrowAndShrink'
-    $serviceGrid.BackColor = $theme.Back
-    $serviceScroll.Controls.Add($serviceGrid)
-    $serviceHost = New-DarkScrollHost -Control $serviceScroll -Theme $theme -BackRole 'back'
-    $pageService.Controls.Add($serviceHost)
-    Register-Themed -Control $serviceScroll -Role 'back'
-    Register-Themed -Control $serviceGrid -Role 'back'
 
     $gGlobalize = Gui-ServiceGroup -Title 'Глобализация и антиреклама (без root)' -Buttons @(
         (New-ServiceButton 'Чеклист твиков глобализации (12 пунктов)' { Gui-GlobalizeChecklistDialog } -Accent -Hint 'Живой статус 12 твиков: показывает что уже применено, что не требуется на вашей прошивке, и срок действия каждого твика. [Постоянно / без root]'),
@@ -2772,9 +2940,8 @@ public class Op16Dpi {
         (New-ServiceButton 'Открыть папку журнала / отчётов' { Start-Process -FilePath $script:ReportsDir } -Hint 'Открывает папку reports\ с текстовыми отчётами и скриншотами. Support ZIP сохраняется отдельно — на Рабочий стол.')
     )
 
-    foreach ($sg in @($gGlobalize, $gApk, $gFirmwares, $gOemFeatures, $gNetLocale, $gReport)) {
-        $serviceGrid.Controls.Add($sg)
-    }
+    $serviceHost = New-AdaptiveGroupHost -Page $pageService -Groups @($gGlobalize, $gApk, $gFirmwares, $gOemFeatures, $gNetLocale, $gReport) -MinColWidth 290 -MaxCols 4
+    $pageService.Controls.Add($serviceHost)
 
     # --- Вкладка Root (всё, что требует root (su), а также загрузчик / гайды) ---
     $pageRoot = Add-GuiTab -Title 'Root'
@@ -2839,22 +3006,6 @@ public class Op16Dpi {
     }
     $rootLay.Controls.Add($rootQuickStrip, 0, 1)
 
-    $rootScroll = New-Object System.Windows.Forms.Panel
-    $rootScroll.AutoScroll = $true
-    $rootScroll.BackColor = $theme.Back
-    $rootGrid = New-Object System.Windows.Forms.FlowLayoutPanel
-    $rootGrid.Dock = 'Top'
-    $rootGrid.FlowDirection = 'LeftToRight'
-    $rootGrid.WrapContents = $true
-    $rootGrid.AutoSize = $true
-    $rootGrid.AutoSizeMode = 'GrowAndShrink'
-    $rootGrid.BackColor = $theme.Back
-    $rootScroll.Controls.Add($rootGrid)
-    $rootHost = New-DarkScrollHost -Control $rootScroll -Theme $theme -BackRole 'back'
-    $rootLay.Controls.Add($rootHost, 0, 2)
-    Register-Themed -Control $rootScroll -Role 'back'
-    Register-Themed -Control $rootGrid -Role 'back'
-
     # Важно: блок Разблокировки и Гайдов ставим ПЕРВЫМ, чтобы на любом экране/DPI он был виден сразу без прокрутки вправо.
     $gRootPrep = Gui-ServiceGroup -Title 'Загрузчик, ARB, получение Root и прошивка' -Buttons @(
         (New-ServiceButton 'Подготовка к разблокировке + ARB (все бренды)' { Gui-UnlockPrepDialog } -Accent -Hint '[Без root · проверка] Проверяет состояние загрузчика, индекс ARB для OnePlus (oparb.pages.dev), Knox для Samsung, правила Xiaomi/vivo/Honor/Pixel и 12 служб Deep Testing.'),
@@ -2884,8 +3035,8 @@ public class Op16Dpi {
         (New-ServiceButton 'LSPosed-модули в Каталоге (нужен Zygisk + LSPosed)' { Gui-CatalogDialog } -Hint 'В Каталоге открывается группа LSPosed-модулей (ColorOSNotifyIcon, Sumi, MIUINativeNotifyIcon, C17 Statusbar, HyperIsland) — для их работы нужен Root + Zygisk + LSPosed.')
     )
 
-    $rootGrid.Controls.Add($gRootPrep)
-    $rootGrid.Controls.Add($gRootMods)
+    $rootHost = New-AdaptiveGroupHost -Page $pageRoot -Groups @($gRootPrep, $gRootMods) -MinColWidth 290 -MaxCols 2
+    $rootLay.Controls.Add($rootHost, 0, 2)
 
     # --- Постоянный журнал справа (История / ROM watch сворачивается и закрывается) ---
     $rightPane = New-Object System.Windows.Forms.TableLayoutPanel
@@ -3121,7 +3272,14 @@ public class Op16Dpi {
             if ($ms -and $ms.Width -ge (S 900)) {
                 $ms.Panel1MinSize = (S 520)
                 $ms.Panel2MinSize = (S 280)
-                $ms.SplitterDistance = [int]($ms.Width * 0.64)
+                $splitDist = [int]($ms.Width * 0.64)
+                if ($env:OP16_GUI_TEST -and $env:OP16_GUI_SPLIT) {
+                    $sp = [string]$env:OP16_GUI_SPLIT
+                    if ($sp -match '^0?\.\d+$') { $splitDist = [int]($ms.Width * [double]$sp) }
+                    elseif ($sp -match '^\d+$') { $splitDist = [int]$sp }
+                    $splitDist = [Math]::Max($ms.Panel1MinSize, [Math]::Min(($ms.Width - $ms.Panel2MinSize - $ms.SplitterWidth), $splitDist))
+                }
+                $ms.SplitterDistance = $splitDist
             }
         } catch { }
         Gui-UpdateJournal
@@ -3148,6 +3306,7 @@ public class Op16Dpi {
         if ($env:OP16_GUI_TAB) {
             try { $script:Gui.Tabs.SelectedIndex = [int]$env:OP16_GUI_TAB } catch { }
         }
+        Gui-RelayoutAdaptiveGrids -Force
         if ($null -ne $script:Gui.ScrollOverlays) {
             foreach ($ov in $script:Gui.ScrollOverlays) { try { $ov.Sync() } catch { } }
         }
@@ -4352,15 +4511,22 @@ function Gui-ApplyNotify {
     Gui-Run $(if ($Mute) { 'Выключаю уведомления…' } else { 'Включаю уведомления…' }) {
         $snap = $null
         try { $snap = New-RestorePoint -Reason 'notify' -Packages $packages } catch { Write-Ui ('Точка восстановления не создана: ' + $_.Exception.Message) 'warn' }
-        $channels = Get-NotificationChannels
+        $bundle = Get-NotificationStateBundle
+        $permMap = Get-NotificationPermissions
         $failed = 0
-        foreach ($p in $packages) {
-            try {
-                if ($Mute) { Mute-AppNotifications -Package $p } else { Enable-AppNotifications -Package $p -Channels $channels }
-            } catch {
-                $failed++
-                Write-Ui ($p + ' — ' + (Format-AdbError $_.Exception.Message)) 'bad'
+        try {
+            foreach ($p in $packages) {
+                try {
+                    if ($Mute) { Mute-AppNotifications -Package $p -PermMap $permMap -NoHome }
+                    else { Enable-AppNotifications -Package $p -Bundle $bundle -PermMap $permMap -NoHome }
+                } catch {
+                    $failed++
+                    Write-Ui ($p + ' — ' + (Format-AdbError $_.Exception.Message)) 'bad'
+                }
             }
+        } finally {
+            Invoke-Sh 'input keyevent 3' -AllowFail | Out-Null
+            Start-Sleep -Milliseconds 200
         }
         Gui-RefreshNotifications
         if ($snap) { Write-Ui ('Откатить: restore -Point ' + $snap.Id) 'info' }
@@ -4434,17 +4600,27 @@ function Gui-ApplyBattery {
             if ($Mode -in @('unrestrict', 'restrict')) {
                 try { $snap = New-RestorePoint -Reason ('battery-' + $Mode) -Packages $packages } catch { Write-Ui ('Точка восстановления не создана: ' + $_.Exception.Message) 'warn' }
             }
+            $battState = if ($Mode -eq 'unrestrict') {
+                try { Get-BatteryStateMap } catch { $null }
+            } else { $null }
             $failed = 0
-            foreach ($p in $packages) {
-                try {
-                    switch ($Mode) {
-                        'unrestrict' { Set-AppUnrestricted -Package $p -NoSnapshot }
-                        'restrict'   { Set-AppRestricted -Package $p -NoSnapshot }
-                        'stop'       { Stop-AppProcess -Package $p }
+            try {
+                foreach ($p in $packages) {
+                    try {
+                        switch ($Mode) {
+                            'unrestrict' { Set-AppUnrestricted -Package $p -NoSnapshot -NoHome -BatteryState $battState }
+                            'restrict'   { Set-AppRestricted -Package $p -NoSnapshot }
+                            'stop'       { Stop-AppProcess -Package $p }
+                        }
+                    } catch {
+                        $failed++
+                        Write-Ui ($p + ' — ' + (Format-AdbError $_.Exception.Message)) 'bad'
                     }
-                } catch {
-                    $failed++
-                    Write-Ui ($p + ' — ' + (Format-AdbError $_.Exception.Message)) 'bad'
+                }
+            } finally {
+                if ($Mode -eq 'unrestrict') {
+                    Invoke-Sh 'input keyevent 3' -AllowFail | Out-Null
+                    Start-Sleep -Milliseconds 200
                 }
             }
             if ($snap) { Write-Ui ('Откатить: restore -Point ' + $snap.Id) 'info' }

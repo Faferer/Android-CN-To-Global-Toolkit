@@ -2,9 +2,21 @@
 # Не содержит эксплойтов: работает только если пользователь уже получил root (su).
 # Метод bind-mount XML для ColorOS адаптирован из открытых наработок сообщества и ColorOS-Globalizer.
 
+$script:RootCheckCache = @{ Serial = ''; Time = [DateTime]::MinValue; Value = $false }
+
 function Test-DeviceRoot {
+    param([switch]$Fresh)
+    $ser = [string]$script:Serial
+    if (-not $Fresh -and $ser -and $script:RootCheckCache.Serial -eq $ser) {
+        $age = ([DateTime]::UtcNow - $script:RootCheckCache.Time).TotalSeconds
+        if ($age -ge 0 -and $age -lt 15) {
+            return [bool]$script:RootCheckCache.Value
+        }
+    }
     $out = (Invoke-Sh "su -c id 2>/dev/null || true" -AllowFail).Trim()
-    return ($out -match 'uid=0')
+    $res = ($out -match 'uid=0')
+    $script:RootCheckCache = @{ Serial = $ser; Time = [DateTime]::UtcNow; Value = $res }
+    return $res
 }
 
 function Invoke-SuShell {

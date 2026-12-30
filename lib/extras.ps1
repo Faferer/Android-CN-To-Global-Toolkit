@@ -134,30 +134,36 @@ function Invoke-NotifyCli {
     Head ('Уведомления: ' + $targets.Count + ' приложений')
     $snap = $null
     try { $snap = New-RestorePoint -Reason 'notify' -Packages @($targets) } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
-    $channels = Get-NotificationChannels
+    $bundle = Get-NotificationStateBundle
+    $permMap = Get-NotificationPermissions
     $failed = 0
-    foreach ($p in ($targets | Sort-Object -Unique)) {
-        try {
-            if ($Mute) { Mute-AppNotifications -Package $p }
-            elseif ($GrantOnly) {
-                Set-NotificationScreen -Package $p
-                if ($script:LastNotifyLocked) {
-                    Warn ('Уведомления заблокированы системой: ' + $p)
-                    continue
-                }
-                $perm = Get-NotificationPermissions
-                if ($perm.ContainsKey($p)) {
-                    if ($perm[$p] -ne $true) { throw 'Разрешение не подтвердилось.' }
-                } else {
-                    $opNow = Get-PostNotificationOpMode -Package $p
-                    if ($opNow -eq 'ignore' -or $opNow -eq 'deny') { throw 'Разрешение не подтвердилось (appops).' }
-                }
-                Ok ('Разрешение выдано: ' + $p)
-            } else { Enable-AppNotifications -Package $p -Channels $channels }
-        } catch {
-            $failed++
-            Bad ($p + ' — ' + (Format-AdbError $_.Exception.Message))
+    try {
+        foreach ($p in ($targets | Sort-Object -Unique)) {
+            try {
+                if ($Mute) { Mute-AppNotifications -Package $p -PermMap $permMap -NoHome }
+                elseif ($GrantOnly) {
+                    Set-NotificationScreen -Package $p -NoHome
+                    if ($script:LastNotifyLocked) {
+                        Warn ('Уведомления заблокированы системой: ' + $p)
+                        continue
+                    }
+                    $perm = Get-NotificationPermissions
+                    if ($perm.ContainsKey($p)) {
+                        if ($perm[$p] -ne $true) { throw 'Разрешение не подтвердилось.' }
+                    } else {
+                        $opNow = Get-PostNotificationOpMode -Package $p
+                        if ($opNow -eq 'ignore' -or $opNow -eq 'deny') { throw 'Разрешение не подтвердилось (appops).' }
+                    }
+                    Ok ('Разрешение выдано: ' + $p)
+                } else { Enable-AppNotifications -Package $p -Bundle $bundle -PermMap $permMap -NoHome }
+            } catch {
+                $failed++
+                Bad ($p + ' — ' + (Format-AdbError $_.Exception.Message))
+            }
         }
+    } finally {
+        Invoke-Sh 'input keyevent 3' -AllowFail | Out-Null
+        Start-Sleep -Milliseconds 200
     }
     Say ''
     if ($failed -eq 0) { Ok 'Готово.' } else { Warn ('Не удалось: ' + $failed + '. Смотрите журнал.') }
@@ -220,9 +226,15 @@ function Invoke-BatteryCli {
     Head ('Батарея: ' + $resolvedPackages.Count + ' приложений')
     $snap = $null
     try { $snap = New-RestorePoint -Reason 'battery-unrestrict' -Packages $resolvedPackages } catch { Warn ('Точка восстановления не создана: ' + $_.Exception.Message) }
+    $battState = try { Get-BatteryStateMap } catch { $null }
     $failed = 0
-    foreach ($p in $resolvedPackages) {
-        try { Set-AppUnrestricted -Package $p -NoSnapshot } catch { $failed++; Bad ($p + ' — ' + $_.Exception.Message) }
+    try {
+        foreach ($p in $resolvedPackages) {
+            try { Set-AppUnrestricted -Package $p -NoSnapshot -NoHome -BatteryState $battState } catch { $failed++; Bad ($p + ' — ' + $_.Exception.Message) }
+        }
+    } finally {
+        Invoke-Sh 'input keyevent 3' -AllowFail | Out-Null
+        Start-Sleep -Milliseconds 200
     }
     if ($failed -eq 0) { Ok 'Готово.' } else { Warn ('Не удалось: ' + $failed) }
     if ($snap) { Say ('Откатить: .\toolkit.ps1 restore -Point ' + $snap.Id) }
